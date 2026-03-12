@@ -1,0 +1,75 @@
+using DevTrack.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using ApplicationEntity = DevTrack.Domain.Entities.Application;
+
+namespace DevTrack.Infrastructure.Data;
+
+public class AppDbContext : DbContext
+{
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+    {
+    }
+
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Job> Jobs => Set<Job>();
+    public DbSet<SavedJob> SavedJobs => Set<SavedJob>();
+    public DbSet<ApplicationEntity> Applications => Set<ApplicationEntity>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Email).IsRequired();
+            entity.Property(x => x.PasswordHash).IsRequired();
+            entity.Property(x => x.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+        });
+
+        modelBuilder.Entity<Job>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ExternalId).IsRequired();
+            entity.Property(x => x.Source).IsRequired();
+            entity.Property(x => x.Title).IsRequired();
+            entity.Property(x => x.Company).IsRequired();
+            entity.Property(x => x.Location).IsRequired();
+            entity.Property(x => x.Url).IsRequired();
+            entity.Property(x => x.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+        });
+
+        modelBuilder.Entity<SavedJob>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.SavedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasOne(x => x.User)
+                .WithMany(x => x.SavedJobs)
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.Job)
+                .WithMany(x => x.SavedByUsers)
+                .HasForeignKey(x => x.JobId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ApplicationEntity>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasConversion<string>().IsRequired();
+            entity.Property(x => x.AppliedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasOne(x => x.User)
+                .WithMany(x => x.Applications)
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.Job)
+                .WithMany(x => x.Applications)
+                .HasForeignKey(x => x.JobId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+}

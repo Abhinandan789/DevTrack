@@ -1,0 +1,23 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Build output
+bin/
+obj/
+
+# Logs
+*.log
+
+# Database / local files
+*.db
+*.sqlite
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# .NET user-specific files
+*.userosscache
+*.sln.docstates
