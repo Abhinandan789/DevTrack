@@ -27,6 +27,9 @@ public class AuthService : IAuthService
             throw new InvalidOperationException("User already exists.");
         }
 
+        if (string.IsNullOrWhiteSpace(request.Password))
+            throw new InvalidOperationException("Password is required");
+
         var hashedPassword = BCrypt.Net.BCrypt.HashPassword(request.Password);
         var user = new User
         {
@@ -56,6 +59,9 @@ public class AuthService : IAuthService
         {
             throw new InvalidOperationException("Invalid credentials.");
         }
+
+        if (string.IsNullOrWhiteSpace(request.Password))
+            throw new InvalidOperationException("Password is required");
 
         var isPasswordValid = BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash);
 
