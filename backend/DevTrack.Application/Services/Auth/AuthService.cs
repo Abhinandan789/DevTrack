@@ -1,3 +1,4 @@
+using BCrypt.Net;
 using DevTrack.Application.DTOs.Auth;
 using DevTrack.Application.Interfaces;
 using DevTrack.Domain.Entities;
@@ -15,17 +16,23 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
     {
-        var existingUser = await _userRepository.GetByEmailAsync(request.Email ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(request.Email))
+        {
+            throw new InvalidOperationException("Email is required.");
+        }
+
+        var existingUser = await _userRepository.GetByEmailAsync(request.Email);
         if (existingUser is not null)
         {
             throw new InvalidOperationException("User already exists.");
         }
 
+        var hashedPassword = BCrypt.Net.BCrypt.HashPassword(request.Password);
         var user = new User
         {
             Id = Guid.NewGuid(),
             Email = request.Email ?? string.Empty,
-            PasswordHash = request.Password ?? string.Empty,
+            PasswordHash = hashedPassword,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -39,8 +46,20 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
     {
-        var user = await _userRepository.GetByEmailAsync(request.Email ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(request.Email))
+        {
+            throw new InvalidOperationException("Email is required.");
+        }
+
+        var user = await _userRepository.GetByEmailAsync(request.Email);
         if (user is null)
+        {
+            throw new InvalidOperationException("Invalid credentials.");
+        }
+
+        var isPasswordValid = BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash);
+
+        if (!isPasswordValid)
         {
             throw new InvalidOperationException("Invalid credentials.");
         }
