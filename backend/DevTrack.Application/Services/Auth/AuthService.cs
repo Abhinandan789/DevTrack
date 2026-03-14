@@ -8,10 +8,12 @@ namespace DevTrack.Application.Services.Auth;
 public class AuthService : IAuthService
 {
     private readonly IUserRepository _userRepository;
+    private readonly ITokenService _tokenService;
 
-    public AuthService(IUserRepository userRepository)
+    public AuthService(IUserRepository userRepository, ITokenService tokenService)
     {
         _userRepository = userRepository;
+        _tokenService = tokenService;
     }
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
@@ -70,9 +72,11 @@ public class AuthService : IAuthService
             throw new InvalidOperationException("Invalid credentials.");
         }
 
+        var token = await _tokenService.GenerateTokenAsync(user);
+
         return new AuthResponse
         {
-            Token = "token-not-implemented"
+            Token = token
         };
     }
 }
