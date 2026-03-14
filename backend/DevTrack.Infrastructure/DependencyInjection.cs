@@ -1,6 +1,7 @@
 using DevTrack.Application.Interfaces;
 using DevTrack.Infrastructure.Data;
 using DevTrack.Infrastructure.Repositories;
+using DevTrack.Infrastructure.Services.Auth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +16,7 @@ public static class DependencyInjection
             options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
 
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<ITokenService, JwtTokenService>();
 
         return services;
     }
