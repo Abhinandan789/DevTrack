@@ -27,24 +27,26 @@ public class JwtTokenService : ITokenService
         };
 
         var secret = _config["Jwt:SecretKey"] ?? throw new InvalidOperationException("Jwt:SecretKey is not configured.");
+        if (secret.Length < 32)
+        {
+            throw new InvalidOperationException("Jwt:SecretKey must be at least 32 characters.");
+        }
 
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret!));
+        var issuer = _config["Jwt:Issuer"] ?? throw new InvalidOperationException("Jwt:Issuer is not configured.");
+        var audience = _config["Jwt:Audience"] ?? throw new InvalidOperationException("Jwt:Audience is not configured.");
+
+        if (!int.TryParse(_config["Jwt:ExpiryMinutes"], out var expiryMinutes) || expiryMinutes <= 0)
+        {
+            throw new InvalidOperationException("Jwt:ExpiryMinutes is not configured or is invalid.");
+        }
+
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
 
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-        //// Fix: Replace GetValue<int> with manual parsing
-        //var expiryMinutesString = _config["Jwt:ExpiryMinutes"];
-        //if (string.IsNullOrEmpty(expiryMinutesString) || !int.TryParse(expiryMinutesString, out var expiryMinutes))
-        //    throw new InvalidOperationException("Jwt:ExpiryMinutes is not configured or is invalid.");
-
-        var expiryMinutes = int.Parse(_config["Jwt:ExpiryMinutes"]!);
-
-        if (expiryMinutes <= 0)
-            throw new InvalidOperationException("Invalid JWT expiry configuration");
-
         var token = new JwtSecurityToken(
-            issuer: _config["Jwt:Issuer"],
-            audience: _config["Jwt:Audience"],
+            issuer: issuer,
+            audience: audience,
             claims: claims,
             expires: DateTime.UtcNow.AddMinutes(expiryMinutes),
             signingCredentials: credentials
