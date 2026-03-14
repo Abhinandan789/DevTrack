@@ -32,11 +32,21 @@ public class JwtTokenService : ITokenService
 
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
+        //// Fix: Replace GetValue<int> with manual parsing
+        //var expiryMinutesString = _config["Jwt:ExpiryMinutes"];
+        //if (string.IsNullOrEmpty(expiryMinutesString) || !int.TryParse(expiryMinutesString, out var expiryMinutes))
+        //    throw new InvalidOperationException("Jwt:ExpiryMinutes is not configured or is invalid.");
+
+        var expiryMinutes = int.Parse(_config["Jwt:ExpiryMinutes"]!);
+
+        if (expiryMinutes <= 0)
+            throw new InvalidOperationException("Invalid JWT expiry configuration");
+
         var token = new JwtSecurityToken(
             issuer: _config["Jwt:Issuer"],
             audience: _config["Jwt:Audience"],
             claims: claims,
-            expires: DateTime.UtcNow.AddHours(1),
+            expires: DateTime.UtcNow.AddMinutes(expiryMinutes),
             signingCredentials: credentials
         );
 

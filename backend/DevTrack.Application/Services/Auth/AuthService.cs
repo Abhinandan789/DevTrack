@@ -43,9 +43,11 @@ public class AuthService : IAuthService
 
         await _userRepository.AddAsync(user);
 
+        var token = await _tokenService.GenerateTokenAsync(user);
+
         return new AuthResponse
         {
-            Token = "token-not-implemented"
+            Token = token
         };
     }
 
