@@ -1,0 +1,120 @@
+name: Build & Code Analysis
+
+on:
+  pull_request:
+    branches: ["main", "master", "develop"]
+  push:
+    branches: ["main", "master", "develop"]
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: write
+
+jobs:
+  build:
+    name: Build & Analyze (.NET)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore dependencies
+        run: dotnet restore backend/DevTrack.sln
+
+      - name: Build (treat warnings as errors)
+        run: >
+          dotnet build backend/DevTrack.sln
+          --no-restore
+          --configuration Release
+          -p:TreatWarningsAsErrors=false
+          -p:Nullable=enable
+        # TreatWarningsAsErrors is kept false here so the build step
+        # itself does not fail — warnings are captured and reported as
+        # a PR comment in the roslyn-analysis job below.
+
+      - name: Run tests
+        run: |
+          if find backend -name "*.Tests.csproj" -o -name "*Tests*.csproj" | grep -q .; then
+            dotnet test backend/DevTrack.sln --no-build --configuration Release --verbosity normal
+          else
+            echo "No test projects found — skipping test step."
+          fi
+
+  roslyn-analysis:
+    name: Roslyn Code Analysis
+    runs-on: ubuntu-latest
+    needs: build
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore dependencies
+        run: dotnet restore backend/DevTrack.sln
+
+      - name: Run Roslyn analyzers and capture output
+        id: analysis
+        run: |
+          dotnet build backend/DevTrack.sln \
+            --no-restore \
+            --configuration Release \
+            -p:Nullable=enable \
+            -p:RunAnalyzersDuringBuild=true \
+            2>&1 | tee /tmp/build_output.txt
+
+          # Collect warnings/errors for comment
+          ALL_ISSUES=$(grep -E "warning|error" /tmp/build_output.txt | grep -v "^Build" || true)
+          TOTAL=$(echo "$ALL_ISSUES" | grep -c "." || true)
+          ISSUES=$(echo "$ALL_ISSUES" | head -50)
+          TRUNCATED=""
+          if [ "$TOTAL" -gt 50 ]; then
+            TRUNCATED="> ⚠️ Showing first 50 of $TOTAL total diagnostic(s)."
+          fi
+
+          echo "issues<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$ISSUES" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+          echo "truncated_note<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$TRUNCATED" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+
+      - name: Post analysis summary as PR comment
+        if: github.event_name == 'pull_request' && steps.analysis.outputs.issues != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issues = `${{ steps.analysis.outputs.issues }}`;
+            const truncatedNote = `${{ steps.analysis.outputs.truncated_note }}`;
+            if (!issues.trim()) return;
+
+            const body = [
+              '## 🔍 Roslyn Code Analysis — Automated Review',
+              '',
+              'The following compiler warnings / analyzer diagnostics were found in this PR:',
+              '',
+              '```',
+              issues,
+              '```',
+              truncatedNote,
+              '',
+              '> These are generated automatically. Please address any `warning` or `error` entries before merging.',
+            ].join('\n');
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body,
+            });
