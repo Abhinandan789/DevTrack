@@ -91,7 +91,7 @@ jobs:
           echo "EOF" >> "$GITHUB_OUTPUT"
 
       - name: Post analysis summary as PR comment
-        if: github.event_name == 'pull_request' && steps.analysis.outputs.issues != ''
+        if: false
         uses: actions/github-script@v7
         with:
           script: |

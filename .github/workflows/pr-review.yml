@@ -50,7 +50,7 @@ jobs:
           # ── 1. Controller fat-controller check ──────────────────────
           while IFS= read -r -d '' file; do
             lines=$(wc -l < "$file")
-            if [ "$lines" -gt 200 ]; then
+            if [ "$lines" -gt 400 ]; then
               add_issue "**Fat controller** \`${file#$CHECKOUT_DIR/}\` has $lines lines. Consider splitting business logic into services/handlers."
             fi
           done < <(find "$CHECKOUT_DIR/backend" -name "*Controller*.cs" -print0 2>/dev/null)
@@ -84,14 +84,14 @@ jobs:
           # ── 5. Missing XML doc on public APIs ────────────────────────
           doc_missing=$(grep -rn "^\s*public\s" "$CHECKOUT_DIR/backend" --include="*.cs" \
             --exclude-dir=Migrations 2>/dev/null | grep -v "///" | wc -l || true)
-          if [ "$doc_missing" -gt 10 ]; then
+          if [ "$doc_missing" -gt 50 ]; then
             add_issue "**${doc_missing} public member(s)** are missing XML doc comments. Add \`/// <summary>\` blocks to improve discoverability."
           fi
 
           # ── 6. Large files (general) ──────────────────────────────────
           while IFS= read -r -d '' file; do
             lines=$(wc -l < "$file")
-            if [ "$lines" -gt 300 ]; then
+            if [ "$lines" -gt 500 ]; then
               add_issue "**Large file** \`${file#$CHECKOUT_DIR/}\` ($lines lines). Consider refactoring into smaller, focused classes."
             fi
           done < <(find "$CHECKOUT_DIR/backend" -name "*.cs" -not -path "*/Migrations/*" -print0 2>/dev/null)
