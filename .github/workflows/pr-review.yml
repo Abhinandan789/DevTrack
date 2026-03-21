@@ -1,0 +1,143 @@
+name: Automated PR Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    name: Structural & Design Review
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Collect changed files
+        id: changed
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: files } = await github.rest.pulls.listFiles({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number,
+              per_page: 100,
+            });
+            const truncated = files.length === 100;
+            core.setOutput('files', files.map(f => f.filename).join('\n'));
+            core.setOutput('count', files.length);
+            core.setOutput('truncated', truncated ? 'true' : 'false');
+            return files;
+
+      - name: Run design & structure checks
+        id: checks
+        run: |
+          set +e  # don't exit on first error — collect everything
+
+          ISSUES=""
+          CHECKOUT_DIR="${GITHUB_WORKSPACE}"
+
+          # ── Helper ──────────────────────────────────────────────────
+          add_issue() { ISSUES="${ISSUES}\n- $1"; }
+
+          # ── 1. Controller fat-controller check ──────────────────────
+          while IFS= read -r -d '' file; do
+            lines=$(wc -l < "$file")
+            if [ "$lines" -gt 400 ]; then
+              add_issue "**Fat controller** \`${file#$CHECKOUT_DIR/}\` has $lines lines. Consider splitting business logic into services/handlers."
+            fi
+          done < <(find "$CHECKOUT_DIR/backend" -name "*Controller*.cs" -print0 2>/dev/null)
+
+          # ── 2. Missing interface / abstraction check ─────────────────
+          while IFS= read -r -d '' file; do
+            if ! grep -qE "interface|IService|IRepository|IHandler" "$file" 2>/dev/null; then
+              service_count=$(grep -cE "Service|Repository|Handler|Manager" "$file" 2>/dev/null || true)
+              if [ "$service_count" -gt 2 ]; then
+                add_issue "**Direct dependency** in \`${file#$CHECKOUT_DIR/}\`: concrete classes referenced without interfaces — consider dependency inversion."
+              fi
+            fi
+          done < <(find "$CHECKOUT_DIR/backend" -name "*.cs" -not -path "*/Migrations/*" -print0 2>/dev/null)
+
+          # ── 3. TODO / FIXME / HACK comments ─────────────────────────
+          todo_count=$(grep -rn -E "TODO|FIXME|HACK|XXX" "$CHECKOUT_DIR/backend" \
+            --include="*.cs" --exclude-dir=Migrations 2>/dev/null | wc -l || true)
+          if [ "$todo_count" -gt 0 ]; then
+            add_issue "**${todo_count} TODO/FIXME/HACK comment(s)** found — resolve or track them in issues before merging."
+          fi
+
+          # ── 4. Hard-coded secrets / connection strings ────────────────
+          secret_hits=$(grep -rn -E \
+            'password\s*=\s*"[^"]+"|secret\s*=\s*"[^"]+"|connectionstring\s*=\s*"[^"]+"' \
+            "$CHECKOUT_DIR/backend" --include="*.cs" --include="*.json" \
+            --exclude-dir=Migrations -i 2>/dev/null | grep -vE "appsettings|test|example|placeholder" | wc -l || true)
+          if [ "$secret_hits" -gt 0 ]; then
+            add_issue "**Possible hard-coded secret(s)** detected ($secret_hits hit(s)). Use environment variables or a secrets manager instead."
+          fi
+
+          # ── 5. Missing XML doc on public APIs ────────────────────────
+          doc_missing=$(grep -rn "^\s*public\s" "$CHECKOUT_DIR/backend" --include="*.cs" \
+            --exclude-dir=Migrations 2>/dev/null | grep -v "///" | wc -l || true)
+          if [ "$doc_missing" -gt 50 ]; then
+            add_issue "**${doc_missing} public member(s)** are missing XML doc comments. Add \`/// <summary>\` blocks to improve discoverability."
+          fi
+
+          # ── 6. Large files (general) ──────────────────────────────────
+          while IFS= read -r -d '' file; do
+            lines=$(wc -l < "$file")
+            if [ "$lines" -gt 500 ]; then
+              add_issue "**Large file** \`${file#$CHECKOUT_DIR/}\` ($lines lines). Consider refactoring into smaller, focused classes."
+            fi
+          done < <(find "$CHECKOUT_DIR/backend" -name "*.cs" -not -path "*/Migrations/*" -print0 2>/dev/null)
+
+          # ── Output ───────────────────────────────────────────────────
+          printf '%b' "$ISSUES" > /tmp/review_issues.txt
+          echo "issue_count=$(printf '%b' "$ISSUES" | grep -c "^-" || true)" >> "$GITHUB_OUTPUT"
+
+      - name: Post review comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const raw = fs.readFileSync('/tmp/review_issues.txt', 'utf8').trim();
+            const fileCount = '${{ steps.changed.outputs.count }}';
+            const truncated = '${{ steps.changed.outputs.truncated }}' === 'true';
+            const truncationNote = truncated
+              ? '\n> ⚠️ This PR touches more than 100 files. Only the first 100 were analysed — consider splitting large PRs.\n'
+              : '';
+
+            let body;
+            if (raw.length === 0) {
+              body = [
+                '## ✅ Automated Code Review — No Issues Found',
+                '',
+                `Reviewed **${fileCount} changed file(s)**. No structural or design issues detected automatically.`,
+                truncationNote,
+                '> This is an automated review. A human reviewer should still verify business logic and edge cases.',
+              ].join('\n');
+            } else {
+              body = [
+                '## 🔎 Automated Code Review — Issues Found',
+                '',
+                `Reviewed **${fileCount} changed file(s)**. The following issues were detected automatically:`,
+                truncationNote,
+                raw,
+                '',
+                '---',
+                '> This is an automated review. Please address the items above before merging.',
+                '> A human reviewer should still verify business logic and edge cases.',
+              ].join('\n');
+            }
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body,
+            });

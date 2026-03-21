@@ -1,0 +1,19 @@
+# CODEOWNERS — auto-request reviews whenever a PR touches these paths.
+# See: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Default owner for everything in the repo.
+# The GitHub Copilot code-review bot is added so it automatically
+# reviews every PR and posts inline suggestions.
+* @Abhinandan789 @copilot
+
+# Backend (.NET)
+/backend/** @Abhinandan789 @copilot
+
+# Frontend
+/frontend/** @Abhinandan789 @copilot
+
+# Documentation
+/docs/** @Abhinandan789 @copilot
+
+# CI / GitHub configuration
+/.github/** @Abhinandan789 @copilot
