@@ -14,10 +14,10 @@ public class UserRepository : IUserRepository
         _context = context;
     }
 
-    public async Task AddAsync(User user)
+    public async Task AddAsync(User user, CancellationToken cancellationToken)
     {
-        await _context.Users.AddAsync(user);
-        await _context.SaveChangesAsync();
+        await _context.Users.AddAsync(user, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<User?> GetByEmailAsync(string email)
@@ -27,13 +27,39 @@ public class UserRepository : IUserRepository
 
     public async Task<List<SavedJob>> GetSavedJobsAsync(Guid userId, CancellationToken cancellationToken)
     {
-        return await _context.SavedJobs.Where(sj => sj.UserId == userId).ToListAsync(cancellationToken);
+        return await _context.SavedJobs.Include(sj => sj.Job).Where(sj => sj.UserId == userId).ToListAsync(cancellationToken);
     }
 
     public async Task<bool> RemoveSavedJobAsync(Guid userId, Guid jobId, CancellationToken cancellationToken)
     {
         return await _context.SavedJobs.Where(sj => sj.UserId == userId && sj.JobId == jobId)
             .ExecuteDeleteAsync(cancellationToken) > 0;
+    }
+
+    public async Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
+    {
+        return await _context.Users.FindAsync([id], cancellationToken);
+    }
+
+    public async Task UpsertJobAsync(Job job, CancellationToken cancellationToken)
+    {
+        var existingJob = await _context.Jobs.FirstOrDefaultAsync(j => j.Id == job.Id, cancellationToken);
+
+        if (existingJob is null)
+        {
+            await _context.Jobs.AddAsync(job, cancellationToken);
+        }
+        else
+        {
+            existingJob.Title = job.Title;
+            existingJob.Company = job.Company;
+            existingJob.Location = job.Location;
+            existingJob.Url = job.Url;
+            existingJob.Source = job.Source;
+            existingJob.ExternalId = job.ExternalId;
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
     }
 
     public async Task SaveJobAsync(Guid userId, SavedJob job, CancellationToken cancellationToken)
@@ -43,10 +69,10 @@ public class UserRepository : IUserRepository
         if(existingJob != null)
         {
             existingJob.SavedAt = job.SavedAt;
-            _context.SavedJobs.Update(existingJob);
         }
         else
         {
+            job.UserId = userId;
             await _context.SavedJobs.AddAsync(job, cancellationToken);
         }
         await _context.SaveChangesAsync(cancellationToken);
