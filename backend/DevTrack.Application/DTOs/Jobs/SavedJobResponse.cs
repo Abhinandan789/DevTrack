@@ -15,6 +15,6 @@ namespace DevTrack.Application.DTOs.Jobs
         public string Location { get; set; } = string.Empty;
         public string Url { get; set; } = string.Empty;
 
-        public string SavedAt { get; set; } = string.Empty;
+        public DateTime SavedAt { get; set; }
     }
 }
