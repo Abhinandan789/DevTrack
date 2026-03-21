@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using DevTrack.Application.Interfaces;
 using DevTrack.Application.Services.Auth;
+using DevTrack.Application.Services.Jobs;
 
 namespace DevTrack.Application;
 
@@ -9,6 +10,7 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IJobsService, JobsService>();
 
         return services;
     }
