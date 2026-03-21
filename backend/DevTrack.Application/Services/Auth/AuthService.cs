@@ -41,7 +41,7 @@ public class AuthService : IAuthService
             CreatedAt = DateTime.UtcNow
         };
 
-        await _userRepository.AddAsync(user);
+        await _userRepository.AddAsync(user, cancellationToken);
 
         var token = await _tokenService.GenerateTokenAsync(user);
 
