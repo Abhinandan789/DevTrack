@@ -6,18 +6,18 @@ namespace DevTrack.Application.Services.Jobs
 {
     public class JobsService : IJobsService
     {
-        private readonly IJobProvider _jobProvidor;
+        private readonly IJobProvider _jobProvider;
         private readonly IUserRepository _userRepository;
 
-        public JobsService(IJobProvider jobProvidor, IUserRepository userRepository)
+        public JobsService(IJobProvider jobProvider, IUserRepository userRepository)
         {
-            _jobProvidor = jobProvidor;
+            _jobProvider = jobProvider;
             _userRepository = userRepository;
         }
 
         public async Task<JobResponse> GetJobByIdAsync(Guid id, CancellationToken cancellationToken = default)
         {
-             return await _jobProvidor.GetJobById(id, cancellationToken).ConfigureAwait(false);
+             return await _jobProvider.GetJobByIdAsync(id, cancellationToken).ConfigureAwait(false);
         }
 
 
@@ -88,10 +88,10 @@ namespace DevTrack.Application.Services.Jobs
 
         public async Task<List<JobResponse>> SearchJobsAsync(JobSearchRequest jobsearch, CancellationToken cancellationToken = default)
         {
-            return await _jobProvidor.SearchJobs(jobsearch, cancellationToken).ConfigureAwait(false);
+            return await _jobProvider.SearchJobsAsync(jobsearch, cancellationToken).ConfigureAwait(false);
         }
 
-        async Task IJobsService.DeleteSavedJobAsync(Guid userId, Guid jobId, CancellationToken cancellationToken)
+        public async Task DeleteSavedJobAsync(Guid userId, Guid jobId, CancellationToken cancellationToken)
         {
 
             if (userId == Guid.Empty)

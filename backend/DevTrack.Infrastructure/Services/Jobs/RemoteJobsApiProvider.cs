@@ -16,9 +16,9 @@ public class RemoteJobsApiProvider : IJobProvider
         _httpClient = httpClient;
     }
 
-    public async Task<List<JobResponse>> SearchJobs(JobSearchRequest jobsearch, CancellationToken cancellationToken = default)
+    public async Task<List<JobResponse>> SearchJobsAsync(JobSearchRequest jobsearch, CancellationToken cancellationToken = default)
     {
-        var keyword = Uri.EscapeDataString(jobsearch.keyword ?? string.Empty);
+        var keyword = Uri.EscapeDataString(jobsearch.Keyword ?? string.Empty);
         HttpResponseMessage response;
         try
         {
@@ -46,7 +46,7 @@ public class RemoteJobsApiProvider : IJobProvider
         }
     }
 
-    public Task<JobResponse> GetJobById(Guid id, CancellationToken cancellationToken = default)
+    public Task<JobResponse> GetJobByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         throw new NotSupportedException("Direct job lookup is not supported by the configured remote jobs provider.");
     }

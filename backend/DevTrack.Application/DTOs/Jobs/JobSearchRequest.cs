@@ -8,7 +8,7 @@ namespace DevTrack.Application.DTOs.Jobs
 {
     public class JobSearchRequest
     {
-        public required string keyword { get; set; }
-        public required string page { get; set; }
+        public required string Keyword { get; set; }
+        public required string Page { get; set; }
     }
 }

@@ -9,8 +9,8 @@ namespace DevTrack.Application.Interfaces
 {
     public interface IJobProvider
     {
-        Task<List<JobResponse>> SearchJobs(JobSearchRequest jobsearch, CancellationToken cancellationToken = default);
+        Task<List<JobResponse>> SearchJobsAsync(JobSearchRequest jobsearch, CancellationToken cancellationToken = default);
 
-        Task<JobResponse> GetJobById(Guid id, CancellationToken cancellationToken = default);
+        Task<JobResponse> GetJobByIdAsync(Guid id, CancellationToken cancellationToken = default);
     }
 }
