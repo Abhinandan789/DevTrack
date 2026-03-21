@@ -55,7 +55,7 @@ public class RemoteJobsApiProvider : IJobProvider
     {
         return new JobResponse
         {
-            Id = Guid.NewGuid(),
+            Id = CreateDeterministicGuid(job.Id.ToString()),
             Title = job.Title ?? string.Empty,
             Company = job.CompanyName ?? string.Empty,
             Location = job.CandidateRequiredLocation ?? string.Empty,
