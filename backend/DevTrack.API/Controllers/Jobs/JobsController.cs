@@ -9,7 +9,7 @@ namespace DevTrack.API.Controllers.Jobs;
 
 [Authorize]
 [ApiController]
-[Route("api/v1/jobs/")]
+[Route("api/v1/jobs")]
 public class JobsController : ApiControllerBase
 {
     private readonly IJobsService _jobsService;
@@ -30,7 +30,7 @@ public class JobsController : ApiControllerBase
         return Guid.Parse(userId);
     }
 
-    [HttpGet()]
+    [HttpGet]
     public async Task<IActionResult> SearchJobs([FromQuery] JobSearchRequest jobSearch, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
@@ -118,6 +118,10 @@ public class JobsController : ApiControllerBase
             return BadRequestResponse(ex.Message);
         }
         catch (KeyNotFoundException ex)
+        {
+            return NotFoundResponse(ex.Message);
+        }
+        catch (InvalidOperationException ex)
         {
             return NotFoundResponse(ex.Message);
         }
