@@ -1,17 +1,20 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.ComponentModel.DataAnnotations;
 
-namespace DevTrack.Application.DTOs.Jobs
+namespace DevTrack.Application.DTOs.Jobs;
+
+public class SaveJobRequest
 {
-    public class SaveJobRequest
-    {
-        public required Guid JobId { get; set; }
-        public required string Title { get; set; }
-        public required string Company { get; set; }
-        public required string Location { get; set; }
-        public required string Url { get; set; }
-    }
+    public required Guid JobId { get; set; }
+
+    [Required]
+    public required string Title { get; set; }
+
+    [Required]
+    public required string Company { get; set; }
+
+    [Required]
+    public required string Location { get; set; }
+
+    [Required]
+    public required string Url { get; set; }
 }

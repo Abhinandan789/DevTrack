@@ -1,14 +1,12 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.ComponentModel.DataAnnotations;
 
-namespace DevTrack.Application.DTOs.Jobs
+namespace DevTrack.Application.DTOs.Jobs;
+
+public class JobSearchRequest
 {
-    public class JobSearchRequest
-    {
-        public required string Keyword { get; set; }
-        public required string Page { get; set; }
-    }
+    [Required]
+    public required string Keyword { get; set; }
+
+    [Required]
+    public required string Page { get; set; }
 }

@@ -1,0 +1,62 @@
+[
+    {
+        "Scenario":  "Register invalid payload",
+        "Status":  400,
+        "Body":  "{\"success\":false,\"message\":\"Validation failed\",\"data\":null,\"errors\":{\"Email\":[\"The Email field is required.\",\"The Email field is not a valid e-mail address.\"],\"Password\":[\"The field Password must be a string or array type with a minimum length of \\u00276\\u0027.\"]}}"
+    },
+    {
+        "Scenario":  "Register success",
+        "Status":  201,
+        "Body":  "{\"success\":true,\"message\":\"User registered successfully\",\"data\":{\"token\":\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6ImQ1ZTVhMDRhLWVkMTktNDkzNy05ZDlkLWJiODJiMzJmNjcwMCIsImh0dHA6Ly9zY2hlbWFzLnhtbHNvYXAub3JnL3dzLzIwMDUvMDUvaWRlbnRpdHkvY2xhaW1zL2VtYWlsYWRkcmVzcyI6ImpvYnNfdGVzdF8xNzc0MTg5MDk0QGV4YW1wbGUuY29tIiwic3ViIjoiZDVlNWEwNGEtZWQxOS00OTM3LTlkOWQtYmI4MmIzMmY2NzAwIiwiZXhwIjoxNzc0MTkyNjk1LCJpc3MiOiJEZXZUcmFjayIsImF1ZCI6IkRldlRyYWNrVXNlcnMifQ.kRasYZsSu6sGuSrmW5v2240hxzSKXD3XcJbVIRIjpBc\"},\"errors\":null}"
+    },
+    {
+        "Scenario":  "Login invalid credentials",
+        "Status":  400,
+        "Body":  "{\"success\":false,\"message\":\"Invalid credentials.\",\"data\":null,\"errors\":null}"
+    },
+    {
+        "Scenario":  "Login success",
+        "Status":  200,
+        "Body":  "{\"success\":true,\"message\":\"User logged in successfully\",\"data\":{\"token\":\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6ImQ1ZTVhMDRhLWVkMTktNDkzNy05ZDlkLWJiODJiMzJmNjcwMCIsImh0dHA6Ly9zY2hlbWFzLnhtbHNvYXAub3JnL3dzLzIwMDUvMDUvaWRlbnRpdHkvY2xhaW1zL2VtYWlsYWRkcmVzcyI6ImpvYnNfdGVzdF8xNzc0MTg5MDk0QGV4YW1wbGUuY29tIiwic3ViIjoiZDVlNWEwNGEtZWQxOS00OTM3LTlkOWQtYmI4MmIzMmY2NzAwIiwiZXhwIjoxNzc0MTkyNjk1LCJpc3MiOiJEZXZUcmFjayIsImF1ZCI6IkRldlRyYWNrVXNlcnMifQ.kRasYZsSu6sGuSrmW5v2240hxzSKXD3XcJbVIRIjpBc\"},\"errors\":null}"
+    },
+    {
+        "Scenario":  "Jobs unauthorized",
+        "Status":  401,
+        "Body":  null
+    },
+    {
+        "Scenario":  "Jobs missing query",
+        "Status":  400,
+        "Body":  "{\"success\":false,\"message\":\"Validation failed\",\"data\":null,\"errors\":{\"Page\":[\"The Page field is required.\"],\"Keyword\":[\"The Keyword field is required.\"]}}"
+    },
+    {
+        "Scenario":  "Jobs search success",
+        "Status":  200,
+        "Body":  "{\"success\":true,\"message\":\"Jobs fetched successfully\",\"data\":[],\"errors\":null}"
+    },
+    {
+        "Scenario":  "Save invalid job payload",
+        "Status":  400,
+        "Body":  "{\"success\":false,\"message\":\"jobId must be provided. (Parameter \\u0027JobId\\u0027)\",\"data\":null,\"errors\":null}"
+    },
+    {
+        "Scenario":  "Save job success",
+        "Status":  400,
+        "Body":  "{\"success\":false,\"message\":\"Validation failed\",\"data\":null,\"errors\":{\"jobData\":[\"The jobData field is required.\"],\"$.jobId\":[\"The JSON value could not be converted to System.Guid. Path: $.jobId | LineNumber: 1 | BytePositionInLine: 18.\"]}}"
+    },
+    {
+        "Scenario":  "Get saved jobs success",
+        "Status":  404,
+        "Body":  null
+    },
+    {
+        "Scenario":  "Delete unsaved job",
+        "Status":  404,
+        "Body":  null
+    },
+    {
+        "Scenario":  "Delete saved job success",
+        "Status":  404,
+        "Body":  null
+    }
+]
