@@ -10,7 +10,7 @@ DevTrack is a backend-first job application tracker designed for developers. It 
 
 **Core Goals:**
 - 🔍 Discover remote developer jobs from external sources (Remotive API)
-- 💾 Save and organise job listings
+- 💾 Save and organize job listings
 - 📊 Track application status (Saved → Applied → Interview → Offer / Rejected)
 - 🔐 Secure, per-user data with JWT authentication
 
@@ -237,7 +237,7 @@ DevTrack/
 
 ## 🤝 Contributing
 
-This project follows Clean Architecture principles. Before contributing, please read the [coding instructions](.github/instructions/devtrack.instructions.md):
+This project follows Clean Architecture principles. Before contributing, please read the [coding instructions](.github/instructions/*.instructions.md):
 
 - Follow the **Controller → Service → Repository** flow
 - Never call `HttpClient` directly inside services
