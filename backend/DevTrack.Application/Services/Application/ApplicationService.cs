@@ -86,6 +86,27 @@ namespace DevTrack.Application.Services.Application
             }).ToList();
         }
 
+        public async Task<ApplicationResponse> GetApplicationAsync(Guid userId, Guid applicationId, CancellationToken cancellationToken)
+        {
+            if (userId == Guid.Empty)
+                throw new ArgumentException("User ID cannot be empty.", nameof(userId));
+            if (applicationId == Guid.Empty)
+                throw new ArgumentException("Application ID cannot be empty.", nameof(applicationId));
+            var application = await _applicationRepository.GetByIdAsync(applicationId, cancellationToken);
+            if (application == null || application.UserId != userId)
+                throw new InvalidOperationException("Application not found or you do not have access to it.");
+            return new ApplicationResponse
+            {
+                Id = application.Id,
+                JobId = application.JobId,
+                Title = application.Job?.Title ?? string.Empty,
+                Company = application.Job?.Company ?? string.Empty,
+                Status = application.Status,
+                AppliedAt = application.AppliedAt,
+                Notes = application.Notes
+            };
+        }
+
         public async Task<ApplicationResponse> UpdateStatusAsync(Guid userId, Guid applicationId, UpdateApplicationStatusRequest request, CancellationToken cancellationToken)
         {
             if (userId == Guid.Empty)
@@ -119,10 +140,5 @@ namespace DevTrack.Application.Services.Application
                 Notes = updated.Notes
             };
         }
-
-        //public Task<ApplicationResponse> UpdateStatusAsync(Guid userId, Guid applicationId, CancellationToken cancellationToken = default)
-        //{
-        //    throw new NotImplementedException();
-        //}
     }
 }
