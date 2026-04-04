@@ -9,11 +9,13 @@ export default function AppLayout({
 }>) {
   return (
     <ProtectedLayout>
-      <div className="min-h-screen bg-slate-50">
-        <Navbar />
-        <div className="mx-auto flex w-full max-w-7xl gap-6 px-4 py-6 sm:px-6">
-          <Sidebar />
-          <main className="min-w-0 flex-1">{children}</main>
+      <div className="min-h-screen px-3 py-3 sm:px-4 sm:py-4">
+        <div className="mx-auto w-full max-w-[1480px] rounded-[32px] border border-white/70 bg-white/45 p-3 shadow-[0_24px_80px_-32px_rgba(15,23,42,0.3)] backdrop-blur-xl sm:p-4">
+          <Navbar />
+          <div className="mt-4 flex w-full gap-4 lg:gap-5">
+            <Sidebar />
+            <main className="min-w-0 flex-1">{children}</main>
+          </div>
         </div>
       </div>
     </ProtectedLayout>

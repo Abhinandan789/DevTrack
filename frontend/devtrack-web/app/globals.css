@@ -12,7 +12,10 @@
 }
 
 body {
-  background: var(--background);
+  background:
+    radial-gradient(circle at top left, rgba(191, 219, 254, 0.5), transparent 28%),
+    radial-gradient(circle at top right, rgba(224, 231, 255, 0.55), transparent 32%),
+    linear-gradient(180deg, #f8fafc 0%, #eef4ff 100%);
   color: var(--foreground);
   font-family: var(--font-inter), Arial, Helvetica, sans-serif;
 }
