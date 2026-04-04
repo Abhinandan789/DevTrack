@@ -1,28 +1,204 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  getSavedJobs,
+  removeSavedJob,
+  type SavedJob,
+} from "@/services/jobService";
+
+function SavedJobSkeleton() {
+  return (
+    <Card className="animate-pulse">
+      <div className="space-y-4">
+        <div className="h-4 w-24 rounded-full bg-slate-200" />
+        <div className="h-7 w-2/3 rounded-full bg-slate-200" />
+        <div className="h-4 w-1/2 rounded-full bg-slate-200" />
+        <div className="h-16 rounded-[20px] bg-slate-100" />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="h-11 rounded-xl bg-slate-200" />
+          <div className="h-11 rounded-xl bg-slate-200" />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function formatSavedAt(savedAt: string) {
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(savedAt));
+}
 
 export default function SavedPage() {
+  const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [pendingIds, setPendingIds] = useState<string[]>([]);
+
+  async function loadSavedJobs() {
+    setError("");
+    setIsLoading(true);
+
+    try {
+      const jobs = await getSavedJobs();
+      setSavedJobs(jobs);
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : "Unable to load saved jobs right now.",
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadSavedJobs();
+  }, []);
+
+  async function handleRemove(jobId: string) {
+    setPendingIds((current) => [...current, jobId]);
+
+    try {
+      await removeSavedJob(jobId);
+      setSavedJobs((current) => current.filter((job) => job.jobId !== jobId));
+    } catch (removeError) {
+      setError(
+        removeError instanceof Error
+          ? removeError.message
+          : "Unable to remove this saved job.",
+      );
+    } finally {
+      setPendingIds((current) => current.filter((id) => id !== jobId));
+    }
+  }
+
   return (
     <div className="space-y-5">
       <Card className="bg-gradient-to-br from-white to-slate-50">
-        <h2 className="text-2xl font-semibold text-slate-950">Saved Jobs</h2>
-        <p className="mt-2 max-w-2xl text-sm text-slate-500">
-          Keep a shortlist of promising roles here, then move them into the
-          applications pipeline when you apply externally.
-        </p>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="text-2xl font-semibold text-slate-950">Saved Jobs</h2>
+            <p className="mt-2 max-w-2xl text-sm text-slate-500">
+              Keep a shortlist of promising roles here, then move them into the
+              applications pipeline when you apply externally.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-sm text-slate-500">
+            {savedJobs.length} saved role{savedJobs.length === 1 ? "" : "s"}
+          </div>
+        </div>
       </Card>
 
-      <Card className="flex min-h-[320px] flex-col items-center justify-center text-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-          S
+      {error ? (
+        <Card className="border-red-100 bg-red-50/80">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-lg font-semibold text-red-700">
+                Unable to load your shortlist
+              </h3>
+              <p className="mt-1 text-sm text-red-600">{error}</p>
+            </div>
+            <Button variant="secondary" onClick={() => void loadSavedJobs()}>
+              Try again
+            </Button>
+          </div>
+        </Card>
+      ) : null}
+
+      {isLoading ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <SavedJobSkeleton key={index} />
+          ))}
         </div>
-        <h3 className="mt-5 text-xl font-semibold text-slate-950">
-          No saved jobs yet
-        </h3>
-        <p className="mt-2 max-w-md text-sm text-slate-500">
-          Save roles from the Jobs page to build your shortlist and decide what
-          to apply for next.
-        </p>
-      </Card>
+      ) : null}
+
+      {!isLoading && savedJobs.length > 0 ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {savedJobs.map((job) => {
+            const isPending = pendingIds.includes(job.jobId);
+
+            return (
+              <Card key={job.id} className="group flex h-full flex-col">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+                      Saved {formatSavedAt(job.savedAt)}
+                    </div>
+                    <h3 className="mt-4 text-xl font-semibold text-slate-950 transition group-hover:text-blue-700">
+                      {job.title}
+                    </h3>
+                    <p className="mt-1 text-sm font-medium text-slate-500">
+                      {job.company}
+                    </p>
+                  </div>
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-sm font-semibold text-slate-700">
+                    {job.company.charAt(0)}
+                  </div>
+                </div>
+
+                <div className="mt-5 flex-1 rounded-[20px] bg-slate-50/85 p-4">
+                  <p className="text-sm leading-6 text-slate-600">
+                    {job.title} is saved to your shortlist for {job.location}.
+                    Open the external role when you are ready to apply, or remove
+                    it if it is no longer a fit.
+                  </p>
+                </div>
+
+                <div className="mt-5 flex flex-wrap gap-2">
+                  {[job.location, "Shortlist", "External apply"].map((tag) => (
+                    <span
+                      key={`${job.id}-${tag}`}
+                      className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                  <a href={job.url} target="_blank" rel="noreferrer">
+                    <Button variant="primary" className="w-full">
+                      Apply
+                    </Button>
+                  </a>
+                  <Button
+                    variant="danger"
+                    className="w-full"
+                    onClick={() => void handleRemove(job.jobId)}
+                    disabled={isPending}
+                  >
+                    {isPending ? "Removing..." : "Remove"}
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {!isLoading && savedJobs.length === 0 && !error ? (
+        <Card className="flex min-h-[320px] flex-col items-center justify-center text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+            S
+          </div>
+          <h3 className="mt-5 text-xl font-semibold text-slate-950">
+            No saved jobs yet
+          </h3>
+          <p className="mt-2 max-w-md text-sm text-slate-500">
+            Save roles from the Jobs page to build your shortlist and decide what
+            to apply for next.
+          </p>
+        </Card>
+      ) : null}
     </div>
   );
 }

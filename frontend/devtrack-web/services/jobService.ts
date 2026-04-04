@@ -39,7 +39,11 @@ export async function getJobs(keyword: string, page = "1") {
 export async function getSavedJobs() {
   const response = await apiClient.get<ApiResponse<SavedJob[]>>("/jobs/saved");
 
-  if (!response.success || !response.data) {
+  if (!response.success) {
+    throw new Error(response.message || "Unable to load saved jobs.");
+  }
+
+  if (!response.data) {
     return [];
   }
 

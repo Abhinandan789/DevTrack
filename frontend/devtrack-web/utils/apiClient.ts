@@ -1,4 +1,4 @@
-const DEFAULT_API_BASE_URL = "http://localhost:5085/api/v1";
+const DEFAULT_API_BASE_URL = "http://localhost:5165/api/v1";
 
 type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
 
