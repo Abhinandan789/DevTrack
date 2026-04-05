@@ -287,9 +287,14 @@ export default function JobsPage() {
                       <div className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
                         {job.location}
                       </div>
-                      <h3 className="mt-3 text-lg font-semibold text-slate-950 transition group-hover:text-blue-700 sm:text-xl">
+                      <a
+                        href={job.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-3 block text-lg font-semibold text-slate-950 transition hover:text-blue-700 sm:text-xl"
+                      >
                         {job.title}
-                      </h3>
+                      </a>
                       <p className="mt-1 text-sm font-medium text-slate-500">
                         {job.company}
                       </p>
