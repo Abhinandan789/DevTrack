@@ -6,6 +6,7 @@ using DevTrack.Infrastructure.Services.Jobs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace DevTrack.Infrastructure;
 
@@ -13,8 +14,10 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
+        var connectionString = BuildPostgresConnectionString(configuration);
+
         services.AddDbContext<AppDbContext>(options =>
-            options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
+            options.UseNpgsql(connectionString));
 
         var remoteJobsBaseUrl = configuration["RemoteJobsApi:BaseUrl"]
             ?? throw new InvalidOperationException("RemoteJobsApi:BaseUrl is not configured.");
@@ -34,5 +37,76 @@ public static class DependencyInjection
         services.AddScoped<ITokenService, JwtTokenService>();
 
         return services;
+    }
+
+    private static string BuildPostgresConnectionString(IConfiguration configuration)
+    {
+        var rawConnectionString = Environment.GetEnvironmentVariable("DATABASE_URL");
+
+        if (string.IsNullOrWhiteSpace(rawConnectionString))
+        {
+            rawConnectionString = configuration.GetConnectionString("DefaultConnection");
+        }
+
+        if (string.IsNullOrWhiteSpace(rawConnectionString))
+        {
+            throw new InvalidOperationException("DefaultConnection or DATABASE_URL must be configured.");
+        }
+
+        var normalizedConnectionString = TryConvertDatabaseUrl(rawConnectionString);
+        var builder = new NpgsqlConnectionStringBuilder(normalizedConnectionString)
+        {
+            Pooling = true
+        };
+
+        if (builder.SslMode is SslMode.Disable or SslMode.Allow or SslMode.Prefer)
+        {
+            builder.SslMode = SslMode.Require;
+        }
+
+        if (builder.Timeout <= 0)
+        {
+            builder.Timeout = 15;
+        }
+
+        if (builder.CommandTimeout <= 0)
+        {
+            builder.CommandTimeout = 30;
+        }
+
+        if (builder.MaxPoolSize <= 0)
+        {
+            builder.MaxPoolSize = 20;
+        }
+
+        if (builder.KeepAlive <= 0)
+        {
+            builder.KeepAlive = 30;
+        }
+
+        return builder.ConnectionString;
+    }
+
+    private static string TryConvertDatabaseUrl(string connectionStringOrUrl)
+    {
+        if (!Uri.TryCreate(connectionStringOrUrl, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != "postgres" && uri.Scheme != "postgresql"))
+        {
+            return connectionStringOrUrl;
+        }
+
+        var userInfo = uri.UserInfo.Split(':', 2);
+        var username = userInfo.Length > 0 ? Uri.UnescapeDataString(userInfo[0]) : string.Empty;
+        var password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty;
+        var database = uri.AbsolutePath.Trim('/');
+
+        return new NpgsqlConnectionStringBuilder
+        {
+            Host = uri.Host,
+            Port = uri.Port > 0 ? uri.Port : 5432,
+            Database = database,
+            Username = username,
+            Password = password
+        }.ConnectionString;
     }
 }
