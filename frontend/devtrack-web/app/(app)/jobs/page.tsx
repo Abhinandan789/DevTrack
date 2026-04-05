@@ -6,7 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast-provider";
-import { createApplication } from "@/services/applicationService";
+import {
+  createApplication,
+  getApplications,
+} from "@/services/applicationService";
 import {
   getJobs,
   getSavedJobs,
@@ -43,6 +46,7 @@ export default function JobsPage() {
   const [page, setPage] = useState(firstPage);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [appliedIds, setAppliedIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -50,6 +54,7 @@ export default function JobsPage() {
   const [applyingIds, setApplyingIds] = useState<string[]>([]);
 
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
+  const appliedSet = useMemo(() => new Set(appliedIds), [appliedIds]);
   const paginatedJobs = useMemo(
     () => jobs.slice((page - 1) * pageSize, page * pageSize),
     [jobs, page],
@@ -83,8 +88,12 @@ export default function JobsPage() {
       setPage(firstPage);
 
       if (includeSaved) {
-        const savedJobs = await getSavedJobs();
+        const [savedJobs, applications] = await Promise.all([
+          getSavedJobs(),
+          getApplications(),
+        ]);
         setSavedIds(savedJobs.map((item) => item.jobId));
+        setAppliedIds(applications.map((item) => item.jobId));
       }
     } catch (loadError) {
       setError(
@@ -153,6 +162,9 @@ export default function JobsPage() {
 
     try {
       await createApplication(job.id, `Applied externally to ${job.company}.`);
+      setAppliedIds((current) =>
+        current.includes(job.id) ? current : [...current, job.id],
+      );
       window.open(job.url, "_blank", "noopener,noreferrer");
       showToast({
         title: "Application created",
@@ -175,6 +187,11 @@ export default function JobsPage() {
           : nextError,
         variant: "error",
       });
+      if (nextError.includes("already applied")) {
+        setAppliedIds((current) =>
+          current.includes(job.id) ? current : [...current, job.id],
+        );
+      }
     } finally {
       setApplyingIds((current) => current.filter((id) => id !== job.id));
     }
@@ -259,6 +276,7 @@ export default function JobsPage() {
             ))
           : paginatedJobs.map((job) => {
               const isSaved = savedSet.has(job.id);
+              const isApplied = appliedSet.has(job.id);
               const isApplying = applyingIds.includes(job.id);
               const isPending = pendingIds.includes(job.id);
 
@@ -302,12 +320,12 @@ export default function JobsPage() {
 
                   <div className="mt-5 grid gap-3 sm:grid-cols-2">
                     <Button
-                      variant="primary"
+                      variant={isApplied ? "secondary" : "primary"}
                       className="w-full"
                       onClick={() => void handleApply(job)}
-                      disabled={isApplying}
+                      disabled={isApplying || isApplied}
                     >
-                      {isApplying ? "Applying..." : "Apply"}
+                      {isApplied ? "Applied" : isApplying ? "Applying..." : "Apply"}
                     </Button>
                     <Button
                       variant="secondary"
