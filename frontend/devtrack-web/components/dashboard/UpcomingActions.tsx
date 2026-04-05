@@ -34,7 +34,7 @@ function buildActions(applications: Application[], savedJobs: SavedJob[]) {
       id: `interview-${item.id}`,
       icon: "I",
       title: `Prepare for ${item.company}`,
-      subtitle: `Interview stage · Applied ${formatDateLabel(item.appliedAt)}`,
+      subtitle: `Interview stage - Applied ${formatDateLabel(item.appliedAt)}`,
       accentClassName: "bg-blue-50 text-blue-700",
     }));
 
@@ -48,7 +48,7 @@ function buildActions(applications: Application[], savedJobs: SavedJob[]) {
         index === 0
           ? `Follow up on ${item.company}`
           : `Revisit ${item.title}`,
-      subtitle: `Saved ${formatDateLabel(item.savedAt)} · ${item.location}`,
+      subtitle: `Saved ${formatDateLabel(item.savedAt)} - ${item.location}`,
       accentClassName: "bg-amber-50 text-amber-700",
     }));
 
@@ -75,7 +75,7 @@ export function UpcomingActions({
   const actions = buildActions(applications, savedJobs);
 
   return (
-    <Card>
+    <Card className="h-full">
       <div className="flex items-start justify-between">
         <div>
           <h2 className="text-lg font-semibold text-slate-950">Upcoming Actions</h2>

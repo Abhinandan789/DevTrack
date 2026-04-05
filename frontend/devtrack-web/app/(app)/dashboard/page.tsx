@@ -223,7 +223,7 @@ export default function DashboardPage() {
         </Card>
       ) : null}
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
         {applicationStats.map((stat) => (
           <Card
             key={stat.label}
@@ -257,7 +257,7 @@ export default function DashboardPage() {
         ))}
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[1.35fr_1fr_0.95fr]">
+      <section className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
         <Card>
           <div className="flex items-start justify-between">
             <div>
@@ -396,7 +396,7 @@ export default function DashboardPage() {
         </Card>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[1.45fr_0.95fr_0.95fr]">
+      <section className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
         <Card>
           <div className="flex items-start justify-between">
             <div>
@@ -513,7 +513,7 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-[1.15fr_1.85fr]">
+      <section className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card className="flex items-center gap-4">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
             O
