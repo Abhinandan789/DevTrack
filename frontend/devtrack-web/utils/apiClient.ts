@@ -32,13 +32,28 @@ async function request<T>(
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const response = await fetch(`${getBaseUrl()}${path}`, {
-    method,
-    headers,
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
+  let response: Response;
 
-  const data = await response.json();
+  try {
+    response = await fetch(`${getBaseUrl()}${path}`, {
+      method,
+      headers,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+  } catch {
+    throw new Error("Unable to reach the API right now.");
+  }
+
+  const raw = await response.text();
+  let data: unknown = null;
+
+  if (raw) {
+    try {
+      data = JSON.parse(raw) as unknown;
+    } catch {
+      data = raw;
+    }
+  }
 
   if (!response.ok) {
     const message =

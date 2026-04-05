@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { useToast } from "@/components/ui/toast-provider";
 import {
   applicationStatusOptions,
   deleteApplication,
@@ -40,6 +42,7 @@ function ApplicationSkeletonCard() {
 }
 
 export default function ApplicationsPage() {
+  const { showToast } = useToast();
   const [applications, setApplications] = useState<Application[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -93,12 +96,23 @@ export default function ApplicationsPage() {
       setApplications((current) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
       );
+      showToast({
+        title: "Application updated",
+        description: `${application.title} is now marked as ${getApplicationStatusMeta(nextStatus).label.toLowerCase()}.`,
+        variant: "success",
+      });
     } catch (updateError) {
-      setError(
+      const nextError =
         updateError instanceof Error
           ? updateError.message
-          : "Unable to update application status.",
-      );
+          : "Unable to update application status.";
+
+      setError(nextError);
+      showToast({
+        title: "Update failed",
+        description: nextError,
+        variant: "error",
+      });
     } finally {
       setUpdatingIds((current) => current.filter((id) => id !== application.id));
     }
@@ -110,12 +124,23 @@ export default function ApplicationsPage() {
     try {
       await deleteApplication(applicationId);
       setApplications((current) => current.filter((item) => item.id !== applicationId));
+      showToast({
+        title: "Application deleted",
+        description: "The tracking entry was removed.",
+        variant: "success",
+      });
     } catch (deleteError) {
-      setError(
+      const nextError =
         deleteError instanceof Error
           ? deleteError.message
-          : "Unable to delete application.",
-      );
+          : "Unable to delete application.";
+
+      setError(nextError);
+      showToast({
+        title: "Delete failed",
+        description: nextError,
+        variant: "error",
+      });
     } finally {
       setDeletingIds((current) => current.filter((id) => id !== applicationId));
     }
@@ -274,18 +299,13 @@ export default function ApplicationsPage() {
           ) : null}
 
           {!isLoading && applications.length === 0 && !error ? (
-            <Card className="flex min-h-[320px] flex-col items-center justify-center text-center">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-                A
-              </div>
-              <h3 className="mt-5 text-xl font-semibold text-slate-950">
-                No applications yet
-              </h3>
-              <p className="mt-2 max-w-sm text-sm text-slate-500">
-                Apply from your shortlist to start tracking interviews, offers,
-                and rejections here.
-              </p>
-            </Card>
+            <EmptyState
+              icon="A"
+              title="No applications yet"
+              description="Apply from your shortlist to start tracking interviews, offers, and rejections here."
+              ctaHref="/saved"
+              ctaLabel="Open saved jobs"
+            />
           ) : null}
         </div>
       </div>

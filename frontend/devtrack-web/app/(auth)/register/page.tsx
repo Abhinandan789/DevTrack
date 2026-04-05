@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast-provider";
 import { register } from "@/services/authService";
 
 type FormErrors = {
@@ -19,6 +20,7 @@ type FormErrors = {
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { showToast } = useToast();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -68,13 +70,25 @@ export default function RegisterPage() {
 
     try {
       await register({ email, password });
+      showToast({
+        title: "Account created",
+        description: "You can login and start tracking jobs now.",
+        variant: "success",
+      });
       router.push("/login");
     } catch (submitError) {
+      const message =
+        submitError instanceof Error
+          ? submitError.message
+          : "Unable to create your account right now.";
+
       setErrors({
-        form:
-          submitError instanceof Error
-            ? submitError.message
-            : "Unable to create your account right now.",
+        form: message,
+      });
+      showToast({
+        title: "Registration failed",
+        description: message,
+        variant: "error",
       });
     } finally {
       setIsLoading(false);

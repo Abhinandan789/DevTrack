@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast-provider";
 import {
   getJobs,
   getSavedJobs,
@@ -34,6 +35,7 @@ function JobSkeletonCard() {
 }
 
 export default function JobsPage() {
+  const { showToast } = useToast();
   const [keyword, setKeyword] = useState(defaultKeyword);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
@@ -44,7 +46,12 @@ export default function JobsPage() {
 
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
 
-  async function loadJobs(nextKeyword: string, isInitialLoad = false) {
+  async function loadJobs(
+    nextKeyword: string,
+    options: { isInitialLoad?: boolean; includeSaved?: boolean } = {},
+  ) {
+    const { isInitialLoad = false, includeSaved = false } = options;
+
     if (!nextKeyword.trim()) {
       setJobs([]);
       return;
@@ -58,13 +65,13 @@ export default function JobsPage() {
     }
 
     try {
-      const [jobResults, savedJobs] = await Promise.all([
-        getJobs(nextKeyword.trim(), "1"),
-        getSavedJobs(),
-      ]);
-
+      const jobResults = await getJobs(nextKeyword.trim(), "1");
       setJobs(jobResults);
-      setSavedIds(savedJobs.map((item) => item.jobId));
+
+      if (includeSaved) {
+        const savedJobs = await getSavedJobs();
+        setSavedIds(savedJobs.map((item) => item.jobId));
+      }
     } catch (loadError) {
       setError(
         loadError instanceof Error
@@ -78,7 +85,7 @@ export default function JobsPage() {
   }
 
   useEffect(() => {
-    void loadJobs(defaultKeyword, true);
+    void loadJobs(defaultKeyword, { isInitialLoad: true, includeSaved: true });
   }, []);
 
   async function handleSearch(event: React.FormEvent<HTMLFormElement>) {
@@ -93,16 +100,32 @@ export default function JobsPage() {
       if (savedSet.has(job.id)) {
         await removeSavedJob(job.id);
         setSavedIds((current) => current.filter((id) => id !== job.id));
+        showToast({
+          title: "Job removed",
+          description: `${job.title} was removed from your saved jobs.`,
+          variant: "success",
+        });
       } else {
         await saveJob(job);
         setSavedIds((current) => [...current, job.id]);
+        showToast({
+          title: "Job saved",
+          description: `${job.title} was added to your shortlist.`,
+          variant: "success",
+        });
       }
     } catch (saveError) {
-      setError(
+      const nextError =
         saveError instanceof Error
           ? saveError.message
-          : "Unable to update saved jobs.",
-      );
+          : "Unable to update saved jobs.";
+
+      setError(nextError);
+      showToast({
+        title: "Unable to update saved jobs",
+        description: nextError,
+        variant: "error",
+      });
     } finally {
       setPendingIds((current) => current.filter((id) => id !== job.id));
     }

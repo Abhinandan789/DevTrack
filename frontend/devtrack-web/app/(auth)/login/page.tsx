@@ -7,10 +7,12 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast-provider";
 import { login } from "@/services/authService";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { showToast } = useToast();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -29,13 +31,24 @@ export default function LoginPage() {
           : null;
 
       window.localStorage.setItem("token", response.token);
+      showToast({
+        title: "Login successful",
+        description: "Welcome back to DevTrack.",
+        variant: "success",
+      });
       router.push(redirectTarget || "/dashboard");
     } catch (submitError) {
-      setError(
+      const nextError =
         submitError instanceof Error
           ? submitError.message
-          : "Unable to login right now.",
-      );
+          : "Unable to login right now.";
+
+      setError(nextError);
+      showToast({
+        title: "Login failed",
+        description: nextError,
+        variant: "error",
+      });
     } finally {
       setIsLoading(false);
     }

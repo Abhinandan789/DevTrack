@@ -65,7 +65,7 @@ export function Sidebar() {
             Interview prep
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Amazon · Product Engineer
+            Amazon - Product Engineer
           </p>
           <p className="mt-3 text-xs font-medium text-amber-600">
             Tomorrow, 11:30 AM

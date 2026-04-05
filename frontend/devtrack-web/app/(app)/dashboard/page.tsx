@@ -87,7 +87,6 @@ export default function DashboardPage() {
     const appliedCount = applications.length;
     const interviewCount = applications.filter((item) => item.status === 1).length;
     const offerCount = applications.filter((item) => item.status === 3).length;
-    const rejectedCount = applications.filter((item) => item.status === 2).length;
 
     return [
       {
@@ -157,11 +156,10 @@ export default function DashboardPage() {
   const activity = useMemo(
     () =>
       recentApplications.map((application) => ({
-        label: `${getApplicationStatusMeta(application.status).label} · ${application.company}`,
+        label: `${getApplicationStatusMeta(application.status).label} - ${application.company}`,
         sublabel: application.title,
         time: formatAppliedAt(application.appliedAt),
         dotClassName: getApplicationStatusMeta(application.status).badgeClassName
-          .replace("bg-", "bg-")
           .split(" ")[0],
       })),
     [recentApplications],
@@ -205,7 +203,7 @@ export default function DashboardPage() {
                   {stat.label}
                 </p>
                 <p className="text-4xl font-semibold text-slate-950">
-                  {isLoading ? "—" : stat.value}
+                  {isLoading ? "-" : stat.value}
                 </p>
               </div>
             </div>
@@ -281,7 +279,8 @@ export default function DashboardPage() {
             ))}
             {Array.from({ length: 28 }, (_, index) => {
               const day = index + 1;
-              const isHighlighted = upcomingInterviews.length > 0 && [5, 13, 21].includes(day);
+              const isHighlighted =
+                upcomingInterviews.length > 0 && [5, 13, 21].includes(day);
 
               return (
                 <div
@@ -368,7 +367,10 @@ export default function DashboardPage() {
               <div className="absolute inset-x-0 top-44 border-t border-dashed border-slate-200" />
               <div className="absolute inset-0 flex items-end gap-4 px-5 pb-5">
                 {analyticsPoints.map((count, index) => (
-                  <div key={weekdayLabels[index]} className="flex h-full flex-1 flex-col justify-end gap-2">
+                  <div
+                    key={weekdayLabels[index]}
+                    className="flex h-full flex-1 flex-col justify-end gap-2"
+                  >
                     <div
                       className={`rounded-full ${
                         index % 2 === 0 ? "bg-blue-500" : "bg-indigo-300"
@@ -401,7 +403,7 @@ export default function DashboardPage() {
                   <div className="pb-2">
                     <p className="text-sm font-medium text-slate-800">{item.label}</p>
                     <p className="text-xs text-slate-400">
-                      {item.sublabel} · {item.time}
+                      {item.sublabel} - {item.time}
                     </p>
                   </div>
                 </div>
@@ -456,7 +458,10 @@ export default function DashboardPage() {
             </p>
             <div className="mt-5 flex items-end gap-3">
               {analyticsPoints.map((count, index) => (
-                <div key={weekdayLabels[index]} className="flex flex-1 flex-col items-center gap-2">
+                <div
+                  key={weekdayLabels[index]}
+                  className="flex flex-1 flex-col items-center gap-2"
+                >
                   <div
                     className={`w-full rounded-full ${
                       index % 2 === 0 ? "bg-blue-500" : "bg-indigo-300"
@@ -505,7 +510,7 @@ export default function DashboardPage() {
                     key={weekdayLabels[index]}
                     className="rounded-full bg-slate-100 px-3 py-2 text-center text-sm text-slate-500"
                   >
-                    {weekdayLabels[index]} · {count}
+                    {weekdayLabels[index]} - {count}
                   </div>
                 ))}
           </div>

@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { useToast } from "@/components/ui/toast-provider";
 import { createApplication } from "@/services/applicationService";
 import {
   getSavedJobs,
@@ -37,6 +39,7 @@ function formatSavedAt(savedAt: string) {
 }
 
 export default function SavedPage() {
+  const { showToast } = useToast();
   const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -71,12 +74,23 @@ export default function SavedPage() {
     try {
       await removeSavedJob(jobId);
       setSavedJobs((current) => current.filter((job) => job.jobId !== jobId));
+      showToast({
+        title: "Job removed",
+        description: "The role was removed from your shortlist.",
+        variant: "success",
+      });
     } catch (removeError) {
-      setError(
+      const nextError =
         removeError instanceof Error
           ? removeError.message
-          : "Unable to remove this saved job.",
-      );
+          : "Unable to remove this saved job.";
+
+      setError(nextError);
+      showToast({
+        title: "Remove failed",
+        description: nextError,
+        variant: "error",
+      });
     } finally {
       setPendingIds((current) => current.filter((id) => id !== jobId));
     }
@@ -88,12 +102,23 @@ export default function SavedPage() {
     try {
       window.open(job.url, "_blank", "noopener,noreferrer");
       await createApplication(job.jobId, `Applied externally to ${job.company}.`);
+      showToast({
+        title: "Application added",
+        description: `${job.title} is now tracked in your applications pipeline.`,
+        variant: "success",
+      });
     } catch (applyError) {
-      setError(
+      const nextError =
         applyError instanceof Error
           ? applyError.message
-          : "Unable to create application tracking entry.",
-      );
+          : "Unable to create application tracking entry.";
+
+      setError(nextError);
+      showToast({
+        title: "Application tracking failed",
+        description: nextError,
+        variant: "error",
+      });
     } finally {
       setApplyingIds((current) => current.filter((id) => id !== job.jobId));
     }
@@ -209,18 +234,13 @@ export default function SavedPage() {
       ) : null}
 
       {!isLoading && savedJobs.length === 0 && !error ? (
-        <Card className="flex min-h-[320px] flex-col items-center justify-center text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-            S
-          </div>
-          <h3 className="mt-5 text-xl font-semibold text-slate-950">
-            No saved jobs yet
-          </h3>
-          <p className="mt-2 max-w-md text-sm text-slate-500">
-            Save roles from the Jobs page to build your shortlist and decide what
-            to apply for next.
-          </p>
-        </Card>
+        <EmptyState
+          icon="S"
+          title="No saved jobs yet"
+          description="Save roles from the Jobs page to build your shortlist and decide what to apply for next."
+          ctaHref="/jobs"
+          ctaLabel="Browse jobs"
+        />
       ) : null}
     </div>
   );
