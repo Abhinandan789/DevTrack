@@ -189,7 +189,7 @@ export default function ApplicationsPage() {
         </Card>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-[0.9fr_1.65fr]">
+      <div className="grid gap-3 lg:grid-cols-[0.9fr_1.65fr]">
         <Card>
           <div className="flex items-center justify-between">
             <div>

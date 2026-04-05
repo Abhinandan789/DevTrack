@@ -15,7 +15,7 @@ export default function AppLayout({
 
   return (
     <ProtectedLayout>
-      <div className="min-h-screen px-2 py-2 sm:px-3 sm:py-3">
+      <div className="min-h-screen px-1.5 py-1.5 sm:px-3 sm:py-3">
         <div className="mx-auto w-full max-w-[1480px] rounded-[28px] border border-white/70 bg-white/45 p-2 shadow-[0_24px_80px_-32px_rgba(15,23,42,0.3)] backdrop-blur-xl sm:p-3">
           <Navbar onMenuToggle={() => setIsSidebarOpen(true)} />
           <div className="mt-3 flex w-full gap-3 lg:gap-4">

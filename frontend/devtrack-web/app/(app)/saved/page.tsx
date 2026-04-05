@@ -169,7 +169,7 @@ export default function SavedPage() {
       ) : null}
 
       {!isLoading && savedJobs.length > 0 ? (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-3 lg:grid-cols-2">
           {savedJobs.map((job) => {
             const isPending = pendingIds.includes(job.jobId);
             const isApplying = applyingIds.includes(job.jobId);

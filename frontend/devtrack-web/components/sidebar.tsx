@@ -101,7 +101,7 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
             onClick={onClose}
             className="absolute inset-0 bg-slate-950/30 backdrop-blur-[2px]"
           />
-          <div className="absolute inset-y-0 left-0 w-[290px] max-w-[82vw] p-3 animate-[fade-up_180ms_ease]">
+          <div className="absolute inset-y-0 left-0 w-[290px] max-w-[88vw] p-2.5 animate-[fade-up_180ms_ease] sm:p-3">
             <SidebarContent onClose={onClose} />
           </div>
         </div>
