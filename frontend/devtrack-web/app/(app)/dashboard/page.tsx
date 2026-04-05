@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { UpcomingActions } from "@/components/dashboard/UpcomingActions";
 import { Card } from "@/components/ui/card";
 import {
@@ -426,6 +427,12 @@ export default function DashboardPage() {
         </Card>
 
         <div className="space-y-4">
+          <RecentActivity
+            applications={applications}
+            savedJobs={savedJobs}
+            isLoading={isLoading}
+          />
+
           <Card>
             <div className="flex items-center justify-between">
               <div>
