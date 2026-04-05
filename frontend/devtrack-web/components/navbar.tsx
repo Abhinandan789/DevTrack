@@ -58,9 +58,6 @@ export function Navbar({ onMenuToggle }: NavbarProps) {
         </div>
 
         <div className="relative flex items-center gap-2 sm:gap-3">
-          <div className="hidden rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 md:block">
-            12 jobs synced
-          </div>
           <button
             type="button"
             onClick={() => setIsOpen((current) => !current)}
