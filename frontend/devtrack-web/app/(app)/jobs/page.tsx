@@ -19,6 +19,7 @@ import {
 const filterChips = ["Frontend", "Backend", "Remote", "Full Stack"];
 const defaultKeyword = "developer";
 const firstPage = 1;
+const pageSize = 6;
 
 function JobSkeletonCard() {
   return (
@@ -51,10 +52,17 @@ export default function JobsPage() {
   const [applyingIds, setApplyingIds] = useState<string[]>([]);
 
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
+  const paginatedJobs = useMemo(
+    () => jobs.slice((page - 1) * pageSize, page * pageSize),
+    [jobs, page],
+  );
+  const totalPages = useMemo(
+    () => Math.max(1, Math.ceil(jobs.length / pageSize)),
+    [jobs.length],
+  );
 
   async function loadJobs(
     nextKeyword: string,
-    nextPage: number,
     options: { isInitialLoad?: boolean; includeSaved?: boolean } = {},
   ) {
     const { isInitialLoad = false, includeSaved = false } = options;
@@ -72,9 +80,9 @@ export default function JobsPage() {
     }
 
     try {
-      const jobResults = await getJobs(nextKeyword.trim(), String(nextPage));
+      const jobResults = await getJobs(nextKeyword.trim(), "1");
       setJobs(jobResults);
-      setPage(nextPage);
+      setPage(firstPage);
 
       if (includeSaved) {
         const savedJobs = await getSavedJobs();
@@ -93,7 +101,7 @@ export default function JobsPage() {
   }
 
   useEffect(() => {
-    void loadJobs(defaultKeyword, firstPage, {
+    void loadJobs(defaultKeyword, {
       isInitialLoad: true,
       includeSaved: true,
     });
@@ -101,7 +109,7 @@ export default function JobsPage() {
 
   async function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await loadJobs(keyword, firstPage);
+    await loadJobs(keyword);
   }
 
   async function handleSaveToggle(job: Job) {
@@ -210,7 +218,7 @@ export default function JobsPage() {
                 type="button"
                 onClick={() => {
                   setKeyword(chip.toLowerCase());
-                  void loadJobs(chip.toLowerCase(), firstPage);
+                  void loadJobs(chip.toLowerCase());
                 }}
                 className="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-500 transition hover:border-slate-300 hover:text-slate-700"
               >
@@ -235,7 +243,7 @@ export default function JobsPage() {
             </div>
             <Button
               variant="secondary"
-              onClick={() => void loadJobs(keyword, page)}
+              onClick={() => void loadJobs(keyword)}
             >
               Try again
             </Button>
@@ -248,7 +256,7 @@ export default function JobsPage() {
           ? Array.from({ length: 6 }).map((_, index) => (
               <JobSkeletonCard key={index} />
             ))
-          : jobs.map((job) => {
+          : paginatedJobs.map((job) => {
               const isSaved = savedSet.has(job.id);
               const isApplying = applyingIds.includes(job.id);
               const isPending = pendingIds.includes(job.id);
@@ -339,21 +347,22 @@ export default function JobsPage() {
             <div>
               <p className="text-sm font-medium text-slate-700">Page {page}</p>
               <p className="text-xs text-slate-400">
-                Move through search results without losing your filters.
+                {jobs.length} results, {totalPages} page
+                {totalPages === 1 ? "" : "s"} total.
               </p>
             </div>
             <div className="flex items-center gap-2">
               <Button
                 variant="secondary"
                 disabled={isRefreshing || page === firstPage}
-                onClick={() => void loadJobs(keyword, Math.max(firstPage, page - 1))}
+                onClick={() => setPage((current) => Math.max(firstPage, current - 1))}
               >
                 Previous
               </Button>
               <Button
                 variant="primary"
-                disabled={isRefreshing || jobs.length === 0}
-                onClick={() => void loadJobs(keyword, page + 1)}
+                disabled={isRefreshing || page >= totalPages}
+                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
               >
                 Next
               </Button>
