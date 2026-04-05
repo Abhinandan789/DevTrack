@@ -20,7 +20,6 @@ import {
 
 const filterChips = ["Frontend", "Backend", "Remote", "Full Stack"];
 const defaultKeyword = "";
-const firstPage = 1;
 const pageSize = 6;
 
 function JobSkeletonCard() {
@@ -43,10 +42,10 @@ function JobSkeletonCard() {
 export default function JobsPage() {
   const { showToast } = useToast();
   const [keyword, setKeyword] = useState(defaultKeyword);
-  const [page, setPage] = useState(firstPage);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [appliedIds, setAppliedIds] = useState<string[]>([]);
+  const [visibleCount, setVisibleCount] = useState(pageSize);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -55,13 +54,9 @@ export default function JobsPage() {
 
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
   const appliedSet = useMemo(() => new Set(appliedIds), [appliedIds]);
-  const paginatedJobs = useMemo(
-    () => jobs.slice((page - 1) * pageSize, page * pageSize),
-    [jobs, page],
-  );
-  const totalPages = useMemo(
-    () => Math.max(1, Math.ceil(jobs.length / pageSize)),
-    [jobs.length],
+  const visibleJobs = useMemo(
+    () => jobs.slice(0, visibleCount),
+    [jobs, visibleCount],
   );
 
   async function loadJobs(
@@ -80,7 +75,7 @@ export default function JobsPage() {
     try {
       const jobResults = await getJobs(nextKeyword, "1");
       setJobs(jobResults);
-      setPage(firstPage);
+      setVisibleCount(pageSize);
 
       if (includeSaved) {
         const [savedJobs, applications] = await Promise.all([
@@ -269,7 +264,7 @@ export default function JobsPage() {
           ? Array.from({ length: 6 }).map((_, index) => (
               <JobSkeletonCard key={index} />
             ))
-          : paginatedJobs.map((job) => {
+          : visibleJobs.map((job) => {
               const isSaved = savedSet.has(job.id);
               const isApplied = appliedSet.has(job.id);
               const isApplying = applyingIds.includes(job.id);
@@ -364,26 +359,22 @@ export default function JobsPage() {
         <Card className="bg-white/80">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm font-medium text-slate-700">Page {page}</p>
+              <p className="text-sm font-medium text-slate-700">
+                Showing {visibleJobs.length} of {jobs.length} jobs
+              </p>
               <p className="text-xs text-slate-400">
-                {jobs.length} results, {totalPages} page
-                {totalPages === 1 ? "" : "s"} total.
+                Load more results when you want to scan deeper into the current list.
               </p>
             </div>
             <div className="flex items-center gap-2">
               <Button
-                variant="secondary"
-                disabled={isRefreshing || page === firstPage}
-                onClick={() => setPage((current) => Math.max(firstPage, current - 1))}
-              >
-                Previous
-              </Button>
-              <Button
                 variant="primary"
-                disabled={isRefreshing || page >= totalPages}
-                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                disabled={isRefreshing || visibleCount >= jobs.length}
+                onClick={() =>
+                  setVisibleCount((current) => Math.min(current + pageSize, jobs.length))
+                }
               >
-                Next
+                {visibleCount >= jobs.length ? "All jobs loaded" : "Load More"}
               </Button>
             </div>
           </div>
