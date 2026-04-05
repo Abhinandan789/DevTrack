@@ -34,7 +34,7 @@ function buildActivity(applications: Application[], savedJobs: SavedJob[]) {
         id: `applied-${item.id}`,
         icon: "A",
         title: `Applied to ${item.company}`,
-        subtitle: `${item.title} - ${formatDateLabel(item.appliedAt)}`,
+        subtitle: `${item.title} · ${formatDateLabel(item.appliedAt)}`,
         date: baseDate,
         dotClassName: "bg-slate-400",
       },
@@ -44,8 +44,8 @@ function buildActivity(applications: Application[], savedJobs: SavedJob[]) {
       items.unshift({
         id: `interview-${item.id}`,
         icon: "I",
-        title: "Status updated to Interview",
-        subtitle: `${item.company} - ${formatDateLabel(item.appliedAt)}`,
+        title: `Status updated to Interview`,
+        subtitle: `${item.company} · ${formatDateLabel(item.appliedAt)}`,
         date: baseDate + 1,
         dotClassName: "bg-blue-500",
       });
@@ -55,8 +55,8 @@ function buildActivity(applications: Application[], savedJobs: SavedJob[]) {
       items.unshift({
         id: `offer-${item.id}`,
         icon: "O",
-        title: "Offer in progress",
-        subtitle: `${item.company} - ${formatDateLabel(item.appliedAt)}`,
+        title: `Offer in progress`,
+        subtitle: `${item.company} · ${formatDateLabel(item.appliedAt)}`,
         date: baseDate + 2,
         dotClassName: "bg-emerald-500",
       });
@@ -69,7 +69,7 @@ function buildActivity(applications: Application[], savedJobs: SavedJob[]) {
     id: `saved-${item.id}`,
     icon: "S",
     title: `Saved ${item.company}`,
-    subtitle: `${item.title} - ${formatDateLabel(item.savedAt)}`,
+    subtitle: `${item.title} · ${formatDateLabel(item.savedAt)}`,
     date: new Date(item.savedAt).getTime(),
     dotClassName: "bg-amber-500",
   }));
@@ -102,7 +102,7 @@ export function RecentActivity({
   const activity = buildActivity(applications, savedJobs);
 
   return (
-    <Card className="h-full">
+    <Card>
       <div className="flex items-start justify-between">
         <div>
           <h2 className="text-lg font-semibold text-slate-950">Recent Activity</h2>
