@@ -26,7 +26,10 @@ export type SavedJob = {
 };
 
 export async function getJobs(keyword: string, page = "1") {
-  const params = new URLSearchParams({ keyword, page });
+  const params = new URLSearchParams({ page });
+  if (keyword.trim()) {
+    params.set("keyword", keyword.trim());
+  }
   const response = await apiClient.get<ApiResponse<Job[]>>(`/jobs?${params.toString()}`);
 
   if (!response.success || !response.data) {

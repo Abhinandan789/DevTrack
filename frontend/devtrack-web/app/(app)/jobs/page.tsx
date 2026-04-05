@@ -19,7 +19,7 @@ import {
 } from "@/services/jobService";
 
 const filterChips = ["Frontend", "Backend", "Remote", "Full Stack"];
-const defaultKeyword = "developer";
+const defaultKeyword = "";
 const firstPage = 1;
 const pageSize = 6;
 
@@ -70,11 +70,6 @@ export default function JobsPage() {
   ) {
     const { isInitialLoad = false, includeSaved = false } = options;
 
-    if (!nextKeyword.trim()) {
-      setJobs([]);
-      return;
-    }
-
     setError("");
     if (isInitialLoad) {
       setIsLoading(true);
@@ -83,7 +78,7 @@ export default function JobsPage() {
     }
 
     try {
-      const jobResults = await getJobs(nextKeyword.trim(), "1");
+      const jobResults = await getJobs(nextKeyword, "1");
       setJobs(jobResults);
       setPage(firstPage);
 
@@ -209,8 +204,8 @@ export default function JobsPage() {
               Search remote-friendly roles and save the best ones fast.
             </h2>
             <p className="mt-2 text-sm text-slate-500">
-              Search live jobs from the backend provider, keep a shortlist, and
-              jump to external applications when you are ready.
+              Browse the latest roles from the backend provider, save the best
+              matches, and jump to external applications when you are ready.
             </p>
           </div>
 
