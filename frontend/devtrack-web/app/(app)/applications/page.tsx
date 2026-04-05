@@ -1,17 +1,161 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  applicationStatusOptions,
+  deleteApplication,
+  getApplications,
+  getApplicationStatusMeta,
+  type Application,
+  type ApplicationStatus,
+  updateStatus,
+} from "@/services/applicationService";
+
+function formatAppliedAt(appliedAt: string) {
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(appliedAt));
+}
+
+function ApplicationSkeletonCard() {
+  return (
+    <Card className="animate-pulse">
+      <div className="space-y-4">
+        <div className="h-4 w-24 rounded-full bg-slate-200" />
+        <div className="h-7 w-2/3 rounded-full bg-slate-200" />
+        <div className="h-4 w-1/2 rounded-full bg-slate-200" />
+        <div className="h-20 rounded-[20px] bg-slate-100" />
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+          <div className="h-11 rounded-xl bg-slate-200" />
+          <div className="h-11 rounded-xl bg-slate-200" />
+        </div>
+      </div>
+    </Card>
+  );
+}
 
 export default function ApplicationsPage() {
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [updatingIds, setUpdatingIds] = useState<string[]>([]);
+  const [deletingIds, setDeletingIds] = useState<string[]>([]);
+
+  const pipelineStats = useMemo(
+    () =>
+      applicationStatusOptions.map((option) => ({
+        ...option,
+        count: applications.filter((item) => item.status === option.value).length,
+      })),
+    [applications],
+  );
+
+  async function loadApplications() {
+    setError("");
+    setIsLoading(true);
+
+    try {
+      const nextApplications = await getApplications();
+      setApplications(nextApplications);
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : "Unable to load applications right now.",
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadApplications();
+  }, []);
+
+  async function handleStatusChange(
+    application: Application,
+    nextStatus: ApplicationStatus,
+  ) {
+    setUpdatingIds((current) => [...current, application.id]);
+
+    try {
+      const updated = await updateStatus(
+        application.id,
+        nextStatus,
+        application.notes ?? undefined,
+      );
+
+      setApplications((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+    } catch (updateError) {
+      setError(
+        updateError instanceof Error
+          ? updateError.message
+          : "Unable to update application status.",
+      );
+    } finally {
+      setUpdatingIds((current) => current.filter((id) => id !== application.id));
+    }
+  }
+
+  async function handleDelete(applicationId: string) {
+    setDeletingIds((current) => [...current, applicationId]);
+
+    try {
+      await deleteApplication(applicationId);
+      setApplications((current) => current.filter((item) => item.id !== applicationId));
+    } catch (deleteError) {
+      setError(
+        deleteError instanceof Error
+          ? deleteError.message
+          : "Unable to delete application.",
+      );
+    } finally {
+      setDeletingIds((current) => current.filter((id) => id !== applicationId));
+    }
+  }
+
   return (
     <div className="space-y-5">
       <Card className="bg-gradient-to-br from-white to-slate-50">
-        <h2 className="text-2xl font-semibold text-slate-950">Applications</h2>
-        <p className="mt-2 max-w-2xl text-sm text-slate-500">
-          Track each role after you apply externally, update statuses, and keep
-          notes in one place.
-        </p>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="text-2xl font-semibold text-slate-950">Applications</h2>
+            <p className="mt-2 max-w-2xl text-sm text-slate-500">
+              Track each role after you apply externally, update statuses, and keep
+              notes in one place.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-sm text-slate-500">
+            {applications.length} tracked application
+            {applications.length === 1 ? "" : "s"}
+          </div>
+        </div>
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-[1.4fr_0.95fr]">
+      {error ? (
+        <Card className="border-red-100 bg-red-50/80">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-lg font-semibold text-red-700">
+                Unable to load application data
+              </h3>
+              <p className="mt-1 text-sm text-red-600">{error}</p>
+            </div>
+            <Button variant="secondary" onClick={() => void loadApplications()}>
+              Try again
+            </Button>
+          </div>
+        </Card>
+      ) : null}
+
+      <div className="grid gap-4 xl:grid-cols-[0.9fr_1.65fr]">
         <Card>
           <div className="flex items-center justify-between">
             <div>
@@ -24,39 +168,126 @@ export default function ApplicationsPage() {
             </div>
           </div>
           <div className="mt-5 space-y-3">
-            {[
-              ["Applied", "bg-slate-100 text-slate-600"],
-              ["Interview", "bg-blue-50 text-blue-700"],
-              ["Offer", "bg-emerald-50 text-emerald-700"],
-              ["Rejected", "bg-rose-50 text-rose-700"],
-            ].map(([label, badge]) => (
+            {pipelineStats.map((item) => (
               <div
-                key={label}
+                key={item.label}
                 className="flex items-center justify-between rounded-2xl bg-slate-50/80 px-4 py-3"
               >
-                <span className="text-sm font-medium text-slate-700">{label}</span>
-                <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-medium ${badge}`}
-                >
-                  {label}
+                <span className="text-sm font-medium text-slate-700">
+                  {item.label}
                 </span>
+                <div className="flex items-center gap-3">
+                  <span className="text-sm text-slate-400">{item.count}</span>
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${item.badgeClassName}`}
+                  >
+                    {item.label}
+                  </span>
+                </div>
               </div>
             ))}
           </div>
         </Card>
 
-        <Card className="flex min-h-[300px] flex-col items-center justify-center text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-            A
-          </div>
-          <h3 className="mt-5 text-xl font-semibold text-slate-950">
-            No applications yet
-          </h3>
-          <p className="mt-2 max-w-sm text-sm text-slate-500">
-            Applied roles will appear here with notes, status, and the same
-            badge system used on the dashboard.
-          </p>
-        </Card>
+        <div className="space-y-4">
+          {isLoading ? (
+            <div className="grid gap-4 lg:grid-cols-2">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <ApplicationSkeletonCard key={index} />
+              ))}
+            </div>
+          ) : null}
+
+          {!isLoading && applications.length > 0 ? (
+            <div className="grid gap-4 lg:grid-cols-2">
+              {applications.map((application) => {
+                const statusMeta = getApplicationStatusMeta(application.status);
+                const isUpdating = updatingIds.includes(application.id);
+                const isDeleting = deletingIds.includes(application.id);
+
+                return (
+                  <Card key={application.id} className="group flex h-full flex-col">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div
+                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${statusMeta.badgeClassName}`}
+                        >
+                          {statusMeta.label}
+                        </div>
+                        <h3 className="mt-4 text-xl font-semibold text-slate-950 transition group-hover:text-blue-700">
+                          {application.title}
+                        </h3>
+                        <p className="mt-1 text-sm font-medium text-slate-500">
+                          {application.company}
+                        </p>
+                      </div>
+                      <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-sm font-semibold text-slate-700">
+                        {application.company.charAt(0)}
+                      </div>
+                    </div>
+
+                    <div className="mt-5 flex-1 rounded-[20px] bg-slate-50/85 p-4">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="font-medium text-slate-700">Applied</span>
+                        <span className="text-slate-400">
+                          {formatAppliedAt(application.appliedAt)}
+                        </span>
+                      </div>
+                      <p className="mt-4 text-sm leading-6 text-slate-600">
+                        {application.notes?.trim()
+                          ? application.notes
+                          : "No notes yet. Update the status or add notes as the process moves forward."}
+                      </p>
+                    </div>
+
+                    <div className="mt-6 grid gap-3 sm:grid-cols-[1fr_auto]">
+                      <select
+                        value={application.status}
+                        onChange={(event) =>
+                          void handleStatusChange(
+                            application,
+                            Number(event.target.value) as ApplicationStatus,
+                          )
+                        }
+                        disabled={isUpdating || isDeleting}
+                        className="w-full rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-sm text-slate-900 shadow-sm shadow-slate-200/50 outline-none transition focus:border-blue-300 focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100"
+                      >
+                        {applicationStatusOptions.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+
+                      <Button
+                        variant="danger"
+                        onClick={() => void handleDelete(application.id)}
+                        disabled={isDeleting || isUpdating}
+                      >
+                        {isDeleting ? "Deleting..." : "Delete"}
+                      </Button>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          ) : null}
+
+          {!isLoading && applications.length === 0 && !error ? (
+            <Card className="flex min-h-[320px] flex-col items-center justify-center text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+                A
+              </div>
+              <h3 className="mt-5 text-xl font-semibold text-slate-950">
+                No applications yet
+              </h3>
+              <p className="mt-2 max-w-sm text-sm text-slate-500">
+                Apply from your shortlist to start tracking interviews, offers,
+                and rejections here.
+              </p>
+            </Card>
+          ) : null}
+        </div>
       </div>
     </div>
   );

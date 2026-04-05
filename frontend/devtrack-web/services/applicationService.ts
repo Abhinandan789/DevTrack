@@ -1,0 +1,102 @@
+import { apiClient } from "@/utils/apiClient";
+
+type ApiResponse<T> = {
+  success: boolean;
+  message: string;
+  data: T | null;
+  errors?: unknown;
+};
+
+export type ApplicationStatus = 0 | 1 | 2 | 3;
+
+export type Application = {
+  id: string;
+  jobId: string;
+  title: string;
+  company: string;
+  status: ApplicationStatus;
+  appliedAt: string;
+  notes?: string | null;
+};
+
+export const applicationStatusOptions: Array<{
+  value: ApplicationStatus;
+  label: string;
+  badgeClassName: string;
+}> = [
+  {
+    value: 0,
+    label: "Applied",
+    badgeClassName: "bg-slate-100 text-slate-600",
+  },
+  {
+    value: 1,
+    label: "Interview",
+    badgeClassName: "bg-blue-50 text-blue-700",
+  },
+  {
+    value: 2,
+    label: "Rejected",
+    badgeClassName: "bg-rose-50 text-rose-700",
+  },
+  {
+    value: 3,
+    label: "Offer",
+    badgeClassName: "bg-emerald-50 text-emerald-700",
+  },
+];
+
+export function getApplicationStatusMeta(status: ApplicationStatus) {
+  return (
+    applicationStatusOptions.find((option) => option.value === status) ??
+    applicationStatusOptions[0]
+  );
+}
+
+export async function getApplications() {
+  const response = await apiClient.get<ApiResponse<Application[]>>("/applications");
+
+  if (!response.success) {
+    throw new Error(response.message || "Unable to load applications.");
+  }
+
+  return response.data ?? [];
+}
+
+export async function createApplication(jobId: string, notes?: string) {
+  const response = await apiClient.post<ApiResponse<Application>>("/applications/apply", {
+    jobId,
+    notes,
+  });
+
+  if (!response.success || !response.data) {
+    throw new Error(response.message || "Unable to create application.");
+  }
+
+  return response.data;
+}
+
+export async function updateStatus(
+  id: string,
+  status: ApplicationStatus,
+  notes?: string | null,
+) {
+  const response = await apiClient.put<ApiResponse<Application>>(`/applications/${id}`, {
+    status,
+    notes,
+  });
+
+  if (!response.success || !response.data) {
+    throw new Error(response.message || "Unable to update application.");
+  }
+
+  return response.data;
+}
+
+export async function deleteApplication(id: string) {
+  const response = await apiClient.delete<ApiResponse<null>>(`/applications/${id}`);
+
+  if (!response.success) {
+    throw new Error(response.message || "Unable to delete application.");
+  }
+}

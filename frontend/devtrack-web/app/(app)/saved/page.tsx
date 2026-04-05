@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { createApplication } from "@/services/applicationService";
 import {
   getSavedJobs,
   removeSavedJob,
@@ -40,6 +41,7 @@ export default function SavedPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [pendingIds, setPendingIds] = useState<string[]>([]);
+  const [applyingIds, setApplyingIds] = useState<string[]>([]);
 
   async function loadSavedJobs() {
     setError("");
@@ -77,6 +79,23 @@ export default function SavedPage() {
       );
     } finally {
       setPendingIds((current) => current.filter((id) => id !== jobId));
+    }
+  }
+
+  async function handleApply(job: SavedJob) {
+    setApplyingIds((current) => [...current, job.jobId]);
+
+    try {
+      window.open(job.url, "_blank", "noopener,noreferrer");
+      await createApplication(job.jobId, `Applied externally to ${job.company}.`);
+    } catch (applyError) {
+      setError(
+        applyError instanceof Error
+          ? applyError.message
+          : "Unable to create application tracking entry.",
+      );
+    } finally {
+      setApplyingIds((current) => current.filter((id) => id !== job.jobId));
     }
   }
 
@@ -125,6 +144,7 @@ export default function SavedPage() {
         <div className="grid gap-4 lg:grid-cols-2">
           {savedJobs.map((job) => {
             const isPending = pendingIds.includes(job.jobId);
+            const isApplying = applyingIds.includes(job.jobId);
 
             return (
               <Card key={job.id} className="group flex h-full flex-col">
@@ -165,11 +185,14 @@ export default function SavedPage() {
                 </div>
 
                 <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                  <a href={job.url} target="_blank" rel="noreferrer">
-                    <Button variant="primary" className="w-full">
-                      Apply
-                    </Button>
-                  </a>
+                  <Button
+                    variant="primary"
+                    className="w-full"
+                    onClick={() => void handleApply(job)}
+                    disabled={isApplying}
+                  >
+                    {isApplying ? "Applying..." : "Apply"}
+                  </Button>
                   <Button
                     variant="danger"
                     className="w-full"

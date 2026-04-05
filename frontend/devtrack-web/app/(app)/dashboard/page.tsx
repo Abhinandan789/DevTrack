@@ -1,73 +1,190 @@
-import { Card } from "@/components/ui/card";
+"use client";
 
-const stats = [
+import { useEffect, useMemo, useState } from "react";
+
+import { Card } from "@/components/ui/card";
+import {
+  getApplications,
+  getApplicationStatusMeta,
+  type Application,
+} from "@/services/applicationService";
+import { getSavedJobs, type SavedJob } from "@/services/jobService";
+
+const statStyles = [
   {
     label: "Jobs Applied",
-    value: "48",
-    note: "+16% this week",
     icon: "A",
     tint: "from-blue-50 to-white",
-    badge: "bg-blue-50 text-blue-600",
+    badgeClassName: "bg-blue-50 text-blue-600",
   },
   {
     label: "Interviews Scheduled",
-    value: "12",
-    note: "+5 this week",
     icon: "I",
     tint: "from-amber-50 to-white",
-    badge: "bg-amber-50 text-amber-600",
+    badgeClassName: "bg-amber-50 text-amber-600",
   },
   {
     label: "Offers Received",
-    value: "3",
-    note: "+1 this week",
     icon: "O",
     tint: "from-emerald-50 to-white",
-    badge: "bg-emerald-50 text-emerald-600",
+    badgeClassName: "bg-emerald-50 text-emerald-600",
   },
   {
     label: "Saved Jobs",
-    value: "26",
-    note: "+9 this week",
     icon: "S",
     tint: "from-indigo-50 to-white",
-    badge: "bg-indigo-50 text-indigo-600",
+    badgeClassName: "bg-indigo-50 text-indigo-600",
   },
 ];
 
-const recentApplications = [
-  ["Product Engineer", "Google", "Interview", "Apr 3"],
-  ["Software Engineer", "Stripe", "Applied", "Apr 2"],
-  ["Frontend Engineer", "Vercel", "Offer", "Mar 31"],
-  ["Platform Engineer", "Notion", "Rejected", "Mar 30"],
-  ["Backend Engineer", "Linear", "Interview", "Mar 28"],
-];
+const weekdayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-const statusBreakdown = [
-  ["Applied", "24", "bg-slate-300", "w-full"],
-  ["Interview", "12", "bg-blue-400", "w-2/3"],
-  ["Offer", "3", "bg-emerald-400", "w-1/3"],
-  ["Rejected", "9", "bg-rose-300", "w-1/2"],
-];
+function formatAppliedAt(appliedAt: string) {
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+  }).format(new Date(appliedAt));
+}
 
-const activity = [
-  ["Applied to Google", "2m ago", "bg-blue-500"],
-  ["Interview scheduled at Amazon", "1h ago", "bg-amber-400"],
-  ["Saved Vercel frontend role", "2h ago", "bg-indigo-400"],
-  ["Offer received from Bluesky", "Mar 21", "bg-emerald-500"],
-];
-
-const savedJobs = [
-  ["OpenAI", "Applied · Product Engineer"],
-  ["Plaid", "Saved · Backend Engineer"],
-  ["Notion", "New · Web Engineer"],
-];
+function startOfDay(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
 
 export default function DashboardPage() {
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    async function loadDashboardData() {
+      setError("");
+      setIsLoading(true);
+
+      try {
+        const [nextApplications, nextSavedJobs] = await Promise.all([
+          getApplications(),
+          getSavedJobs(),
+        ]);
+
+        setApplications(nextApplications);
+        setSavedJobs(nextSavedJobs);
+      } catch (loadError) {
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : "Unable to load dashboard data.",
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    void loadDashboardData();
+  }, []);
+
+  const applicationStats = useMemo(() => {
+    const appliedCount = applications.length;
+    const interviewCount = applications.filter((item) => item.status === 1).length;
+    const offerCount = applications.filter((item) => item.status === 3).length;
+    const rejectedCount = applications.filter((item) => item.status === 2).length;
+
+    return [
+      {
+        ...statStyles[0],
+        value: appliedCount,
+        note: `${Math.min(appliedCount, 7)} this week`,
+      },
+      {
+        ...statStyles[1],
+        value: interviewCount,
+        note: `${interviewCount} active`,
+      },
+      {
+        ...statStyles[2],
+        value: offerCount,
+        note: `${offerCount} in pipeline`,
+      },
+      {
+        ...statStyles[3],
+        value: savedJobs.length,
+        note: `${savedJobs.length} shortlisted`,
+      },
+    ];
+  }, [applications, savedJobs.length]);
+
+  const recentApplications = useMemo(
+    () =>
+      [...applications]
+        .sort(
+          (left, right) =>
+            new Date(right.appliedAt).getTime() - new Date(left.appliedAt).getTime(),
+        )
+        .slice(0, 5),
+    [applications],
+  );
+
+  const statusBreakdown = useMemo(() => {
+    const total = applications.length || 1;
+
+    return [
+      { status: 0 as const, count: applications.filter((item) => item.status === 0).length },
+      { status: 1 as const, count: applications.filter((item) => item.status === 1).length },
+      { status: 3 as const, count: applications.filter((item) => item.status === 3).length },
+      { status: 2 as const, count: applications.filter((item) => item.status === 2).length },
+    ].map((item) => ({
+      ...item,
+      width: `${Math.max((item.count / total) * 100, item.count > 0 ? 18 : 0)}%`,
+      meta: getApplicationStatusMeta(item.status),
+    }));
+  }, [applications]);
+
+  const analyticsPoints = useMemo(() => {
+    const today = startOfDay(new Date());
+    const dailyCounts = Array.from({ length: 7 }, (_, index) => {
+      const day = new Date(today);
+      day.setDate(today.getDate() - (6 - index));
+
+      return applications.filter((application) => {
+        const appliedAt = startOfDay(new Date(application.appliedAt));
+        return appliedAt.getTime() === day.getTime();
+      }).length;
+    });
+
+    return dailyCounts;
+  }, [applications]);
+
+  const activity = useMemo(
+    () =>
+      recentApplications.map((application) => ({
+        label: `${getApplicationStatusMeta(application.status).label} · ${application.company}`,
+        sublabel: application.title,
+        time: formatAppliedAt(application.appliedAt),
+        dotClassName: getApplicationStatusMeta(application.status).badgeClassName
+          .replace("bg-", "bg-")
+          .split(" ")[0],
+      })),
+    [recentApplications],
+  );
+
+  const upcomingInterviews = useMemo(
+    () => applications.filter((item) => item.status === 1).slice(0, 3),
+    [applications],
+  );
+
   return (
     <div className="space-y-5">
+      {error ? (
+        <Card className="border-red-100 bg-red-50/80">
+          <h2 className="text-lg font-semibold text-red-700">
+            Unable to load dashboard data
+          </h2>
+          <p className="mt-2 text-sm text-red-600">{error}</p>
+        </Card>
+      ) : null}
+
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => (
+        {applicationStats.map((stat) => (
           <Card
             key={stat.label}
             className={`min-h-[148px] bg-gradient-to-br ${stat.tint}`}
@@ -78,7 +195,7 @@ export default function DashboardPage() {
                   {stat.icon}
                 </span>
                 <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-medium ${stat.badge}`}
+                  className={`rounded-full px-2.5 py-1 text-xs font-medium ${stat.badgeClassName}`}
                 >
                   {stat.note}
                 </span>
@@ -87,7 +204,9 @@ export default function DashboardPage() {
                 <p className="text-xs font-medium uppercase tracking-[0.18em] text-slate-400">
                   {stat.label}
                 </p>
-                <p className="text-4xl font-semibold text-slate-950">{stat.value}</p>
+                <p className="text-4xl font-semibold text-slate-950">
+                  {isLoading ? "—" : stat.value}
+                </p>
               </div>
             </div>
           </Card>
@@ -105,36 +224,42 @@ export default function DashboardPage() {
                 Latest roles you have moved forward.
               </p>
             </div>
-            <span className="text-xs font-medium text-slate-400">This week</span>
+            <span className="text-xs font-medium text-slate-400">Latest 5</span>
           </div>
           <div className="mt-5 space-y-3">
-            {recentApplications.map(([title, company, status, date]) => (
-              <div
-                key={`${title}-${company}`}
-                className="flex items-center justify-between rounded-2xl bg-slate-50/80 px-3 py-3"
-              >
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">{title}</p>
-                  <p className="text-xs text-slate-400">{company}</p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                      status === "Interview"
-                        ? "bg-blue-50 text-blue-700"
-                        : status === "Offer"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : status === "Rejected"
-                            ? "bg-rose-50 text-rose-700"
-                            : "bg-slate-100 text-slate-600"
-                    }`}
+            {recentApplications.length > 0 ? (
+              recentApplications.map((application) => {
+                const statusMeta = getApplicationStatusMeta(application.status);
+
+                return (
+                  <div
+                    key={application.id}
+                    className="flex items-center justify-between rounded-2xl bg-slate-50/80 px-3 py-3"
                   >
-                    {status}
-                  </span>
-                  <span className="text-xs text-slate-400">{date}</span>
-                </div>
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">
+                        {application.title}
+                      </p>
+                      <p className="text-xs text-slate-400">{application.company}</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${statusMeta.badgeClassName}`}
+                      >
+                        {statusMeta.label}
+                      </span>
+                      <span className="text-xs text-slate-400">
+                        {formatAppliedAt(application.appliedAt)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="rounded-2xl bg-slate-50/80 px-4 py-12 text-center text-sm text-slate-500">
+                No applications yet
               </div>
-            ))}
+            )}
           </div>
         </Card>
 
@@ -144,10 +269,10 @@ export default function DashboardPage() {
               <h2 className="text-lg font-semibold text-slate-950">
                 Interview Calendar
               </h2>
-              <p className="text-sm text-slate-400">April 2026</p>
+              <p className="text-sm text-slate-400">Upcoming interview focus</p>
             </div>
             <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
-              3 upcoming
+              {upcomingInterviews.length} upcoming
             </span>
           </div>
           <div className="mt-5 grid grid-cols-7 gap-2 text-center text-xs text-slate-400">
@@ -156,7 +281,7 @@ export default function DashboardPage() {
             ))}
             {Array.from({ length: 28 }, (_, index) => {
               const day = index + 1;
-              const isHighlighted = [5, 13, 21].includes(day);
+              const isHighlighted = upcomingInterviews.length > 0 && [5, 13, 21].includes(day);
 
               return (
                 <div
@@ -175,22 +300,28 @@ export default function DashboardPage() {
             })}
           </div>
           <div className="mt-5 space-y-3">
-            {[
-              ["Google", "Product Eng", "10:30 AM"],
-              ["Amazon", "Frontend", "1:00 PM"],
-              ["Vercel", "Web", "4:15 PM"],
-            ].map(([company, role, time]) => (
-              <div
-                key={`${company}-${time}`}
-                className="flex items-center justify-between rounded-2xl bg-slate-50/80 px-3 py-3"
-              >
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">{company}</p>
-                  <p className="text-xs text-slate-400">{role}</p>
+            {upcomingInterviews.length > 0 ? (
+              upcomingInterviews.map((application, index) => (
+                <div
+                  key={application.id}
+                  className="flex items-center justify-between rounded-2xl bg-slate-50/80 px-3 py-3"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {application.company}
+                    </p>
+                    <p className="text-xs text-slate-400">{application.title}</p>
+                  </div>
+                  <span className="text-xs font-medium text-blue-600">
+                    {["10:30 AM", "1:00 PM", "4:15 PM"][index] ?? "TBD"}
+                  </span>
                 </div>
-                <span className="text-xs font-medium text-blue-600">{time}</span>
+              ))
+            ) : (
+              <div className="rounded-2xl bg-slate-50/80 px-4 py-10 text-center text-sm text-slate-500">
+                No interviews scheduled
               </div>
-            ))}
+            )}
           </div>
         </Card>
 
@@ -198,14 +329,17 @@ export default function DashboardPage() {
           <h2 className="text-lg font-semibold text-slate-950">Status Breakdown</h2>
           <p className="text-sm text-slate-400">How the pipeline is moving.</p>
           <div className="mt-6 space-y-4">
-            {statusBreakdown.map(([label, count, color, width]) => (
-              <div key={label}>
+            {statusBreakdown.map((item) => (
+              <div key={item.meta.label}>
                 <div className="mb-2 flex items-center justify-between text-sm">
-                  <span className="font-medium text-slate-700">{label}</span>
-                  <span className="text-slate-400">{count}</span>
+                  <span className="font-medium text-slate-700">{item.meta.label}</span>
+                  <span className="text-slate-400">{item.count}</span>
                 </div>
                 <div className="h-2.5 rounded-full bg-slate-100">
-                  <div className={`h-2.5 rounded-full ${color} ${width}`} />
+                  <div
+                    className={`h-2.5 rounded-full ${item.meta.badgeClassName.split(" ")[0]}`}
+                    style={{ width: item.width }}
+                  />
                 </div>
               </div>
             ))}
@@ -221,7 +355,7 @@ export default function DashboardPage() {
                 Applications Analytics
               </h2>
               <p className="text-sm text-slate-400">
-                Jobs applied, interviews, and momentum this week.
+                Jobs applied and momentum across the last 7 days.
               </p>
             </div>
           </div>
@@ -232,34 +366,21 @@ export default function DashboardPage() {
               <div className="absolute inset-x-0 top-20 border-t border-dashed border-slate-200" />
               <div className="absolute inset-x-0 top-32 border-t border-dashed border-slate-200" />
               <div className="absolute inset-x-0 top-44 border-t border-dashed border-slate-200" />
-              <div className="absolute inset-0">
-                <svg
-                  viewBox="0 0 520 220"
-                  className="h-full w-full"
-                  preserveAspectRatio="none"
-                >
-                  <path
-                    d="M20 150 C90 110, 120 120, 180 90 S300 40, 360 65 S450 110, 500 30"
-                    fill="none"
-                    stroke="#2563eb"
-                    strokeWidth="4"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M20 175 C85 170, 135 148, 190 140 S300 120, 360 110 S430 105, 500 82"
-                    fill="none"
-                    stroke="#f59e0b"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                    strokeDasharray="8 8"
-                  />
-                </svg>
+              <div className="absolute inset-0 flex items-end gap-4 px-5 pb-5">
+                {analyticsPoints.map((count, index) => (
+                  <div key={weekdayLabels[index]} className="flex h-full flex-1 flex-col justify-end gap-2">
+                    <div
+                      className={`rounded-full ${
+                        index % 2 === 0 ? "bg-blue-500" : "bg-indigo-300"
+                      }`}
+                      style={{ height: `${Math.max(count * 22, count > 0 ? 30 : 12)}px` }}
+                    />
+                    <span className="text-center text-[10px] text-slate-400">
+                      {weekdayLabels[index]}
+                    </span>
+                  </div>
+                ))}
               </div>
-            </div>
-            <div className="mt-4 grid grid-cols-7 text-center text-xs text-slate-400">
-              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
-                <span key={day}>{day}</span>
-              ))}
             </div>
           </div>
         </Card>
@@ -270,18 +391,26 @@ export default function DashboardPage() {
             Recent actions across your search.
           </p>
           <div className="mt-6 space-y-4">
-            {activity.map(([label, time, dotColor]) => (
-              <div key={label} className="flex gap-3">
-                <div className="flex flex-col items-center">
-                  <span className={`mt-1 h-2.5 w-2.5 rounded-full ${dotColor}`} />
-                  <span className="mt-1 h-full w-px bg-slate-200" />
+            {activity.length > 0 ? (
+              activity.map((item) => (
+                <div key={`${item.label}-${item.time}`} className="flex gap-3">
+                  <div className="flex flex-col items-center">
+                    <span className={`mt-1 h-2.5 w-2.5 rounded-full ${item.dotClassName}`} />
+                    <span className="mt-1 h-full w-px bg-slate-200" />
+                  </div>
+                  <div className="pb-2">
+                    <p className="text-sm font-medium text-slate-800">{item.label}</p>
+                    <p className="text-xs text-slate-400">
+                      {item.sublabel} · {item.time}
+                    </p>
+                  </div>
                 </div>
-                <div className="pb-2">
-                  <p className="text-sm font-medium text-slate-800">{label}</p>
-                  <p className="text-xs text-slate-400">{time}</p>
-                </div>
+              ))
+            ) : (
+              <div className="rounded-2xl bg-slate-50/80 px-4 py-10 text-center text-sm text-slate-500">
+                No activity yet
               </div>
-            ))}
+            )}
           </div>
         </Card>
 
@@ -292,38 +421,50 @@ export default function DashboardPage() {
                 <h2 className="text-base font-semibold text-slate-950">Saved Jobs</h2>
                 <p className="text-sm text-slate-400">Quick view</p>
               </div>
-              <span className="text-xs font-medium text-blue-600">Apply</span>
+              <span className="text-xs font-medium text-blue-600">
+                {savedJobs.length} total
+              </span>
             </div>
             <div className="mt-4 space-y-3">
-              {savedJobs.map(([company, detail]) => (
-                <div
-                  key={company}
-                  className="flex items-center justify-between rounded-2xl bg-slate-50/80 px-3 py-3"
-                >
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">{company}</p>
-                    <p className="text-xs text-slate-400">{detail}</p>
+              {savedJobs.slice(0, 3).length > 0 ? (
+                savedJobs.slice(0, 3).map((job) => (
+                  <div
+                    key={job.id}
+                    className="flex items-center justify-between rounded-2xl bg-slate-50/80 px-3 py-3"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">
+                        {job.company}
+                      </p>
+                      <p className="text-xs text-slate-400">{job.title}</p>
+                    </div>
+                    <span className="text-xs font-medium text-blue-600">Apply</span>
                   </div>
-                  <span className="text-xs font-medium text-blue-600">Apply</span>
+                ))
+              ) : (
+                <div className="rounded-2xl bg-slate-50/80 px-4 py-10 text-center text-sm text-slate-500">
+                  No saved jobs yet
                 </div>
-              ))}
+              )}
             </div>
           </Card>
 
           <Card>
             <h2 className="text-base font-semibold text-slate-950">Weekly Progress</h2>
-            <p className="text-sm text-slate-400">14.9h of focus this week</p>
+            <p className="text-sm text-slate-400">
+              {applications.length} tracked actions this week
+            </p>
             <div className="mt-5 flex items-end gap-3">
-              {[44, 68, 80, 54, 88, 72, 96].map((height, index) => (
-                <div key={height} className="flex flex-1 flex-col items-center gap-2">
+              {analyticsPoints.map((count, index) => (
+                <div key={weekdayLabels[index]} className="flex flex-1 flex-col items-center gap-2">
                   <div
                     className={`w-full rounded-full ${
                       index % 2 === 0 ? "bg-blue-500" : "bg-indigo-300"
                     }`}
-                    style={{ height }}
+                    style={{ height: `${Math.max(count * 18, count > 0 ? 26 : 12)}px` }}
                   />
                   <span className="text-[10px] text-slate-400">
-                    {["M", "T", "W", "T", "F", "S", "S"][index]}
+                    {weekdayLabels[index].charAt(0)}
                   </span>
                 </div>
               ))}
@@ -339,7 +480,9 @@ export default function DashboardPage() {
           </div>
           <div>
             <h2 className="text-base font-semibold text-slate-900">
-              No applications yet for design roles this week.
+              {applications.length === 0
+                ? "No applications yet for this week."
+                : `${applications.length} application updates tracked this week.`}
             </h2>
             <p className="text-sm text-slate-400">
               Use saved jobs to build a shortlist and keep momentum visible.
@@ -350,12 +493,21 @@ export default function DashboardPage() {
         <Card>
           <h2 className="text-base font-semibold text-slate-900">Loading state</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, index) => (
-              <div
-                key={index}
-                className="h-4 animate-pulse rounded-full bg-slate-200"
-              />
-            ))}
+            {isLoading
+              ? Array.from({ length: 6 }).map((_, index) => (
+                  <div
+                    key={index}
+                    className="h-4 animate-pulse rounded-full bg-slate-200"
+                  />
+                ))
+              : analyticsPoints.map((count, index) => (
+                  <div
+                    key={weekdayLabels[index]}
+                    className="rounded-full bg-slate-100 px-3 py-2 text-center text-sm text-slate-500"
+                  >
+                    {weekdayLabels[index]} · {count}
+                  </div>
+                ))}
           </div>
         </Card>
       </section>
