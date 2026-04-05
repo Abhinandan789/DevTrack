@@ -6,7 +6,10 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
-var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL");
+var databaseUrl =
+    Environment.GetEnvironmentVariable("DATABASE_URL") ??
+    Environment.GetEnvironmentVariable("DATABASE_URL", EnvironmentVariableTarget.User) ??
+    Environment.GetEnvironmentVariable("DATABASE_URL", EnvironmentVariableTarget.Machine);
 
 if (!string.IsNullOrWhiteSpace(databaseUrl))
 {

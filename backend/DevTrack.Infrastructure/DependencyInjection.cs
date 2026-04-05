@@ -41,7 +41,10 @@ public static class DependencyInjection
 
     private static string BuildPostgresConnectionString(IConfiguration configuration)
     {
-        var rawConnectionString = Environment.GetEnvironmentVariable("DATABASE_URL");
+        var rawConnectionString =
+            Environment.GetEnvironmentVariable("DATABASE_URL") ??
+            Environment.GetEnvironmentVariable("DATABASE_URL", EnvironmentVariableTarget.User) ??
+            Environment.GetEnvironmentVariable("DATABASE_URL", EnvironmentVariableTarget.Machine);
 
         if (string.IsNullOrWhiteSpace(rawConnectionString))
         {
