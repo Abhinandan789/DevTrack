@@ -300,7 +300,7 @@ export default function DashboardPage() {
           </div>
           <div className="mt-5 space-y-3">
             {upcomingInterviews.length > 0 ? (
-              upcomingInterviews.map((application, index) => (
+              upcomingInterviews.map((application) => (
                 <div
                   key={application.id}
                   className="flex items-center justify-between rounded-2xl bg-slate-50/80 px-3 py-3"
@@ -312,7 +312,7 @@ export default function DashboardPage() {
                     <p className="text-xs text-slate-400">{application.title}</p>
                   </div>
                   <span className="text-xs font-medium text-blue-600">
-                    {["10:30 AM", "1:00 PM", "4:15 PM"][index] ?? "TBD"}
+                    {formatAppliedAt(application.appliedAt)}
                   </span>
                 </div>
               ))
