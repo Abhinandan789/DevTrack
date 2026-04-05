@@ -16,6 +16,8 @@ import {
   updateStatus,
 } from "@/services/applicationService";
 
+const pageSize = 4;
+
 function formatAppliedAt(appliedAt: string) {
   return new Intl.DateTimeFormat("en", {
     month: "short",
@@ -44,6 +46,7 @@ function ApplicationSkeletonCard() {
 export default function ApplicationsPage() {
   const { showToast } = useToast();
   const [applications, setApplications] = useState<Application[]>([]);
+  const [visibleCount, setVisibleCount] = useState(pageSize);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatingIds, setUpdatingIds] = useState<string[]>([]);
@@ -58,6 +61,11 @@ export default function ApplicationsPage() {
     [applications],
   );
 
+  const visibleApplications = useMemo(
+    () => applications.slice(0, visibleCount),
+    [applications, visibleCount],
+  );
+
   async function loadApplications() {
     setError("");
     setIsLoading(true);
@@ -65,6 +73,7 @@ export default function ApplicationsPage() {
     try {
       const nextApplications = await getApplications();
       setApplications(nextApplications);
+      setVisibleCount(pageSize);
     } catch (loadError) {
       setError(
         loadError instanceof Error
@@ -180,7 +189,7 @@ export default function ApplicationsPage() {
         </Card>
       ) : null}
 
-      <div className="grid gap-4 xl:grid-cols-[0.9fr_1.65fr]">
+      <div className="grid gap-4 lg:grid-cols-[0.9fr_1.65fr]">
         <Card>
           <div className="flex items-center justify-between">
             <div>
@@ -216,7 +225,7 @@ export default function ApplicationsPage() {
 
         <div className="space-y-4">
           {isLoading ? (
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-3 md:grid-cols-2">
               {Array.from({ length: 4 }).map((_, index) => (
                 <ApplicationSkeletonCard key={index} />
               ))}
@@ -224,8 +233,9 @@ export default function ApplicationsPage() {
           ) : null}
 
           {!isLoading && applications.length > 0 ? (
-            <div className="grid gap-4 lg:grid-cols-2">
-              {applications.map((application) => {
+            <>
+              <div className="grid gap-3 md:grid-cols-2">
+              {visibleApplications.map((application) => {
                 const statusMeta = getApplicationStatusMeta(application.status);
                 const isUpdating = updatingIds.includes(application.id);
                 const isDeleting = deletingIds.includes(application.id);
@@ -239,7 +249,7 @@ export default function ApplicationsPage() {
                         >
                           {statusMeta.label}
                         </div>
-                        <h3 className="mt-4 text-xl font-semibold text-slate-950 transition group-hover:text-blue-700">
+                        <h3 className="mt-3 text-lg font-semibold text-slate-950 transition group-hover:text-blue-700 sm:text-xl">
                           {application.title}
                         </h3>
                         <p className="mt-1 text-sm font-medium text-slate-500">
@@ -251,7 +261,7 @@ export default function ApplicationsPage() {
                       </div>
                     </div>
 
-                    <div className="mt-5 flex-1 rounded-[20px] bg-slate-50/85 p-4">
+                    <div className="mt-4 flex-1 rounded-[18px] bg-slate-50/85 p-3.5">
                       <div className="flex items-center justify-between text-sm">
                         <span className="font-medium text-slate-700">Applied</span>
                         <span className="text-slate-400">
@@ -265,7 +275,7 @@ export default function ApplicationsPage() {
                       </p>
                     </div>
 
-                    <div className="mt-6 grid gap-3 sm:grid-cols-[1fr_auto]">
+                    <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
                       <select
                         value={application.status}
                         onChange={(event) =>
@@ -295,7 +305,19 @@ export default function ApplicationsPage() {
                   </Card>
                 );
               })}
-            </div>
+              </div>
+
+              {applications.length > visibleCount ? (
+                <div className="flex justify-center pt-1">
+                  <Button
+                    variant="secondary"
+                    onClick={() => setVisibleCount((current) => current + pageSize)}
+                  >
+                    Load more applications
+                  </Button>
+                </div>
+              ) : null}
+            </>
           ) : null}
 
           {!isLoading && applications.length === 0 && !error ? (

@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+
 import { Navbar } from "@/components/navbar";
 import { Sidebar } from "@/components/sidebar";
 import { ProtectedLayout } from "@/components/protected-layout";
@@ -7,14 +11,21 @@ export default function AppLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
   return (
     <ProtectedLayout>
-      <div className="min-h-screen px-3 py-3 sm:px-4 sm:py-4">
-        <div className="mx-auto w-full max-w-[1480px] rounded-[32px] border border-white/70 bg-white/45 p-3 shadow-[0_24px_80px_-32px_rgba(15,23,42,0.3)] backdrop-blur-xl sm:p-4">
-          <Navbar />
-          <div className="mt-4 flex w-full gap-4 lg:gap-5">
-            <Sidebar />
-            <main className="min-w-0 flex-1">{children}</main>
+      <div className="min-h-screen px-2 py-2 sm:px-3 sm:py-3">
+        <div className="mx-auto w-full max-w-[1480px] rounded-[28px] border border-white/70 bg-white/45 p-2 shadow-[0_24px_80px_-32px_rgba(15,23,42,0.3)] backdrop-blur-xl sm:p-3">
+          <Navbar onMenuToggle={() => setIsSidebarOpen(true)} />
+          <div className="mt-3 flex w-full gap-3 lg:gap-4">
+            <Sidebar
+              mobileOpen={isSidebarOpen}
+              onClose={() => setIsSidebarOpen(false)}
+            />
+            <main className="min-w-0 flex-1 animate-[fade-up_220ms_ease]">
+              {children}
+            </main>
           </div>
         </div>
       </div>

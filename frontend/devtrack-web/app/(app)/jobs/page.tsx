@@ -18,6 +18,7 @@ import {
 
 const filterChips = ["Frontend", "Backend", "Remote", "Full Stack"];
 const defaultKeyword = "developer";
+const firstPage = 1;
 
 function JobSkeletonCard() {
   return (
@@ -40,6 +41,7 @@ export default function JobsPage() {
   const router = useRouter();
   const { showToast } = useToast();
   const [keyword, setKeyword] = useState(defaultKeyword);
+  const [page, setPage] = useState(firstPage);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -52,6 +54,7 @@ export default function JobsPage() {
 
   async function loadJobs(
     nextKeyword: string,
+    nextPage: number,
     options: { isInitialLoad?: boolean; includeSaved?: boolean } = {},
   ) {
     const { isInitialLoad = false, includeSaved = false } = options;
@@ -69,8 +72,9 @@ export default function JobsPage() {
     }
 
     try {
-      const jobResults = await getJobs(nextKeyword.trim(), "1");
+      const jobResults = await getJobs(nextKeyword.trim(), String(nextPage));
       setJobs(jobResults);
+      setPage(nextPage);
 
       if (includeSaved) {
         const savedJobs = await getSavedJobs();
@@ -89,12 +93,15 @@ export default function JobsPage() {
   }
 
   useEffect(() => {
-    void loadJobs(defaultKeyword, { isInitialLoad: true, includeSaved: true });
+    void loadJobs(defaultKeyword, firstPage, {
+      isInitialLoad: true,
+      includeSaved: true,
+    });
   }, []);
 
   async function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await loadJobs(keyword);
+    await loadJobs(keyword, firstPage);
   }
 
   async function handleSaveToggle(job: Job) {
@@ -203,7 +210,7 @@ export default function JobsPage() {
                 type="button"
                 onClick={() => {
                   setKeyword(chip.toLowerCase());
-                  void loadJobs(chip.toLowerCase());
+                  void loadJobs(chip.toLowerCase(), firstPage);
                 }}
                 className="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-500 transition hover:border-slate-300 hover:text-slate-700"
               >
@@ -226,14 +233,17 @@ export default function JobsPage() {
               </h3>
               <p className="mt-1 text-sm text-red-600">{error}</p>
             </div>
-            <Button variant="secondary" onClick={() => void loadJobs(keyword)}>
+            <Button
+              variant="secondary"
+              onClick={() => void loadJobs(keyword, page)}
+            >
               Try again
             </Button>
           </div>
         </Card>
       ) : null}
 
-      <section className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+      <section className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
         {isLoading
           ? Array.from({ length: 6 }).map((_, index) => (
               <JobSkeletonCard key={index} />
@@ -250,7 +260,7 @@ export default function JobsPage() {
                       <div className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
                         {job.location}
                       </div>
-                      <h3 className="mt-4 text-xl font-semibold text-slate-950 transition group-hover:text-blue-700">
+                      <h3 className="mt-3 text-lg font-semibold text-slate-950 transition group-hover:text-blue-700 sm:text-xl">
                         {job.title}
                       </h3>
                       <p className="mt-1 text-sm font-medium text-slate-500">
@@ -262,7 +272,7 @@ export default function JobsPage() {
                     </div>
                   </div>
 
-                  <div className="mt-5 flex-1 rounded-[20px] bg-slate-50/85 p-4">
+                  <div className="mt-4 flex-1 rounded-[18px] bg-slate-50/85 p-3.5">
                     <p className="text-sm leading-6 text-slate-600">
                       {job.title} at {job.company} is open for candidates based in{" "}
                       {job.location}. Open the external listing to review the
@@ -270,7 +280,7 @@ export default function JobsPage() {
                     </p>
                   </div>
 
-                  <div className="mt-5 flex flex-wrap gap-2">
+                  <div className="mt-4 flex flex-wrap gap-2">
                     {["Remote", "Full-time", "External apply"].map((tag) => (
                       <span
                         key={`${job.id}-${tag}`}
@@ -281,7 +291,7 @@ export default function JobsPage() {
                     ))}
                   </div>
 
-                  <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
                     <Button
                       variant="primary"
                       className="w-full"
@@ -320,6 +330,35 @@ export default function JobsPage() {
             Try another keyword, or switch one of the suggested filters to find
             a different set of live roles.
           </p>
+        </Card>
+      ) : null}
+
+      {!isLoading && jobs.length > 0 ? (
+        <Card className="bg-white/80">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-medium text-slate-700">Page {page}</p>
+              <p className="text-xs text-slate-400">
+                Move through search results without losing your filters.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                disabled={isRefreshing || page === firstPage}
+                onClick={() => void loadJobs(keyword, Math.max(firstPage, page - 1))}
+              >
+                Previous
+              </Button>
+              <Button
+                variant="primary"
+                disabled={isRefreshing || jobs.length === 0}
+                onClick={() => void loadJobs(keyword, page + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
         </Card>
       ) : null}
     </div>

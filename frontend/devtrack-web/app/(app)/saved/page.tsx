@@ -161,7 +161,7 @@ export default function SavedPage() {
       ) : null}
 
       {isLoading ? (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2">
           {Array.from({ length: 4 }).map((_, index) => (
             <SavedJobSkeleton key={index} />
           ))}
@@ -181,7 +181,7 @@ export default function SavedPage() {
                     <div className="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
                       Saved {formatSavedAt(job.savedAt)}
                     </div>
-                    <h3 className="mt-4 text-xl font-semibold text-slate-950 transition group-hover:text-blue-700">
+                    <h3 className="mt-3 text-lg font-semibold text-slate-950 transition group-hover:text-blue-700 sm:text-xl">
                       {job.title}
                     </h3>
                     <p className="mt-1 text-sm font-medium text-slate-500">
@@ -193,7 +193,7 @@ export default function SavedPage() {
                   </div>
                 </div>
 
-                <div className="mt-5 flex-1 rounded-[20px] bg-slate-50/85 p-4">
+                <div className="mt-4 flex-1 rounded-[18px] bg-slate-50/85 p-3.5">
                   <p className="text-sm leading-6 text-slate-600">
                     {job.title} is saved to your shortlist for {job.location}.
                     Open the external role when you are ready to apply, or remove
@@ -201,7 +201,7 @@ export default function SavedPage() {
                   </p>
                 </div>
 
-                <div className="mt-5 flex flex-wrap gap-2">
+                <div className="mt-4 flex flex-wrap gap-2">
                   {[job.location, "Shortlist", "External apply"].map((tag) => (
                     <span
                       key={`${job.id}-${tag}`}
@@ -212,7 +212,7 @@ export default function SavedPage() {
                   ))}
                 </div>
 
-                <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                <div className="mt-5 grid gap-3 sm:grid-cols-2">
                   <Button
                     variant="primary"
                     className="w-full"
