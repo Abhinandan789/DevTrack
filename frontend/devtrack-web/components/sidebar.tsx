@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+
+import { getApplications, type Application } from "@/services/applicationService";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard" },
@@ -17,6 +20,25 @@ type SidebarProps = {
 
 function SidebarContent({ onClose }: { onClose?: () => void }) {
   const pathname = usePathname();
+  const [applications, setApplications] = useState<Application[]>([]);
+
+  useEffect(() => {
+    async function loadApplications() {
+      try {
+        const nextApplications = await getApplications();
+        setApplications(nextApplications);
+      } catch {
+        setApplications([]);
+      }
+    }
+
+    void loadApplications();
+  }, []);
+
+  const interviewApplication = useMemo(
+    () => applications.find((item) => item.status === 1),
+    [applications],
+  );
 
   return (
     <div className="flex h-full flex-col gap-4 rounded-[24px] border border-white/70 bg-white/85 p-4 shadow-md shadow-slate-200/70 backdrop-blur-sm">
@@ -64,15 +86,24 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
 
       <div className="rounded-[20px] bg-gradient-to-br from-amber-50 to-orange-50 p-4 shadow-sm">
         <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-amber-500 shadow-sm">
-          Z
+          {interviewApplication ? "I" : "N"}
         </div>
         <h2 className="mt-4 text-sm font-semibold text-slate-900">
-          Interview prep
+          {interviewApplication ? "Interview focus" : "No upcoming interviews"}
         </h2>
-        <p className="mt-1 text-xs text-slate-500">Amazon - Product Engineer</p>
-        <p className="mt-3 text-xs font-medium text-amber-600">
-          Tomorrow
-        </p>
+        {interviewApplication ? (
+          <>
+            <p className="mt-1 text-xs text-slate-500">
+              {interviewApplication.company} - {interviewApplication.title}
+            </p>
+            {/* We can add InterviewDate later when the backend starts storing it. */}
+            <p className="mt-3 text-xs font-medium text-amber-600">Interview stage</p>
+          </>
+        ) : (
+          <p className="mt-1 text-xs text-slate-500">
+            Move an application to Interview and it will show up here.
+          </p>
+        )}
       </div>
 
       <div className="mt-auto rounded-[20px] bg-slate-900 p-4 text-white shadow-lg shadow-slate-900/15">
