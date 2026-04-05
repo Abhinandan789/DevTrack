@@ -156,7 +156,7 @@ export function Navbar({ onMenuToggle }: NavbarProps) {
           </button>
 
           {isOpen ? (
-            <div className="absolute right-0 top-full z-[90] mt-3 w-48 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-200/70">
+            <div className="absolute right-0 top-full z-[150] mt-3 w-48 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-200/70">
               <button
                 type="button"
                 onClick={() => {
