@@ -201,6 +201,17 @@ export default function DashboardPage() {
     [applications],
   );
 
+  const strongestDay = useMemo(() => {
+    const maxCount = Math.max(...analyticsPoints, 0);
+    const index = analyticsPoints.findIndex((value) => value === maxCount);
+
+    if (index < 0 || maxCount === 0) {
+      return "No standout day yet";
+    }
+
+    return `${weekdayLabels[index]} led with ${maxCount} update${maxCount === 1 ? "" : "s"}`;
+  }, [analyticsPoints]);
+
   return (
     <div className="space-y-5">
       {error ? (
@@ -385,7 +396,7 @@ export default function DashboardPage() {
         </Card>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[1.45fr_1fr_0.8fr]">
+      <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[1.45fr_0.95fr_0.95fr]">
         <Card>
           <div className="flex items-start justify-between">
             <div>
@@ -427,6 +438,12 @@ export default function DashboardPage() {
         </Card>
 
         <div className="space-y-4">
+          <UpcomingActions
+            applications={applications}
+            savedJobs={savedJobs}
+            isLoading={isLoading}
+          />
+
           <RecentActivity
             applications={applications}
             savedJobs={savedJobs}
@@ -468,12 +485,6 @@ export default function DashboardPage() {
               )}
             </div>
           </Card>
-
-          <UpcomingActions
-            applications={applications}
-            savedJobs={savedJobs}
-            isLoading={isLoading}
-          />
 
           <Card>
             <h2 className="text-base font-semibold text-slate-950">Weekly Progress</h2>
@@ -520,21 +531,39 @@ export default function DashboardPage() {
         </Card>
 
         <Card>
-          <h2 className="text-base font-semibold text-slate-900">Loading state</h2>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Momentum Breakdown
+              </h2>
+              <p className="mt-1 text-sm text-slate-400">
+                A compact snapshot of your weekly pace.
+              </p>
+            </div>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
+              {strongestDay}
+            </span>
+          </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             {isLoading
               ? Array.from({ length: 6 }).map((_, index) => (
                   <div
                     key={index}
-                    className="h-4 animate-pulse rounded-full bg-slate-200"
+                    className="h-14 animate-pulse rounded-2xl bg-slate-200"
                   />
                 ))
               : analyticsPoints.map((count, index) => (
                   <div
                     key={weekdayLabels[index]}
-                    className="rounded-full bg-slate-100 px-3 py-2 text-center text-sm text-slate-500"
+                    className="rounded-2xl bg-slate-50 px-3 py-3 text-center"
                   >
-                    {weekdayLabels[index]} - {count}
+                    <p className="text-xs font-medium uppercase tracking-[0.16em] text-slate-400">
+                      {weekdayLabels[index]}
+                    </p>
+                    <p className="mt-2 text-xl font-semibold text-slate-900">{count}</p>
+                    <p className="text-xs text-slate-400">
+                      {count === 1 ? "update" : "updates"}
+                    </p>
                   </div>
                 ))}
           </div>
