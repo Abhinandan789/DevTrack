@@ -50,6 +50,47 @@ function startOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
+function DashboardListSkeleton({ count = 4 }: { count?: number }) {
+  return (
+    <div className="mt-5 space-y-3">
+      {Array.from({ length: count }).map((_, index) => (
+        <div
+          key={index}
+          className="flex items-center justify-between rounded-2xl bg-slate-50/80 px-3 py-3"
+        >
+          <div className="space-y-2">
+            <div className="h-4 w-32 animate-pulse rounded-full bg-slate-200" />
+            <div className="h-3 w-24 animate-pulse rounded-full bg-slate-200" />
+          </div>
+          <div className="h-6 w-20 animate-pulse rounded-full bg-slate-200" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DashboardMetricSkeleton() {
+  return (
+    <div className="space-y-2">
+      <div className="h-3 w-24 animate-pulse rounded-full bg-slate-200" />
+      <div className="h-10 w-16 animate-pulse rounded-full bg-slate-200" />
+    </div>
+  );
+}
+
+function buildStatusBreakdownSkeleton() {
+  return [
+    getApplicationStatusMeta(0),
+    getApplicationStatusMeta(1),
+    getApplicationStatusMeta(3),
+    getApplicationStatusMeta(2),
+  ].map((meta, index) => ({
+    meta,
+    count: 0,
+    width: `${58 - index * 10}%`,
+  }));
+}
+
 export default function DashboardPage() {
   const [applications, setApplications] = useState<Application[]>([]);
   const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
@@ -202,9 +243,13 @@ export default function DashboardPage() {
                 <p className="text-xs font-medium uppercase tracking-[0.18em] text-slate-400">
                   {stat.label}
                 </p>
-                <p className="text-4xl font-semibold text-slate-950">
-                  {isLoading ? "-" : stat.value}
-                </p>
+                {isLoading ? (
+                  <DashboardMetricSkeleton />
+                ) : (
+                  <p className="text-4xl font-semibold text-slate-950">
+                    {stat.value}
+                  </p>
+                )}
               </div>
             </div>
           </Card>
@@ -225,7 +270,9 @@ export default function DashboardPage() {
             <span className="text-xs font-medium text-slate-400">Latest 5</span>
           </div>
           <div className="mt-5 space-y-3">
-            {recentApplications.length > 0 ? (
+            {isLoading ? (
+              <DashboardListSkeleton count={4} />
+            ) : recentApplications.length > 0 ? (
               recentApplications.map((application) => {
                 const statusMeta = getApplicationStatusMeta(application.status);
 
@@ -299,7 +346,9 @@ export default function DashboardPage() {
             })}
           </div>
           <div className="mt-5 space-y-3">
-            {upcomingInterviews.length > 0 ? (
+            {isLoading ? (
+              <DashboardListSkeleton count={3} />
+            ) : upcomingInterviews.length > 0 ? (
               upcomingInterviews.map((application) => (
                 <div
                   key={application.id}
@@ -328,7 +377,7 @@ export default function DashboardPage() {
           <h2 className="text-lg font-semibold text-slate-950">Status Breakdown</h2>
           <p className="text-sm text-slate-400">How the pipeline is moving.</p>
           <div className="mt-6 space-y-4">
-            {statusBreakdown.map((item) => (
+            {(isLoading ? buildStatusBreakdownSkeleton() : statusBreakdown).map((item) => (
               <div key={item.meta.label}>
                 <div className="mb-2 flex items-center justify-between text-sm">
                   <span className="font-medium text-slate-700">{item.meta.label}</span>
@@ -393,7 +442,9 @@ export default function DashboardPage() {
             Recent actions across your search.
           </p>
           <div className="mt-6 space-y-4">
-            {activity.length > 0 ? (
+            {isLoading ? (
+              <DashboardListSkeleton count={4} />
+            ) : activity.length > 0 ? (
               activity.map((item) => (
                 <div key={`${item.label}-${item.time}`} className="flex gap-3">
                   <div className="flex flex-col items-center">
@@ -428,7 +479,9 @@ export default function DashboardPage() {
               </span>
             </div>
             <div className="mt-4 space-y-3">
-              {savedJobs.slice(0, 3).length > 0 ? (
+              {isLoading ? (
+                <DashboardListSkeleton count={3} />
+              ) : savedJobs.slice(0, 3).length > 0 ? (
                 savedJobs.slice(0, 3).map((job) => (
                   <div
                     key={job.id}
