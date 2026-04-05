@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -40,7 +39,6 @@ function formatSavedAt(savedAt: string) {
 }
 
 export default function SavedPage() {
-  const router = useRouter();
   const { showToast } = useToast();
   const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -102,14 +100,13 @@ export default function SavedPage() {
     setApplyingIds((current) => [...current, job.jobId]);
 
     try {
-      window.open(job.url, "_blank", "noopener,noreferrer");
       await createApplication(job.jobId, `Applied externally to ${job.company}.`);
+      window.open(job.url, "_blank", "noopener,noreferrer");
       showToast({
         title: "Application added",
         description: `${job.title} is now tracked in your applications pipeline.`,
         variant: "success",
       });
-      router.push("/applications");
     } catch (applyError) {
       const nextError =
         applyError instanceof Error
@@ -118,8 +115,12 @@ export default function SavedPage() {
 
       setError(nextError);
       showToast({
-        title: "Application tracking failed",
-        description: nextError,
+        title: nextError.includes("already applied")
+          ? "You already applied"
+          : "Application tracking failed",
+        description: nextError.includes("already applied")
+          ? `${job.title} is already in your applications pipeline.`
+          : nextError,
         variant: "error",
       });
     } finally {

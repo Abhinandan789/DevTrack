@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -39,7 +38,6 @@ function JobSkeletonCard() {
 }
 
 export default function JobsPage() {
-  const router = useRouter();
   const { showToast } = useToast();
   const [keyword, setKeyword] = useState(defaultKeyword);
   const [page, setPage] = useState(firstPage);
@@ -154,14 +152,13 @@ export default function JobsPage() {
     setApplyingIds((current) => [...current, job.id]);
 
     try {
-      window.open(job.url, "_blank", "noopener,noreferrer");
       await createApplication(job.id, `Applied externally to ${job.company}.`);
+      window.open(job.url, "_blank", "noopener,noreferrer");
       showToast({
         title: "Application created",
         description: `${job.title} is now tracked in your applications pipeline.`,
         variant: "success",
       });
-      router.push("/applications");
     } catch (applyError) {
       const nextError =
         applyError instanceof Error
@@ -170,8 +167,12 @@ export default function JobsPage() {
 
       setError(nextError);
       showToast({
-        title: "Application failed",
-        description: nextError,
+        title: nextError.includes("already applied")
+          ? "You already applied"
+          : "Application failed",
+        description: nextError.includes("already applied")
+          ? `${job.title} is already tracked in your applications pipeline.`
+          : nextError,
         variant: "error",
       });
     } finally {
