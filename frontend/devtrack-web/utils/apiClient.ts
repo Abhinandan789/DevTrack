@@ -56,6 +56,17 @@ async function request<T>(
   }
 
   if (!response.ok) {
+    if (response.status === 401 && typeof window !== "undefined") {
+      window.localStorage.removeItem("token");
+
+      if (!window.location.pathname.startsWith("/login")) {
+        const redirect = encodeURIComponent(window.location.pathname);
+        window.location.assign(`/login?redirect=${redirect}`);
+      }
+
+      throw new Error("Your session expired. Please log in again.");
+    }
+
     const message =
       data && typeof data === "object" && "message" in data
         ? String(data.message)

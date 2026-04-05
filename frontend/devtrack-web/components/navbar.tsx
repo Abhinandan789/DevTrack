@@ -14,9 +14,10 @@ const titles: Record<string, string> = {
 
 export function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
-  const { logout } = useAuth();
+  const { getUser, logout } = useAuth();
   const pathname = usePathname();
   const title = titles[pathname] ?? "DevTrack";
+  const user = getUser();
 
   return (
     <header className="rounded-[24px] border border-white/70 bg-white/85 px-4 py-4 shadow-md shadow-slate-200/70 backdrop-blur sm:px-5">
@@ -45,11 +46,15 @@ export function Navbar() {
             className="flex items-center gap-3 rounded-full border border-slate-200 bg-slate-50/95 px-3 py-2 text-sm text-slate-700 shadow-sm"
           >
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-xs font-semibold text-white">
-              A
+              {user?.initials ?? "D"}
             </span>
             <span className="hidden text-left sm:block">
-              <span className="block font-medium text-slate-900">Abhinandan</span>
-              <span className="block text-xs text-slate-400">Profile + logout</span>
+              <span className="block font-medium text-slate-900">
+                {user?.name ?? "DevTrack user"}
+              </span>
+              <span className="block text-xs text-slate-400">
+                {user?.email || "Profile + logout"}
+              </span>
             </span>
           </button>
 

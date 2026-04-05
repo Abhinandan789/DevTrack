@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ function formatSavedAt(savedAt: string) {
 }
 
 export default function SavedPage() {
+  const router = useRouter();
   const { showToast } = useToast();
   const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -107,6 +109,7 @@ export default function SavedPage() {
         description: `${job.title} is now tracked in your applications pipeline.`,
         variant: "success",
       });
+      router.push("/applications");
     } catch (applyError) {
       const nextError =
         applyError instanceof Error

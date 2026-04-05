@@ -1,11 +1,13 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast-provider";
+import { createApplication } from "@/services/applicationService";
 import {
   getJobs,
   getSavedJobs,
@@ -35,6 +37,7 @@ function JobSkeletonCard() {
 }
 
 export default function JobsPage() {
+  const router = useRouter();
   const { showToast } = useToast();
   const [keyword, setKeyword] = useState(defaultKeyword);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -43,6 +46,7 @@ export default function JobsPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [pendingIds, setPendingIds] = useState<string[]>([]);
+  const [applyingIds, setApplyingIds] = useState<string[]>([]);
 
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
 
@@ -131,6 +135,35 @@ export default function JobsPage() {
     }
   }
 
+  async function handleApply(job: Job) {
+    setApplyingIds((current) => [...current, job.id]);
+
+    try {
+      window.open(job.url, "_blank", "noopener,noreferrer");
+      await createApplication(job.id, `Applied externally to ${job.company}.`);
+      showToast({
+        title: "Application created",
+        description: `${job.title} is now tracked in your applications pipeline.`,
+        variant: "success",
+      });
+      router.push("/applications");
+    } catch (applyError) {
+      const nextError =
+        applyError instanceof Error
+          ? applyError.message
+          : "Unable to create application.";
+
+      setError(nextError);
+      showToast({
+        title: "Application failed",
+        description: nextError,
+        variant: "error",
+      });
+    } finally {
+      setApplyingIds((current) => current.filter((id) => id !== job.id));
+    }
+  }
+
   return (
     <div className="space-y-5">
       <Card className="bg-gradient-to-br from-white via-white to-blue-50/70">
@@ -207,6 +240,7 @@ export default function JobsPage() {
             ))
           : jobs.map((job) => {
               const isSaved = savedSet.has(job.id);
+              const isApplying = applyingIds.includes(job.id);
               const isPending = pendingIds.includes(job.id);
 
               return (
@@ -248,11 +282,14 @@ export default function JobsPage() {
                   </div>
 
                   <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                    <a href={job.url} target="_blank" rel="noreferrer">
-                      <Button variant="primary" className="w-full">
-                        Apply
-                      </Button>
-                    </a>
+                    <Button
+                      variant="primary"
+                      className="w-full"
+                      onClick={() => void handleApply(job)}
+                      disabled={isApplying}
+                    >
+                      {isApplying ? "Applying..." : "Apply"}
+                    </Button>
                     <Button
                       variant="secondary"
                       className={`w-full ${

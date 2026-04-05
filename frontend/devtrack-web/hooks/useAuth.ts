@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 
+import { getUserFromToken } from "@/utils/auth";
+
 export function useAuth() {
   const router = useRouter();
 
@@ -17,6 +19,10 @@ export function useAuth() {
     return Boolean(getToken());
   }
 
+  function getUser() {
+    return getUserFromToken(getToken());
+  }
+
   function logout() {
     if (typeof window !== "undefined") {
       window.localStorage.removeItem("token");
@@ -27,6 +33,7 @@ export function useAuth() {
 
   return {
     getToken,
+    getUser,
     isAuthenticated,
     logout,
   };
