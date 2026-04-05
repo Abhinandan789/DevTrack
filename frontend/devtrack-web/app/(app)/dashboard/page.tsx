@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { UpcomingActions } from "@/components/dashboard/UpcomingActions";
 import { Card } from "@/components/ui/card";
 import {
   getApplications,
@@ -193,18 +194,6 @@ export default function DashboardPage() {
 
     return dailyCounts;
   }, [applications]);
-
-  const activity = useMemo(
-    () =>
-      recentApplications.map((application) => ({
-        label: `${getApplicationStatusMeta(application.status).label} - ${application.company}`,
-        sublabel: application.title,
-        time: formatAppliedAt(application.appliedAt),
-        dotClassName: getApplicationStatusMeta(application.status).badgeClassName
-          .split(" ")[0],
-      })),
-    [recentApplications],
-  );
 
   const upcomingInterviews = useMemo(
     () => applications.filter((item) => item.status === 1).slice(0, 3),
@@ -436,37 +425,6 @@ export default function DashboardPage() {
           </div>
         </Card>
 
-        <Card>
-          <h2 className="text-lg font-semibold text-slate-950">Activity Timeline</h2>
-          <p className="text-sm text-slate-400">
-            Recent actions across your search.
-          </p>
-          <div className="mt-6 space-y-4">
-            {isLoading ? (
-              <DashboardListSkeleton count={4} />
-            ) : activity.length > 0 ? (
-              activity.map((item) => (
-                <div key={`${item.label}-${item.time}`} className="flex gap-3">
-                  <div className="flex flex-col items-center">
-                    <span className={`mt-1 h-2.5 w-2.5 rounded-full ${item.dotClassName}`} />
-                    <span className="mt-1 h-full w-px bg-slate-200" />
-                  </div>
-                  <div className="pb-2">
-                    <p className="text-sm font-medium text-slate-800">{item.label}</p>
-                    <p className="text-xs text-slate-400">
-                      {item.sublabel} - {item.time}
-                    </p>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="rounded-2xl bg-slate-50/80 px-4 py-10 text-center text-sm text-slate-500">
-                No activity yet
-              </div>
-            )}
-          </div>
-        </Card>
-
         <div className="space-y-4">
           <Card>
             <div className="flex items-center justify-between">
@@ -503,6 +461,12 @@ export default function DashboardPage() {
               )}
             </div>
           </Card>
+
+          <UpcomingActions
+            applications={applications}
+            savedJobs={savedJobs}
+            isLoading={isLoading}
+          />
 
           <Card>
             <h2 className="text-base font-semibold text-slate-950">Weekly Progress</h2>
