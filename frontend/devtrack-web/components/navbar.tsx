@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
@@ -16,8 +17,86 @@ type NavbarProps = {
   onMenuToggle?: () => void;
 };
 
+type ProfileModalProps = {
+  isOpen: boolean;
+  name: string;
+  email: string;
+  initials: string;
+  onClose: () => void;
+};
+
+function ProfileModal({
+  isOpen,
+  name,
+  email,
+  initials,
+  onClose,
+}: ProfileModalProps) {
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) {
+    return null;
+  }
+
+  return (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+      <button
+        type="button"
+        aria-label="Close profile modal"
+        onClick={onClose}
+        className="absolute inset-0 bg-slate-950/30 backdrop-blur-sm"
+      />
+      <div className="relative z-[121] w-full max-w-md rounded-[28px] border border-white/70 bg-white/95 p-6 shadow-2xl shadow-slate-300/40 backdrop-blur">
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute right-4 top-4 rounded-full p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+          aria-label="Close profile modal"
+        >
+          x
+        </button>
+
+        <div className="flex items-center gap-4">
+          <div className="flex h-16 w-16 items-center justify-center rounded-[24px] bg-gradient-to-br from-blue-600 to-indigo-600 text-lg font-semibold text-white shadow-lg shadow-blue-200/60">
+            {initials}
+          </div>
+          <div>
+            <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-400">
+              Profile
+            </p>
+            <h2 className="mt-2 text-2xl font-semibold text-slate-950">{name}</h2>
+            <p className="mt-1 text-sm text-slate-500">{email}</p>
+          </div>
+        </div>
+
+        <div className="mt-6 rounded-[22px] bg-slate-50/85 p-4">
+          <p className="text-sm font-medium text-slate-700">Update profile</p>
+          <p className="mt-2 text-sm leading-6 text-slate-500">
+            Profile editing can be added here next. For now, this keeps your
+            account details visible in a focused view instead of leaving the app.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Navbar({ onMenuToggle }: NavbarProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
   const { getUser, logout } = useAuth();
   const pathname = usePathname();
   const title = titles[pathname] ?? "DevTrack";
@@ -80,6 +159,10 @@ export function Navbar({ onMenuToggle }: NavbarProps) {
             <div className="absolute right-0 top-full z-[90] mt-3 w-48 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-200/70">
               <button
                 type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  setIsProfileOpen(true);
+                }}
                 className="block w-full rounded-xl px-3 py-2 text-left text-sm text-slate-600 hover:bg-slate-50"
               >
                 Profile
@@ -95,6 +178,14 @@ export function Navbar({ onMenuToggle }: NavbarProps) {
           ) : null}
         </div>
       </div>
+
+      <ProfileModal
+        isOpen={isProfileOpen}
+        name={user?.name ?? "DevTrack user"}
+        email={user?.email || "No email available"}
+        initials={user?.initials ?? "D"}
+        onClose={() => setIsProfileOpen(false)}
+      />
     </header>
   );
 }
