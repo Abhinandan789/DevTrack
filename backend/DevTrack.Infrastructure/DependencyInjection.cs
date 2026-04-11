@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using System.Web;
 
 namespace DevTrack.Infrastructure;
 
@@ -103,13 +104,76 @@ public static class DependencyInjection
         var password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty;
         var database = uri.AbsolutePath.Trim('/');
 
-        return new NpgsqlConnectionStringBuilder
+        var builder = new NpgsqlConnectionStringBuilder
         {
             Host = uri.Host,
             Port = uri.Port > 0 ? uri.Port : 5432,
             Database = database,
             Username = username,
             Password = password
-        }.ConnectionString;
+        };
+
+        ApplyDatabaseUrlQueryOptions(builder, uri.Query);
+
+        return builder.ConnectionString;
+    }
+
+    private static void ApplyDatabaseUrlQueryOptions(NpgsqlConnectionStringBuilder builder, string queryString)
+    {
+        if (string.IsNullOrWhiteSpace(queryString))
+        {
+            return;
+        }
+
+        var query = HttpUtility.ParseQueryString(queryString);
+        foreach (var key in query.AllKeys.Where(static key => !string.IsNullOrWhiteSpace(key)))
+        {
+            var value = query[key!];
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                continue;
+            }
+
+            var normalizedKey = key!
+                .Replace("-", string.Empty)
+                .Replace("_", string.Empty)
+                .ToLowerInvariant();
+
+            switch (normalizedKey)
+            {
+                case "sslmode":
+                    builder["SSL Mode"] = value;
+                    break;
+                case "trustservercertificate":
+                    builder["Trust Server Certificate"] = value;
+                    break;
+                case "rootcertificate":
+                    builder["Root Certificate"] = value;
+                    break;
+                case "pooling":
+                    builder["Pooling"] = value;
+                    break;
+                case "timeout":
+                    builder["Timeout"] = value;
+                    break;
+                case "commandtimeout":
+                    builder["Command Timeout"] = value;
+                    break;
+                case "maxpoolsize":
+                    builder["Maximum Pool Size"] = value;
+                    break;
+                case "minpoolsize":
+                    builder["Minimum Pool Size"] = value;
+                    break;
+                case "keepalive":
+                    builder["Keepalive"] = value;
+                    break;
+                case "channelbinding":
+                    builder["Channel Binding"] = value;
+                    break;
+                default:
+                    break;
+            }
+        }
     }
 }
