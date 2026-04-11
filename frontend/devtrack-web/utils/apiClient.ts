@@ -1,5 +1,3 @@
-const DEFAULT_API_BASE_URL = "http://localhost:5165/api/v1";
-
 type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
 
 type RequestOptions = {
@@ -8,7 +6,13 @@ type RequestOptions = {
 };
 
 function getBaseUrl() {
-  return process.env.NEXT_PUBLIC_API_BASE_URL ?? DEFAULT_API_BASE_URL;
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL;
+
+  if (!baseUrl) {
+    throw new Error("NEXT_PUBLIC_API_URL is not configured.");
+  }
+
+  return baseUrl;
 }
 
 function getToken() {
