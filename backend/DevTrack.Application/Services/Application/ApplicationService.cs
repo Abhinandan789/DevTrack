@@ -45,6 +45,7 @@ namespace DevTrack.Application.Services.Application
                 Company = application.Job?.Company ?? string.Empty,
                 Status = application.Status,
                 AppliedAt = application.AppliedAt,
+                InterviewDate = application.InterviewDate,
                 Notes = application.Notes
             };
         }
@@ -82,6 +83,7 @@ namespace DevTrack.Application.Services.Application
                 Company = a.Job?.Company ?? string.Empty,
                 Status = a.Status,
                 AppliedAt = a.AppliedAt,
+                InterviewDate = a.InterviewDate,
                 Notes = a.Notes
             }).ToList();
         }
@@ -103,6 +105,7 @@ namespace DevTrack.Application.Services.Application
                 Company = application.Job?.Company ?? string.Empty,
                 Status = application.Status,
                 AppliedAt = application.AppliedAt,
+                InterviewDate = application.InterviewDate,
                 Notes = application.Notes
             };
         }
@@ -123,8 +126,10 @@ namespace DevTrack.Application.Services.Application
             if (existingApplication.UserId != userId)
                 throw new UnauthorizedAccessException("You do not own this application.");
 
-            // update fields
             existingApplication.Status = request.Status;
+            existingApplication.InterviewDate = request.Status == ApplicationStatus.Interview
+                ? request.InterviewDate
+                : null;
             existingApplication.Notes = request.Notes;
 
             var updated = await _applicationRepository.UpdateAsync(existingApplication, cancellationToken);
@@ -137,6 +142,7 @@ namespace DevTrack.Application.Services.Application
                 Company = updated.Job?.Company ?? string.Empty,
                 Status = updated.Status,
                 AppliedAt = updated.AppliedAt,
+                InterviewDate = updated.InterviewDate,
                 Notes = updated.Notes
             };
         }

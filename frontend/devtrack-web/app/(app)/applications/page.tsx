@@ -26,6 +26,27 @@ function formatAppliedAt(appliedAt: string) {
   }).format(new Date(appliedAt));
 }
 
+function formatInterviewDate(interviewDate: string) {
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(interviewDate));
+}
+
+function toDateInputValue(value?: string | null) {
+  if (!value) {
+    return "";
+  }
+
+  const date = new Date(value);
+  const year = date.getFullYear();
+  const month = `${date.getMonth() + 1}`.padStart(2, "0");
+  const day = `${date.getDate()}`.padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
 function ApplicationSkeletonCard() {
   return (
     <Card className="animate-pulse">
@@ -51,6 +72,8 @@ export default function ApplicationsPage() {
   const [error, setError] = useState("");
   const [updatingIds, setUpdatingIds] = useState<string[]>([]);
   const [deletingIds, setDeletingIds] = useState<string[]>([]);
+  const [draftStatuses, setDraftStatuses] = useState<Record<string, ApplicationStatus>>({});
+  const [interviewDates, setInterviewDates] = useState<Record<string, string>>({});
 
   const pipelineStats = useMemo(
     () =>
@@ -73,6 +96,19 @@ export default function ApplicationsPage() {
     try {
       const nextApplications = await getApplications();
       setApplications(nextApplications);
+      setDraftStatuses(
+        Object.fromEntries(
+          nextApplications.map((application) => [application.id, application.status]),
+        ),
+      );
+      setInterviewDates(
+        Object.fromEntries(
+          nextApplications.map((application) => [
+            application.id,
+            toDateInputValue(application.interviewDate),
+          ]),
+        ),
+      );
       setVisibleCount(pageSize);
     } catch (loadError) {
       setError(
@@ -99,12 +135,21 @@ export default function ApplicationsPage() {
       const updated = await updateStatus(
         application.id,
         nextStatus,
+        nextStatus === 1 ? (interviewDates[application.id] || null) : null,
         application.notes ?? undefined,
       );
 
       setApplications((current) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
       );
+      setDraftStatuses((current) => ({
+        ...current,
+        [application.id]: updated.status,
+      }));
+      setInterviewDates((current) => ({
+        ...current,
+        [application.id]: toDateInputValue(updated.interviewDate),
+      }));
       showToast({
         title: "Application updated",
         description: `${application.title} is now marked as ${getApplicationStatusMeta(nextStatus).label.toLowerCase()}.`,
@@ -239,6 +284,12 @@ export default function ApplicationsPage() {
                 const statusMeta = getApplicationStatusMeta(application.status);
                 const isUpdating = updatingIds.includes(application.id);
                 const isDeleting = deletingIds.includes(application.id);
+                const draftStatus = draftStatuses[application.id] ?? application.status;
+                const shouldShowInterviewDate = draftStatus === 1;
+                const hasPendingChanges =
+                  draftStatus !== application.status ||
+                  toDateInputValue(application.interviewDate) !==
+                    (interviewDates[application.id] ?? "");
 
                 return (
                   <Card key={application.id} className="group flex h-full flex-col">
@@ -268,6 +319,16 @@ export default function ApplicationsPage() {
                           {formatAppliedAt(application.appliedAt)}
                         </span>
                       </div>
+                      {application.status === 1 && application.interviewDate ? (
+                        <div className="mt-4 flex items-center justify-between text-sm">
+                          <span className="font-medium text-slate-700">
+                            Interview date
+                          </span>
+                          <span className="text-blue-600">
+                            {formatInterviewDate(application.interviewDate)}
+                          </span>
+                        </div>
+                      ) : null}
                       <p className="mt-4 text-sm leading-6 text-slate-600">
                         {application.notes?.trim()
                           ? application.notes
@@ -275,15 +336,47 @@ export default function ApplicationsPage() {
                       </p>
                     </div>
 
-                    <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
+                    <div className="mt-5 space-y-3">
+                      {shouldShowInterviewDate ? (
+                        <div className="space-y-2">
+                          <label
+                            htmlFor={`interview-date-${application.id}`}
+                            className="text-sm font-medium text-slate-700"
+                          >
+                            Interview date
+                          </label>
+                          <input
+                            id={`interview-date-${application.id}`}
+                            type="date"
+                            value={interviewDates[application.id] ?? ""}
+                            onChange={(event) =>
+                              setInterviewDates((current) => ({
+                                ...current,
+                                [application.id]: event.target.value,
+                              }))
+                            }
+                            disabled={isUpdating || isDeleting}
+                            className="w-full rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-sm text-slate-900 shadow-sm shadow-slate-200/50 outline-none transition focus:border-blue-300 focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100"
+                          />
+                        </div>
+                      ) : null}
+                      <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
                       <select
-                        value={application.status}
-                        onChange={(event) =>
-                          void handleStatusChange(
-                            application,
-                            Number(event.target.value) as ApplicationStatus,
-                          )
-                        }
+                        value={draftStatus}
+                        onChange={(event) => {
+                          const nextStatus = Number(event.target.value) as ApplicationStatus;
+                          setDraftStatuses((current) => ({
+                            ...current,
+                            [application.id]: nextStatus,
+                          }));
+
+                          if (nextStatus !== 1) {
+                            setInterviewDates((current) => ({
+                              ...current,
+                              [application.id]: "",
+                            }));
+                          }
+                        }}
                         disabled={isUpdating || isDeleting}
                         className="w-full rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-sm text-slate-900 shadow-sm shadow-slate-200/50 outline-none transition focus:border-blue-300 focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100"
                       >
@@ -294,13 +387,25 @@ export default function ApplicationsPage() {
                         ))}
                       </select>
 
-                      <Button
-                        variant="danger"
-                        onClick={() => void handleDelete(application.id)}
-                        disabled={isDeleting || isUpdating}
-                      >
-                        {isDeleting ? "Deleting..." : "Delete"}
-                      </Button>
+                      <div className="flex gap-3">
+                        <Button
+                          variant="secondary"
+                          onClick={() =>
+                            void handleStatusChange(application, draftStatus)
+                          }
+                          disabled={isUpdating || isDeleting || !hasPendingChanges}
+                        >
+                          {isUpdating ? "Saving..." : "Save"}
+                        </Button>
+                        <Button
+                          variant="danger"
+                          onClick={() => void handleDelete(application.id)}
+                          disabled={isDeleting || isUpdating}
+                        >
+                          {isDeleting ? "Deleting..." : "Delete"}
+                        </Button>
+                      </div>
+                      </div>
                     </div>
                   </Card>
                 );

@@ -48,8 +48,24 @@ function formatAppliedAt(appliedAt: string) {
   }).format(new Date(appliedAt));
 }
 
+function formatInterviewDate(interviewDate: string) {
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(interviewDate));
+}
+
 function startOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function getDaysInMonth(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+}
+
+function getWeekdayOffset(date: Date) {
+  return (new Date(date.getFullYear(), date.getMonth(), 1).getDay() + 6) % 7;
 }
 
 function DashboardListSkeleton({ count = 4 }: { count?: number }) {
@@ -197,9 +213,37 @@ export default function DashboardPage() {
   }, [applications]);
 
   const upcomingInterviews = useMemo(
-    () => applications.filter((item) => item.status === 1).slice(0, 3),
+    () =>
+      applications
+        .filter((item) => item.status === 1 && item.interviewDate)
+        .sort(
+          (left, right) =>
+            new Date(left.interviewDate ?? 0).getTime() -
+            new Date(right.interviewDate ?? 0).getTime(),
+        )
+        .slice(0, 3),
     [applications],
   );
+
+  const interviewDays = useMemo(() => {
+    const today = new Date();
+
+    return new Set(
+      applications
+        .filter((item) => item.status === 1 && item.interviewDate)
+        .map((item) => new Date(item.interviewDate as string))
+        .filter(
+          (date) =>
+            date.getFullYear() === today.getFullYear() &&
+            date.getMonth() === today.getMonth(),
+        )
+        .map((date) => date.getDate()),
+    );
+  }, [applications]);
+
+  const currentMonth = useMemo(() => new Date(), []);
+  const daysInMonth = getDaysInMonth(currentMonth);
+  const weekdayOffset = getWeekdayOffset(currentMonth);
 
   const strongestDay = useMemo(() => {
     const maxCount = Math.max(...analyticsPoints, 0);
@@ -325,19 +369,19 @@ export default function DashboardPage() {
             {["M", "T", "W", "T", "F", "S", "S"].map((day) => (
               <span key={day}>{day}</span>
             ))}
-            {Array.from({ length: 28 }, (_, index) => {
+            {Array.from({ length: weekdayOffset }).map((_, index) => (
+              <div key={`offset-${index}`} className="h-9" />
+            ))}
+            {Array.from({ length: daysInMonth }, (_, index) => {
               const day = index + 1;
-              const isHighlighted =
-                upcomingInterviews.length > 0 && [5, 13, 21].includes(day);
+              const isHighlighted = interviewDays.has(day);
 
               return (
                 <div
                   key={day}
                   className={`flex h-9 items-center justify-center rounded-xl ${
                     isHighlighted
-                      ? day === 13
-                        ? "bg-amber-100 text-amber-700"
-                        : "bg-blue-50 text-blue-700"
+                      ? "bg-blue-50 text-blue-700"
                       : "text-slate-500"
                   }`}
                 >
@@ -362,7 +406,7 @@ export default function DashboardPage() {
                     <p className="text-xs text-slate-400">{application.title}</p>
                   </div>
                   <span className="text-xs font-medium text-blue-600">
-                    {formatAppliedAt(application.appliedAt)}
+                    {formatInterviewDate(application.interviewDate as string)}
                   </span>
                 </div>
               ))

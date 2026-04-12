@@ -16,6 +16,7 @@ export type Application = {
   company: string;
   status: ApplicationStatus;
   appliedAt: string;
+  interviewDate?: string | null;
   notes?: string | null;
 };
 
@@ -79,10 +80,12 @@ export async function createApplication(jobId: string, notes?: string) {
 export async function updateStatus(
   id: string,
   status: ApplicationStatus,
+  interviewDate?: string | null,
   notes?: string | null,
 ) {
   const response = await apiClient.put<ApiResponse<Application>>(`/applications/${id}`, {
     status,
+    interviewDate,
     notes,
   });
 
