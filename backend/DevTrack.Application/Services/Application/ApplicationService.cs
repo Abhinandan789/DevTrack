@@ -128,7 +128,7 @@ namespace DevTrack.Application.Services.Application
 
             existingApplication.Status = request.Status;
             existingApplication.InterviewDate = request.Status == ApplicationStatus.Interview
-                ? request.InterviewDate
+                ? NormalizeInterviewDate(request.InterviewDate)
                 : null;
             existingApplication.Notes = request.Notes;
 
@@ -144,6 +144,23 @@ namespace DevTrack.Application.Services.Application
                 AppliedAt = updated.AppliedAt,
                 InterviewDate = updated.InterviewDate,
                 Notes = updated.Notes
+            };
+        }
+
+        private static DateTime? NormalizeInterviewDate(DateTime? interviewDate)
+        {
+            if (!interviewDate.HasValue)
+            {
+                return null;
+            }
+
+            var value = interviewDate.Value;
+
+            return value.Kind switch
+            {
+                DateTimeKind.Utc => value,
+                DateTimeKind.Local => value.ToUniversalTime(),
+                _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
             };
         }
     }
