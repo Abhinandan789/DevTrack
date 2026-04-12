@@ -103,7 +103,7 @@ export function Navbar({ onMenuToggle }: NavbarProps) {
   const user = getUser();
 
   return (
-    <header className="rounded-[22px] border border-white/70 bg-white/85 px-3.5 py-3 shadow-md shadow-slate-200/70 backdrop-blur sm:px-4">
+    <header className="relative z-30 overflow-visible rounded-[22px] border border-white/70 bg-white/85 px-3.5 py-3 shadow-md shadow-slate-200/70 backdrop-blur sm:px-4">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <button
