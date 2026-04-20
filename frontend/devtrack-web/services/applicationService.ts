@@ -26,6 +26,7 @@ type JobApplicationPayload = {
   company: string;
   location: string;
   url: string;
+  source?: string;
   notes?: string;
 };
 

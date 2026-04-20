@@ -17,4 +17,6 @@ public class SaveJobRequest
 
     [Required]
     public required string Url { get; set; }
+
+    public string? Source { get; set; }
 }

@@ -199,7 +199,7 @@ public class ApplicationService : IApplicationService
         {
             Id = request.JobId,
             ExternalId = request.JobId.ToString(),
-            Source = "Remotive",
+            Source = string.IsNullOrWhiteSpace(request.Source) ? "Unknown" : request.Source,
             Title = request.Title,
             Company = request.Company,
             Location = request.Location,

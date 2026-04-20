@@ -13,6 +13,7 @@ export type Job = {
   company: string;
   location: string;
   url: string;
+  source?: string;
 };
 
 export type SavedJob = {
@@ -60,6 +61,7 @@ export async function saveJob(job: Job) {
     company: job.company,
     location: job.location,
     url: job.url,
+    source: job.source,
   });
 
   if (!response.success || !response.data) {

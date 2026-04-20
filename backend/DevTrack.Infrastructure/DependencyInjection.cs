@@ -22,16 +22,24 @@ public static class DependencyInjection
 
         var remoteJobsBaseUrl = configuration["RemoteJobsApi:BaseUrl"]
             ?? throw new InvalidOperationException("RemoteJobsApi:BaseUrl is not configured.");
+        var remoteOkBaseUrl = configuration["RemoteOkApi:BaseUrl"]
+            ?? throw new InvalidOperationException("RemoteOkApi:BaseUrl is not configured.");
 
         var timeoutSeconds = int.TryParse(configuration["RemoteJobsApi:TimeoutSeconds"], out var parsedTimeoutSeconds)
             ? parsedTimeoutSeconds
             : 15;
 
-        services.AddHttpClient<IJobProvider, RemoteJobsApiProvider>(client =>
+        services.AddHttpClient<RemoteJobsApiProvider>(client =>
         {
             client.BaseAddress = new Uri(remoteJobsBaseUrl);
             client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
         });
+        services.AddHttpClient<RemoteOkApiProvider>(client =>
+        {
+            client.BaseAddress = new Uri(remoteOkBaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
+        });
+        services.AddScoped<IJobProvider, CompositeJobProvider>();
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IApplicationRepository, ApplicationRepository>();
