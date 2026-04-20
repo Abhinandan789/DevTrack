@@ -18,7 +18,8 @@ public class RemoteJobsApiProvider : IJobProvider
 
     public async Task<List<JobResponse>> SearchJobsAsync(JobSearchRequest jobsearch, CancellationToken cancellationToken = default)
     {
-        var keyword = Uri.EscapeDataString(jobsearch.Keyword ?? string.Empty);
+        var normalizedKeyword = (jobsearch.Keyword ?? string.Empty).Trim();
+        var keyword = Uri.EscapeDataString(normalizedKeyword);
         HttpResponseMessage response;
         try
         {
@@ -42,7 +43,19 @@ public class RemoteJobsApiProvider : IJobProvider
                 throw new InvalidOperationException("Remote jobs API returned an invalid response.");
             }
 
-            return payload.Jobs.Select(MapToJobResponse).ToList();
+            var jobs = payload.Jobs.Select(MapToJobResponse);
+
+            if (string.IsNullOrWhiteSpace(normalizedKeyword))
+            {
+                return jobs.ToList();
+            }
+
+            return jobs
+                .Where(job =>
+                    job.Title.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase) ||
+                    job.Company.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase) ||
+                    job.Location.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase))
+                .ToList();
         }
     }
 
