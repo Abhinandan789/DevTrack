@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useToast } from "@/components/ui/toast-provider";
-import { createApplication } from "@/services/applicationService";
+import {
+  createApplication,
+  getApplications,
+} from "@/services/applicationService";
 import {
   getSavedJobs,
   removeSavedJob,
@@ -41,18 +44,26 @@ function formatSavedAt(savedAt: string) {
 export default function SavedPage() {
   const { showToast } = useToast();
   const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
+  const [appliedIds, setAppliedIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [pendingIds, setPendingIds] = useState<string[]>([]);
   const [applyingIds, setApplyingIds] = useState<string[]>([]);
+
+  const appliedSet = useMemo(() => new Set(appliedIds), [appliedIds]);
 
   async function loadSavedJobs() {
     setError("");
     setIsLoading(true);
 
     try {
-      const jobs = await getSavedJobs();
+      const [jobs, applications] = await Promise.all([
+        getSavedJobs(),
+        getApplications(),
+      ]);
+
       setSavedJobs(jobs);
+      setAppliedIds(applications.map((item) => item.jobId));
     } catch (loadError) {
       setError(
         loadError instanceof Error
@@ -108,6 +119,11 @@ export default function SavedPage() {
         url: job.url,
         notes: `Applied externally to ${job.company}.`,
       });
+
+      setAppliedIds((current) =>
+        current.includes(job.jobId) ? current : [...current, job.jobId],
+      );
+
       window.open(job.url, "_blank", "noopener,noreferrer");
       showToast({
         title: "Application added",
@@ -120,16 +136,23 @@ export default function SavedPage() {
           ? applyError.message
           : "Unable to create application tracking entry.";
 
-      setError(nextError);
-      showToast({
-        title: nextError.includes("already applied")
-          ? "You already applied"
-          : "Application tracking failed",
-        description: nextError.includes("already applied")
-          ? `${job.title} is already in your applications pipeline.`
-          : nextError,
-        variant: "error",
-      });
+      if (nextError.includes("already applied")) {
+        setAppliedIds((current) =>
+          current.includes(job.jobId) ? current : [...current, job.jobId],
+        );
+        showToast({
+          title: "Already applied",
+          description: `${job.title} is already in your applications pipeline.`,
+          variant: "success",
+        });
+      } else {
+        setError(nextError);
+        showToast({
+          title: "Application tracking failed",
+          description: nextError,
+          variant: "error",
+        });
+      }
     } finally {
       setApplyingIds((current) => current.filter((id) => id !== job.jobId));
     }
@@ -181,6 +204,7 @@ export default function SavedPage() {
           {savedJobs.map((job) => {
             const isPending = pendingIds.includes(job.jobId);
             const isApplying = applyingIds.includes(job.jobId);
+            const isApplied = appliedSet.has(job.jobId);
 
             return (
               <Card key={job.id} className="group flex h-full flex-col">
@@ -222,12 +246,12 @@ export default function SavedPage() {
 
                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
                   <Button
-                    variant="primary"
+                    variant={isApplied ? "secondary" : "primary"}
                     className="w-full"
                     onClick={() => void handleApply(job)}
-                    disabled={isApplying}
+                    disabled={isApplying || isApplied}
                   >
-                    {isApplying ? "Applying..." : "Apply"}
+                    {isApplied ? "Applied" : isApplying ? "Applying..." : "Apply"}
                   </Button>
                   <Button
                     variant="danger"

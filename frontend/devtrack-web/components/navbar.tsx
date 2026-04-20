@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 
 import { useAuth } from "@/hooks/useAuth";
@@ -33,6 +34,8 @@ function ProfileModal({
   onClose,
   onLogout,
 }: ProfileModalProps) {
+  const [mounted, setMounted] = useState(false);
+
   const memberSince = useMemo(
     () =>
       new Intl.DateTimeFormat("en", {
@@ -41,6 +44,10 @@ function ProfileModal({
       }).format(new Date()),
     [],
   );
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) {
@@ -53,23 +60,29 @@ function ProfileModal({
       }
     }
 
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [isOpen, onClose]);
 
-  if (!isOpen) {
+  if (!mounted || !isOpen) {
     return null;
   }
 
-  return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
       <button
         type="button"
         aria-label="Close profile modal"
         onClick={onClose}
-        className="absolute inset-0 bg-slate-950/30 backdrop-blur-sm"
+        className="absolute inset-0 bg-slate-950/35 backdrop-blur-md"
       />
-      <div className="relative z-[121] w-full max-w-lg rounded-[28px] border border-white/70 bg-white/95 p-6 shadow-2xl shadow-slate-300/40 backdrop-blur">
+      <div className="relative z-[201] w-full max-w-xl rounded-[30px] border border-white/70 bg-white/95 p-7 shadow-2xl shadow-slate-900/15 backdrop-blur">
         <button
           type="button"
           onClick={onClose}
@@ -79,28 +92,30 @@ function ProfileModal({
           x
         </button>
 
-        <div className="flex items-center gap-4">
-          <div className="flex h-20 w-20 items-center justify-center rounded-[28px] bg-gradient-to-br from-blue-600 to-indigo-600 text-2xl font-semibold text-white shadow-lg shadow-blue-200/60">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+          <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-[30px] bg-gradient-to-br from-blue-600 to-indigo-600 text-3xl font-semibold text-white shadow-lg shadow-blue-200/60">
             {initials}
           </div>
-          <div>
-            <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-400">
+          <div className="min-w-0">
+            <p className="text-xs font-medium uppercase tracking-[0.22em] text-slate-400">
               Profile
             </p>
-            <h2 className="mt-2 text-2xl font-semibold text-slate-950">{name}</h2>
-            <p className="mt-1 text-sm text-slate-500">{email}</p>
+            <h2 className="mt-2 truncate text-3xl font-semibold text-slate-950">
+              {name}
+            </h2>
+            <p className="mt-2 truncate text-sm text-slate-500">{email}</p>
           </div>
         </div>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-[22px] bg-slate-50/85 p-4">
+        <div className="mt-7 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-[22px] bg-slate-50 p-4">
             <p className="text-xs font-medium uppercase tracking-[0.18em] text-slate-400">
-              Account
+              Email
             </p>
-            <p className="mt-2 text-sm font-semibold text-slate-900">{name}</p>
-            <p className="mt-1 text-sm text-slate-500">{email}</p>
+            <p className="mt-2 text-sm font-semibold text-slate-900">{email}</p>
+            <p className="mt-1 text-sm text-slate-500">Primary account login</p>
           </div>
-          <div className="rounded-[22px] bg-slate-50/85 p-4">
+          <div className="rounded-[22px] bg-slate-50 p-4">
             <p className="text-xs font-medium uppercase tracking-[0.18em] text-slate-400">
               Status
             </p>
@@ -109,7 +124,7 @@ function ProfileModal({
           </div>
         </div>
 
-        <div className="mt-6 flex justify-end gap-3">
+        <div className="mt-7 flex justify-end gap-3">
           <button
             type="button"
             onClick={onClose}
@@ -126,7 +141,8 @@ function ProfileModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -138,57 +154,59 @@ export function Navbar({ onMenuToggle }: NavbarProps) {
   const user = getUser();
 
   return (
-    <header className="relative z-30 overflow-visible rounded-[22px] border border-white/70 bg-white/85 px-3.5 py-3 shadow-md shadow-slate-200/70 backdrop-blur sm:px-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
+    <>
+      <header className="relative z-30 overflow-visible rounded-[22px] border border-white/70 bg-white/85 px-3.5 py-3 shadow-md shadow-slate-200/70 backdrop-blur sm:px-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={onMenuToggle}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-600 shadow-sm transition hover:bg-white xl:hidden"
+              aria-label="Open navigation"
+            >
+              <span className="space-y-1">
+                <span className="block h-0.5 w-4 rounded-full bg-current" />
+                <span className="block h-0.5 w-4 rounded-full bg-current" />
+                <span className="block h-0.5 w-4 rounded-full bg-current" />
+              </span>
+            </button>
+
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-slate-400">
+                DevTrack
+              </p>
+              <h1 className="mt-1 truncate text-lg font-semibold text-slate-950 sm:text-xl">
+                {title}
+              </h1>
+            </div>
+          </div>
+
+          <div className="hidden min-w-[220px] flex-1 items-center justify-center lg:flex">
+            <div className="flex w-full max-w-md items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/90 px-4 py-2.5 text-sm text-slate-400">
+              <span className="text-slate-300">O</span>
+              <span>Search jobs, companies, activity</span>
+            </div>
+          </div>
+
           <button
             type="button"
-            onClick={onMenuToggle}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-600 shadow-sm transition hover:bg-white xl:hidden"
-            aria-label="Open navigation"
+            onClick={() => setIsProfileOpen(true)}
+            className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50/95 px-2.5 py-2 text-sm text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-white"
           >
-            <span className="space-y-1">
-              <span className="block h-0.5 w-4 rounded-full bg-current" />
-              <span className="block h-0.5 w-4 rounded-full bg-current" />
-              <span className="block h-0.5 w-4 rounded-full bg-current" />
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-xs font-semibold text-white">
+              {user?.initials ?? "D"}
+            </span>
+            <span className="hidden text-left sm:block">
+              <span className="block max-w-[140px] truncate font-medium text-slate-900">
+                {user?.name ?? "DevTrack user"}
+              </span>
+              <span className="block max-w-[160px] truncate text-xs text-slate-400">
+                {user?.email || "View profile"}
+              </span>
             </span>
           </button>
-
-          <div className="min-w-0">
-            <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-slate-400">
-              DevTrack
-            </p>
-            <h1 className="mt-1 truncate text-lg font-semibold text-slate-950 sm:text-xl">
-              {title}
-            </h1>
-          </div>
         </div>
-
-        <div className="hidden min-w-[220px] flex-1 items-center justify-center lg:flex">
-          <div className="flex w-full max-w-md items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/90 px-4 py-2.5 text-sm text-slate-400">
-            <span className="text-slate-300">O</span>
-            <span>Search jobs, companies, activity</span>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setIsProfileOpen(true)}
-          className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50/95 px-2.5 py-2 text-sm text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-white"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-xs font-semibold text-white">
-            {user?.initials ?? "D"}
-          </span>
-          <span className="hidden text-left sm:block">
-            <span className="block max-w-[140px] truncate font-medium text-slate-900">
-              {user?.name ?? "DevTrack user"}
-            </span>
-            <span className="block max-w-[160px] truncate text-xs text-slate-400">
-              {user?.email || "View profile"}
-            </span>
-          </span>
-        </button>
-      </div>
+      </header>
 
       <ProfileModal
         isOpen={isProfileOpen}
@@ -198,6 +216,6 @@ export function Navbar({ onMenuToggle }: NavbarProps) {
         onClose={() => setIsProfileOpen(false)}
         onLogout={logout}
       />
-    </header>
+    </>
   );
 }
