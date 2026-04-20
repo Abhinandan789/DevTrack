@@ -22,7 +22,8 @@ public class UserRepository : IUserRepository
 
     public async Task<User?> GetByEmailAsync(string email)
     {
-        return await _context.Users.FirstOrDefaultAsync(u => u.Email == email);
+        var normalizedEmail = email.Trim().ToLower();
+        return await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == normalizedEmail);
     }
 
     public async Task<List<SavedJob>> GetSavedJobsAsync(Guid userId, CancellationToken cancellationToken)
