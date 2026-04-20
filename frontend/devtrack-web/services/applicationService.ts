@@ -20,6 +20,15 @@ export type Application = {
   notes?: string | null;
 };
 
+type JobApplicationPayload = {
+  jobId: string;
+  title: string;
+  company: string;
+  location: string;
+  url: string;
+  notes?: string;
+};
+
 export const applicationStatusOptions: Array<{
   value: ApplicationStatus;
   label: string;
@@ -64,11 +73,8 @@ export async function getApplications() {
   return response.data ?? [];
 }
 
-export async function createApplication(jobId: string, notes?: string) {
-  const response = await apiClient.post<ApiResponse<Application>>("/applications/apply", {
-    jobId,
-    notes,
-  });
+export async function createApplication(payload: JobApplicationPayload) {
+  const response = await apiClient.post<ApiResponse<Application>>("/applications/apply", payload);
 
   if (!response.success || !response.data) {
     throw new Error(response.message || "Unable to create application.");

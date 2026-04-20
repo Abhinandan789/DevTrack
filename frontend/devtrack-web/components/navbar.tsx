@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
 
 import { useAuth } from "@/hooks/useAuth";
 
@@ -23,6 +22,7 @@ type ProfileModalProps = {
   email: string;
   initials: string;
   onClose: () => void;
+  onLogout: () => void;
 };
 
 function ProfileModal({
@@ -31,7 +31,17 @@ function ProfileModal({
   email,
   initials,
   onClose,
+  onLogout,
 }: ProfileModalProps) {
+  const memberSince = useMemo(
+    () =>
+      new Intl.DateTimeFormat("en", {
+        month: "short",
+        year: "numeric",
+      }).format(new Date()),
+    [],
+  );
+
   useEffect(() => {
     if (!isOpen) {
       return;
@@ -59,7 +69,7 @@ function ProfileModal({
         onClick={onClose}
         className="absolute inset-0 bg-slate-950/30 backdrop-blur-sm"
       />
-      <div className="relative z-[121] w-full max-w-md rounded-[28px] border border-white/70 bg-white/95 p-6 shadow-2xl shadow-slate-300/40 backdrop-blur">
+      <div className="relative z-[121] w-full max-w-lg rounded-[28px] border border-white/70 bg-white/95 p-6 shadow-2xl shadow-slate-300/40 backdrop-blur">
         <button
           type="button"
           onClick={onClose}
@@ -70,7 +80,7 @@ function ProfileModal({
         </button>
 
         <div className="flex items-center gap-4">
-          <div className="flex h-16 w-16 items-center justify-center rounded-[24px] bg-gradient-to-br from-blue-600 to-indigo-600 text-lg font-semibold text-white shadow-lg shadow-blue-200/60">
+          <div className="flex h-20 w-20 items-center justify-center rounded-[28px] bg-gradient-to-br from-blue-600 to-indigo-600 text-2xl font-semibold text-white shadow-lg shadow-blue-200/60">
             {initials}
           </div>
           <div>
@@ -82,12 +92,38 @@ function ProfileModal({
           </div>
         </div>
 
-        <div className="mt-6 rounded-[22px] bg-slate-50/85 p-4">
-          <p className="text-sm font-medium text-slate-700">Update profile</p>
-          <p className="mt-2 text-sm leading-6 text-slate-500">
-            Profile editing can be added here next. For now, this keeps your
-            account details visible in a focused view instead of leaving the app.
-          </p>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-[22px] bg-slate-50/85 p-4">
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-slate-400">
+              Account
+            </p>
+            <p className="mt-2 text-sm font-semibold text-slate-900">{name}</p>
+            <p className="mt-1 text-sm text-slate-500">{email}</p>
+          </div>
+          <div className="rounded-[22px] bg-slate-50/85 p-4">
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-slate-400">
+              Status
+            </p>
+            <p className="mt-2 text-sm font-semibold text-slate-900">Active</p>
+            <p className="mt-1 text-sm text-slate-500">Member since {memberSince}</p>
+          </div>
+        </div>
+
+        <div className="mt-6 flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-2xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+          >
+            Close
+          </button>
+          <button
+            type="button"
+            onClick={onLogout}
+            className="rounded-2xl bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
+          >
+            Logout
+          </button>
         </div>
       </div>
     </div>
@@ -95,7 +131,6 @@ function ProfileModal({
 }
 
 export function Navbar({ onMenuToggle }: NavbarProps) {
-  const [isOpen, setIsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const { getUser, logout } = useAuth();
   const pathname = usePathname();
@@ -136,47 +171,23 @@ export function Navbar({ onMenuToggle }: NavbarProps) {
           </div>
         </div>
 
-        <div className="relative flex items-center gap-2 sm:gap-3">
-          <button
-            type="button"
-            onClick={() => setIsOpen((current) => !current)}
-            className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50/95 px-2.5 py-2 text-sm text-slate-700 shadow-sm"
-          >
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-xs font-semibold text-white">
-              {user?.initials ?? "D"}
+        <button
+          type="button"
+          onClick={() => setIsProfileOpen(true)}
+          className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50/95 px-2.5 py-2 text-sm text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-white"
+        >
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-xs font-semibold text-white">
+            {user?.initials ?? "D"}
+          </span>
+          <span className="hidden text-left sm:block">
+            <span className="block max-w-[140px] truncate font-medium text-slate-900">
+              {user?.name ?? "DevTrack user"}
             </span>
-            <span className="hidden text-left sm:block">
-              <span className="block max-w-[140px] truncate font-medium text-slate-900">
-                {user?.name ?? "DevTrack user"}
-              </span>
-              <span className="block max-w-[160px] truncate text-xs text-slate-400">
-                {user?.email || "Profile + logout"}
-              </span>
+            <span className="block max-w-[160px] truncate text-xs text-slate-400">
+              {user?.email || "View profile"}
             </span>
-          </button>
-
-          {isOpen ? (
-            <div className="absolute right-0 top-full z-[150] mt-3 w-48 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-200/70">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsOpen(false);
-                  setIsProfileOpen(true);
-                }}
-                className="block w-full rounded-xl px-3 py-2 text-left text-sm text-slate-600 hover:bg-slate-50"
-              >
-                Profile
-              </button>
-              <button
-                type="button"
-                onClick={logout}
-                className="block w-full rounded-xl px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
-              >
-                Logout
-              </button>
-            </div>
-          ) : null}
-        </div>
+          </span>
+        </button>
       </div>
 
       <ProfileModal
@@ -185,6 +196,7 @@ export function Navbar({ onMenuToggle }: NavbarProps) {
         email={user?.email || "No email available"}
         initials={user?.initials ?? "D"}
         onClose={() => setIsProfileOpen(false)}
+        onLogout={logout}
       />
     </header>
   );

@@ -100,7 +100,14 @@ export default function SavedPage() {
     setApplyingIds((current) => [...current, job.jobId]);
 
     try {
-      await createApplication(job.jobId, `Applied externally to ${job.company}.`);
+      await createApplication({
+        jobId: job.jobId,
+        title: job.title,
+        company: job.company,
+        location: job.location,
+        url: job.url,
+        notes: `Applied externally to ${job.company}.`,
+      });
       window.open(job.url, "_blank", "noopener,noreferrer");
       showToast({
         title: "Application added",

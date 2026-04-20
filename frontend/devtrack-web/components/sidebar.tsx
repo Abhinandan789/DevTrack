@@ -36,9 +36,24 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
   }, []);
 
   const interviewApplication = useMemo(
-    () => applications.find((item) => item.status === 1),
+    () =>
+      applications
+        .filter((item) => item.status === 1 && item.interviewDate)
+        .sort(
+          (left, right) =>
+            new Date(left.interviewDate ?? 0).getTime() -
+            new Date(right.interviewDate ?? 0).getTime(),
+        )[0] ?? null,
     [applications],
   );
+
+  const interviewDateLabel = interviewApplication?.interviewDate
+    ? new Intl.DateTimeFormat("en", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }).format(new Date(interviewApplication.interviewDate))
+    : null;
 
   return (
     <div className="flex h-full flex-col gap-4 rounded-[24px] border border-white/70 bg-white/85 p-4 shadow-md shadow-slate-200/70 backdrop-blur-sm">
@@ -96,8 +111,9 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
             <p className="mt-1 text-xs text-slate-500">
               {interviewApplication.company} - {interviewApplication.title}
             </p>
-            {/* We can add InterviewDate later when the backend starts storing it. */}
-            <p className="mt-3 text-xs font-medium text-amber-600">Interview stage</p>
+            <p className="mt-3 text-xs font-medium text-amber-600">
+              {interviewDateLabel ?? "Interview stage"}
+            </p>
           </>
         ) : (
           <p className="mt-1 text-xs text-slate-500">

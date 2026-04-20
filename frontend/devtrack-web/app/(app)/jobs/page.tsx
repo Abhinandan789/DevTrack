@@ -151,7 +151,14 @@ export default function JobsPage() {
     setApplyingIds((current) => [...current, job.id]);
 
     try {
-      await createApplication(job.id, `Applied externally to ${job.company}.`);
+      await createApplication({
+        jobId: job.id,
+        title: job.title,
+        company: job.company,
+        location: job.location,
+        url: job.url,
+        notes: `Applied externally to ${job.company}.`,
+      });
       setAppliedIds((current) =>
         current.includes(job.id) ? current : [...current, job.id],
       );

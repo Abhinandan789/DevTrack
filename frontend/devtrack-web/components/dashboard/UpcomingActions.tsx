@@ -27,14 +27,20 @@ function formatDateLabel(value: string) {
 
 function buildActions(applications: Application[], savedJobs: SavedJob[]) {
   const appliedJobIds = new Set(applications.map((item) => item.jobId));
+
   const interviewActions: UpcomingAction[] = applications
-    .filter((item) => item.status === 1)
+    .filter((item) => item.status === 1 && item.interviewDate)
+    .sort(
+      (left, right) =>
+        new Date(left.interviewDate ?? 0).getTime() -
+        new Date(right.interviewDate ?? 0).getTime(),
+    )
     .slice(0, 2)
     .map((item) => ({
       id: `interview-${item.id}`,
       icon: "I",
       title: `Prepare for ${item.company}`,
-      subtitle: `Interview stage · Applied ${formatDateLabel(item.appliedAt)}`,
+      subtitle: `Interview on ${formatDateLabel(item.interviewDate as string)} · ${item.title}`,
       accentClassName: "bg-blue-50 text-blue-700",
     }));
 
