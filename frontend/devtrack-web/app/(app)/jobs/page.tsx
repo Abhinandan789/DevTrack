@@ -157,6 +157,7 @@ export default function JobsPage() {
         company: job.company,
         location: job.location,
         url: job.url,
+        source: job.source,
         notes: `Applied externally to ${job.company}.`,
       });
       setAppliedIds((current) =>

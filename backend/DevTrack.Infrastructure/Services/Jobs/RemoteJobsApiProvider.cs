@@ -9,6 +9,7 @@ namespace DevTrack.Infrastructure.Services.Jobs;
 
 public class RemoteJobsApiProvider : IJobProvider
 {
+    private const string SourceName = "Remotive";
     private readonly HttpClient _httpClient;
 
     public RemoteJobsApiProvider(HttpClient httpClient)
@@ -43,19 +44,12 @@ public class RemoteJobsApiProvider : IJobProvider
                 throw new InvalidOperationException("Remote jobs API returned an invalid response.");
             }
 
-            var jobs = payload.Jobs.Select(MapToJobResponse);
-
-            if (string.IsNullOrWhiteSpace(normalizedKeyword))
-            {
-                return jobs.ToList();
-            }
-
-            return jobs
-                .Where(job =>
-                    job.Title.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase) ||
-                    job.Company.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase) ||
-                    job.Location.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase))
+            var jobs = payload.Jobs
+                .Where(job => MatchesKeyword(job, normalizedKeyword))
+                .Select(MapToJobResponse)
                 .ToList();
+
+            return jobs;
         }
     }
 
@@ -64,19 +58,41 @@ public class RemoteJobsApiProvider : IJobProvider
         throw new NotSupportedException("Direct job lookup is not supported by the configured remote jobs provider.");
     }
 
+    private static bool MatchesKeyword(RemotiveJob job, string keyword)
+    {
+        if (string.IsNullOrWhiteSpace(keyword))
+        {
+            return true;
+        }
+
+        return Contains(job.Title, keyword) ||
+               Contains(job.CompanyName, keyword) ||
+               Contains(job.CandidateRequiredLocation, keyword) ||
+               Contains(job.Category, keyword) ||
+               Contains(job.Description, keyword) ||
+               (job.Tags?.Any(tag => Contains(tag, keyword)) ?? false);
+    }
+
+    private static bool Contains(string? value, string keyword)
+    {
+        return !string.IsNullOrWhiteSpace(value) &&
+               value.Contains(keyword, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static JobResponse MapToJobResponse(RemotiveJob job)
     {
         return new JobResponse
         {
-            Id = CreateDeterministicGuid(job.Id.ToString()),
+            Id = CreateDeterministicGuid($"{SourceName}:{job.Id}"),
             Title = job.Title ?? string.Empty,
             Company = job.CompanyName ?? string.Empty,
             Location = job.CandidateRequiredLocation ?? string.Empty,
-            Url = job.Url ?? string.Empty
+            Url = job.Url ?? string.Empty,
+            Source = SourceName
         };
     }
 
-    private static Guid CreateDeterministicGuid(string value)
+    internal static Guid CreateDeterministicGuid(string value)
     {
         var hash = MD5.HashData(Encoding.UTF8.GetBytes(value));
         return new Guid(hash);
@@ -101,6 +117,15 @@ public class RemoteJobsApiProvider : IJobProvider
 
         [JsonPropertyName("candidate_required_location")]
         public string? CandidateRequiredLocation { get; set; }
+
+        [JsonPropertyName("category")]
+        public string? Category { get; set; }
+
+        [JsonPropertyName("description")]
+        public string? Description { get; set; }
+
+        [JsonPropertyName("tags")]
+        public List<string>? Tags { get; set; }
 
         [JsonPropertyName("url")]
         public string? Url { get; set; }
