@@ -40,6 +40,7 @@ public class AuthService : IAuthService
             Id = Guid.NewGuid(),
             Email = normalizedEmail,
             PasswordHash = hashedPassword,
+            Name = string.IsNullOrWhiteSpace(request.Name) ? string.Empty : request.Name.Trim(),
             CreatedAt = DateTime.UtcNow
         };
 
@@ -85,7 +86,6 @@ public class AuthService : IAuthService
             Token = token
         };
     }
-
     private static string NormalizeEmail(string? email)
     {
         return (email ?? string.Empty).Trim().ToLowerInvariant();

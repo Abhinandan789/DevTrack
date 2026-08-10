@@ -69,7 +69,7 @@ export default function RegisterPage() {
     setErrors({});
 
     try {
-      await register({ email, password });
+      await register({ name, email, password });
       showToast({
         title: "Account created",
         description: "You can login and start tracking jobs now.",
