@@ -11,15 +11,6 @@ public class JwtTokenServiceTests
 {
     private const string ValidSecret = "0123456789abcdef0123456789abcdef0123456789abcdef";
 
-    private static JwtTokenService BuildService(params (string Key, string Value)[] configValues)
-    {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(configValues.ToDictionary(item => item.Key, item => item.Value))
-            .Build();
-
-        return new JwtTokenService(configuration);
-    }
-
     private static IConfiguration BuildConfig(string? secret = ValidSecret)
     {
         var values = new Dictionary<string, string?>
