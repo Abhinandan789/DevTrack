@@ -302,7 +302,7 @@ export default function DashboardPage() {
       </section>
 
       <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[1.35fr_1fr_0.95fr]">
-        <Card>
+        <Card className="min-w-0">
           <div className="flex items-start justify-between">
             <div>
               <h2 className="text-lg font-semibold text-slate-950">
@@ -346,14 +346,14 @@ export default function DashboardPage() {
                 );
               })
             ) : (
-              <div className="rounded-2xl bg-slate-50/80 px-4 py-12 text-center text-sm text-slate-500">
+              <div className="flex min-h-[220px] items-center justify-center rounded-2xl bg-slate-50/80 px-4 py-12 text-center text-sm text-slate-500">
                 No applications yet
               </div>
             )}
           </div>
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <div className="flex items-start justify-between">
             <div>
               <h2 className="text-lg font-semibold text-slate-950">
@@ -411,14 +411,14 @@ export default function DashboardPage() {
                 </div>
               ))
             ) : (
-              <div className="rounded-2xl bg-slate-50/80 px-4 py-10 text-center text-sm text-slate-500">
+              <div className="flex min-h-[96px] items-center justify-center rounded-2xl bg-slate-50/80 px-4 py-10 text-center text-sm text-slate-500">
                 No interviews scheduled
               </div>
             )}
           </div>
         </Card>
 
-        <Card>
+        <Card className="min-w-0 lg:col-span-2 2xl:col-span-1">
           <h2 className="text-lg font-semibold text-slate-950">Status Breakdown</h2>
           <p className="text-sm text-slate-400">How the pipeline is moving.</p>
           <div className="mt-6 space-y-4">
@@ -440,8 +440,8 @@ export default function DashboardPage() {
         </Card>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[1.45fr_0.95fr_0.95fr]">
-        <Card>
+      <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[1.45fr_1.9fr]">
+        <Card className="min-w-0">
           <div className="flex items-start justify-between">
             <div>
               <h2 className="text-lg font-semibold text-slate-950">
@@ -481,7 +481,7 @@ export default function DashboardPage() {
           </div>
         </Card>
 
-        <div className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
           <UpcomingActions
             applications={applications}
             savedJobs={savedJobs}
@@ -494,7 +494,7 @@ export default function DashboardPage() {
             isLoading={isLoading}
           />
 
-          <Card>
+          <Card className="min-w-0 h-full">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-base font-semibold text-slate-950">Saved Jobs</h2>
@@ -523,14 +523,14 @@ export default function DashboardPage() {
                   </div>
                 ))
               ) : (
-                <div className="rounded-2xl bg-slate-50/80 px-4 py-10 text-center text-sm text-slate-500">
+                <div className="flex min-h-[96px] items-center justify-center rounded-2xl bg-slate-50/80 px-4 py-10 text-center text-sm text-slate-500">
                   No saved jobs yet
                 </div>
               )}
             </div>
           </Card>
 
-          <Card>
+          <Card className="min-w-0 h-full">
             <h2 className="text-base font-semibold text-slate-950">Weekly Progress</h2>
             <p className="text-sm text-slate-400">
               {applications.length} tracked actions this week
