@@ -53,11 +53,6 @@ public class RemoteJobsApiProvider : IJobProvider
         }
     }
 
-    public Task<JobResponse> GetJobByIdAsync(Guid id, CancellationToken cancellationToken = default)
-    {
-        throw new NotSupportedException("Direct job lookup is not supported by the configured remote jobs provider.");
-    }
-
     private static bool MatchesKeyword(RemotiveJob job, string keyword)
     {
         if (string.IsNullOrWhiteSpace(keyword))

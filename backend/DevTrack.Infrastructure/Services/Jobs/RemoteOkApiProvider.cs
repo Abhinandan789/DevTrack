@@ -50,11 +50,6 @@ public class RemoteOkApiProvider : IJobProvider
         }
     }
 
-    public Task<JobResponse> GetJobByIdAsync(Guid id, CancellationToken cancellationToken = default)
-    {
-        throw new NotSupportedException("Direct job lookup is not supported by the configured Remote OK provider.");
-    }
-
     private static bool MatchesKeyword(RemoteOkJob job, string keyword)
     {
         if (string.IsNullOrWhiteSpace(keyword))

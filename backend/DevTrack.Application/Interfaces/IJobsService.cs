@@ -1,13 +1,10 @@
-﻿using DevTrack.Application.DTOs.Jobs;
-using System;
+using DevTrack.Application.DTOs.Jobs;
 
 namespace DevTrack.Application.Interfaces
 {
     public interface IJobsService
     {
         Task<List<JobResponse>> SearchJobsAsync(JobSearchRequest jobsearch, CancellationToken cancellationToken = default);
-
-        Task<JobResponse> GetJobByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
         Task<List<SavedJobResponse>> GetSavedJobsAsync(Guid userId, CancellationToken cancellationToken = default);
 

@@ -15,12 +15,6 @@ namespace DevTrack.Application.Services.Jobs
             _userRepository = userRepository;
         }
 
-        public async Task<JobResponse> GetJobByIdAsync(Guid id, CancellationToken cancellationToken = default)
-        {
-             return await _jobProvider.GetJobByIdAsync(id, cancellationToken).ConfigureAwait(false);
-        }
-
-
         public async Task<List<SavedJobResponse>> GetSavedJobsAsync(Guid userId, CancellationToken cancellationToken = default)
         {
             var jobs = await _userRepository.GetSavedJobsAsync(userId, cancellationToken);
