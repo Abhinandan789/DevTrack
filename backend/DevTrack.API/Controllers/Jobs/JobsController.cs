@@ -13,10 +13,12 @@ namespace DevTrack.API.Controllers.Jobs;
 public class JobsController : ApiControllerBase
 {
     private readonly IJobsService _jobsService;
+    private readonly ILogger<JobsController> _logger;
 
-    public JobsController(IJobsService jobsService, IWebHostEnvironment environment) : base(environment)
+    public JobsController(IJobsService jobsService, IWebHostEnvironment environment, ILogger<JobsController> logger) : base(environment)
     {
         _jobsService = jobsService;
+        _logger = logger;
     }
 
     private Guid GetUserId()
@@ -49,6 +51,7 @@ public class JobsController : ApiControllerBase
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Unhandled error processing job request.");
             return ErrorResponse(ex);
         }
     }
@@ -77,6 +80,7 @@ public class JobsController : ApiControllerBase
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Unhandled error processing job request.");
             return ErrorResponse(ex);
         }
     }
@@ -100,6 +104,7 @@ public class JobsController : ApiControllerBase
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Unhandled error processing job request.");
             return ErrorResponse(ex);
         }
     }
@@ -127,6 +132,7 @@ public class JobsController : ApiControllerBase
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Unhandled error processing job request.");
             return ErrorResponse(ex);
         }
     }

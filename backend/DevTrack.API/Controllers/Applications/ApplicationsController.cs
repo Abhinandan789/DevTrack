@@ -13,10 +13,12 @@ namespace DevTrack.API.Controllers.Applications;
 public class ApplicationsController : ApiControllerBase
 {
     private readonly IApplicationService _applicationService;
+    private readonly ILogger<ApplicationsController> _logger;
 
-    public ApplicationsController(IApplicationService applicationService, IWebHostEnvironment environment) : base(environment)
+    public ApplicationsController(IApplicationService applicationService, IWebHostEnvironment environment, ILogger<ApplicationsController> logger) : base(environment)
     {
         _applicationService = applicationService;
+        _logger = logger;
     }
 
     private Guid GetUserId()
@@ -62,6 +64,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Unhandled error processing application request.");
             return ErrorResponse(ex);
         }
     }
@@ -93,6 +96,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Unhandled error processing application request.");
             return ErrorResponse(ex);
         }
     }
@@ -124,6 +128,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Unhandled error processing application request.");
             return ErrorResponse(ex);
         }
     }
@@ -160,6 +165,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Unhandled error processing application request.");
             return ErrorResponse(ex);
         }
     }
@@ -191,6 +197,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Unhandled error processing application request.");
             return ErrorResponse(ex);
         }
     }
