@@ -41,14 +41,25 @@ public class AdzunaApiProvider : IJobProvider
             return [];
         }
 
-        var keyword = Uri.EscapeDataString((jobsearch.Keyword ?? string.Empty).Trim());
+        // Adzuna's free tier is a monthly request budget; never spend it on
+        // background cache refreshes where the live sources are sufficient.
+        if (jobsearch.IsBackgroundSync)
+        {
+            return [];
+        }
+
+        var normalizedKeyword = (jobsearch.Keyword ?? string.Empty).Trim();
+        var keyword = Uri.EscapeDataString(normalizedKeyword);
+        var query = $"v1/api/jobs/{_country}/search/1?app_id={_appId}&app_key={_appKey}&results_per_page=50&content-type=application/json";
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            query += $"&what={keyword}";
+        }
 
         HttpResponseMessage response;
         try
         {
-            response = await _httpClient.GetAsync(
-                $"v1/api/jobs/{_country}/search/1?app_id={_appId}&app_key={_appKey}&what={keyword}&results_per_page=50&content-type=application/json",
-                cancellationToken);
+            response = await _httpClient.GetAsync(query, cancellationToken);
         }
         catch (HttpRequestException ex)
         {
@@ -70,9 +81,29 @@ public class AdzunaApiProvider : IJobProvider
 
             return payload.Results
                 .Where(job => !string.IsNullOrWhiteSpace(job.Title))
+                .Where(job => MatchesKeyword(job, normalizedKeyword))
                 .Select(MapToJobResponse)
                 .ToList();
         }
+    }
+
+    private static bool MatchesKeyword(AdzunaJob job, string keyword)
+    {
+        if (string.IsNullOrWhiteSpace(keyword))
+        {
+            return true;
+        }
+
+        return Contains(job.Title, keyword) ||
+               Contains(job.Company?.DisplayName, keyword) ||
+               Contains(job.Category?.Label, keyword) ||
+               Contains(job.Description, keyword);
+    }
+
+    private static bool Contains(string? value, string keyword)
+    {
+        return !string.IsNullOrWhiteSpace(value) &&
+               value.Contains(keyword, StringComparison.OrdinalIgnoreCase);
     }
 
     private static JobResponse MapToJobResponse(AdzunaJob job)

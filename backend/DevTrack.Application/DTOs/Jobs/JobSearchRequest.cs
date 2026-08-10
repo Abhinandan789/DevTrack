@@ -11,4 +11,10 @@ public class JobSearchRequest
 
     /// <summary>When true, only engineering/tech roles are returned.</summary>
     public bool TechOnly { get; set; }
+
+    /// <summary>
+    /// Internal flag set by the background sync worker. Providers that consume
+    /// scarce API quota (e.g. Adzuna's monthly free tier) skip the call.
+    /// </summary>
+    public bool IsBackgroundSync { get; set; }
 }

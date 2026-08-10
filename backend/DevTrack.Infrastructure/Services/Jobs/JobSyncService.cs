@@ -25,7 +25,12 @@ public class JobSyncService : IJobSyncService
 
     public async Task<int> SyncJobsAsync(CancellationToken cancellationToken = default)
     {
-        var request = new Application.DTOs.Jobs.JobSearchRequest { Keyword = string.Empty, Page = "1" };
+        var request = new Application.DTOs.Jobs.JobSearchRequest
+        {
+            Keyword = string.Empty,
+            Page = "1",
+            IsBackgroundSync = true
+        };
         var jobs = await _jobProvider.SearchJobsAsync(request, cancellationToken);
 
         var ids = jobs.Select(job => job.Id).ToList();
@@ -64,9 +69,36 @@ public class JobSyncService : IJobSyncService
             await _context.SaveChangesAsync(cancellationToken);
         }
 
-        _logger.LogInformation("Job sync complete: {Added} added, {Updated} updated, {Total} fetched.", added, updated, jobs.Count);
+        var pruned = await PruneStaleJobsAsync(cancellationToken);
+
+        _logger.LogInformation("Job sync complete: {Added} added, {Updated} updated, {Total} fetched, {Pruned} pruned.", added, updated, jobs.Count, pruned);
 
         return jobs.Count;
+    }
+
+    /// <summary>
+    /// Removes cached jobs older than 30 days that are not referenced by any
+    /// saved job or application, keeping the cache table from growing forever.
+    /// </summary>
+    private async Task<int> PruneStaleJobsAsync(CancellationToken cancellationToken)
+    {
+        var cutoff = DateTime.UtcNow.AddDays(-30);
+
+        var staleIds = await _context.Jobs
+            .Where(job => job.CreatedAt < cutoff)
+            .Where(job => !job.SavedByUsers.Any())
+            .Where(job => !job.Applications.Any())
+            .Select(job => job.Id)
+            .ToListAsync(cancellationToken);
+
+        if (staleIds.Count == 0)
+        {
+            return 0;
+        }
+
+        await _context.Jobs.Where(job => staleIds.Contains(job.Id)).ExecuteDeleteAsync(cancellationToken);
+
+        return staleIds.Count;
     }
 
     private static Job ToEntity(Application.DTOs.Jobs.JobResponse job)

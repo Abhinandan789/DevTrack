@@ -25,6 +25,10 @@ public class JobSyncWorker : BackgroundService
     {
         _logger.LogInformation("Job sync worker started. Interval: {Interval}.", _interval);
 
+        // Give the app a moment to boot and apply migrations before the first
+        // sync so a fresh deployment doesn't churn through providers on start.
+        await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
+
         while (!stoppingToken.IsCancellationRequested)
         {
             try

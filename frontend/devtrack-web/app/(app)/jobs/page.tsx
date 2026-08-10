@@ -275,28 +275,29 @@ export default function JobsPage() {
 
   async function handleBulkSave() {
     const targets = jobs.filter((job) => selectedSet.has(job.id));
-    const unsaved = targets.filter((job) => !savedSet.has(job.id));
-    const toRemove = targets.filter((job) => savedSet.has(job.id));
+    const toSave = targets.filter((job) => !savedSet.has(job.id));
 
-    setPendingIds((current) => [...current, ...targets.map((job) => job.id)]);
-
-    try {
-      if (toRemove.length > 0) {
-        await Promise.all(toRemove.map((job) => removeSavedJob(job.id)));
-        setSavedIds((current) =>
-          current.filter((id) => !toRemove.some((job) => job.id === id)),
-        );
-      }
-      if (unsaved.length > 0) {
-        await Promise.all(unsaved.map((job) => saveJob(job)));
-        setSavedIds((current) => [
-          ...new Set([...current, ...unsaved.map((job) => job.id)]),
-        ]);
-      }
+    if (toSave.length === 0) {
       setSelectedIds([]);
       showToast({
-        title: "Shortlist updated",
-        description: `Updated ${targets.length} selected job${targets.length === 1 ? "" : "s"}.`,
+        title: "Already saved",
+        description: "Every selected job is already on your shortlist.",
+        variant: "success",
+      });
+      return;
+    }
+
+    setPendingIds((current) => [...current, ...toSave.map((job) => job.id)]);
+
+    try {
+      await Promise.all(toSave.map((job) => saveJob(job)));
+      setSavedIds((current) => [
+        ...new Set([...current, ...toSave.map((job) => job.id)]),
+      ]);
+      setSelectedIds([]);
+      showToast({
+        title: "Saved to shortlist",
+        description: `${toSave.length} job${toSave.length === 1 ? "" : "s"} added to your shortlist.`,
         variant: "success",
       });
     } catch (bulkError) {
@@ -309,7 +310,7 @@ export default function JobsPage() {
       showToast({ title: "Bulk save failed", description: nextError, variant: "error" });
     } finally {
       setPendingIds((current) =>
-        current.filter((id) => !targets.some((job) => job.id === id)),
+        current.filter((id) => !toSave.some((job) => job.id === id)),
       );
     }
   }
@@ -344,7 +345,9 @@ export default function JobsPage() {
         setAppliedIds((current) => [...new Set([...current, ...created])]);
       }
 
-      targets.forEach((job) => {
+      // Only open tabs for jobs that were actually tracked this round.
+      const toOpen = targets.filter((job) => created.includes(job.id));
+      toOpen.forEach((job) => {
         window.open(job.url, "_blank", "noopener,noreferrer");
       });
 
