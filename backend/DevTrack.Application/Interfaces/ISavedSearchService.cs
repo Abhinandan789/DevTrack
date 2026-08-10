@@ -2,6 +2,9 @@ using DevTrack.Application.DTOs.SavedSearches;
 
 namespace DevTrack.Application.Interfaces;
 
+/// <summary>
+/// Service contract for saved job searches.
+/// </summary>
 public interface ISavedSearchService
 {
     Task<List<SavedSearchResponse>> GetSavedSearchesAsync(Guid userId, CancellationToken cancellationToken = default);

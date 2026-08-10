@@ -7,6 +7,9 @@ using DevTrack.Application.Interfaces;
 
 namespace DevTrack.Infrastructure.Services.Jobs;
 
+/// <summary>
+/// Fetches remote jobs from the Remotive API (free, no API key required).
+/// </summary>
 public class RemoteJobsApiProvider : IJobProvider
 {
     private const string SourceName = "Remotive";

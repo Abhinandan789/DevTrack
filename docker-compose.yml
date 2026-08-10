@@ -51,5 +51,7 @@ services:
       - "${WEB_PORT:-3000}:3000"
     depends_on:
       api:
-        condition: service_started
+        # Wait for the API to be ready (healthcheck passes) so the frontend
+        # doesn't boot into immediate connection failures on cold starts.
+        condition: service_healthy
     restart: unless-stopped

@@ -1,5 +1,8 @@
 namespace DevTrack.Domain.Entities;
 
+/// <summary>
+/// A job listing aggregated from a provider and cached in the database.
+/// </summary>
 public class Job
 {
     public Guid Id { get; set; }

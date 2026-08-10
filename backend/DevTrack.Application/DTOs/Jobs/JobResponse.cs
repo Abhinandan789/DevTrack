@@ -3,6 +3,9 @@ using System.ComponentModel.DataAnnotations;
 
 namespace DevTrack.Application.DTOs.Jobs
 {
+    /// <summary>
+    /// A normalized job listing from any provider.
+    /// </summary>
     public class JobResponse
     {
         public required Guid Id { get; set; }

@@ -9,6 +9,9 @@ namespace DevTrack.API.Controllers.Profile;
 [Authorize]
 [ApiController]
 [Route("api/v1/profile")]
+/// <summary>
+/// Endpoints for the user's resume (upload, download, parse, delete).
+/// </summary>
 public class ProfileController : ApiControllerBase
 {
     private readonly IProfileService _profileService;

@@ -10,6 +10,9 @@ namespace DevTrack.API.Controllers.SavedSearches;
 [Authorize]
 [ApiController]
 [Route("api/v1/searches")]
+/// <summary>
+/// CRUD endpoints for a user's saved job searches.
+/// </summary>
 public class SavedSearchesController : ApiControllerBase
 {
     private readonly ISavedSearchService _savedSearchService;

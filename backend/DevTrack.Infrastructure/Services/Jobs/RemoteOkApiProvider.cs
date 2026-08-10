@@ -5,6 +5,10 @@ using DevTrack.Application.Interfaces;
 
 namespace DevTrack.Infrastructure.Services.Jobs;
 
+/// <summary>
+/// Fetches jobs from the RemoteOK API and filters out junk/placeholder
+/// listings before they reach the feed.
+/// </summary>
 public class RemoteOkApiProvider : IJobProvider
 {
     private const string SourceName = "Remote OK";

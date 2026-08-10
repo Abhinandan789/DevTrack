@@ -9,6 +9,9 @@ using DevTrack.Application.Services.SavedSearches;
 
 namespace DevTrack.Application;
 
+/// <summary>
+/// Registers application-layer services (auth, jobs, applications, reminders).
+/// </summary>
 public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)

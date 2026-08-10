@@ -2,6 +2,9 @@ using System.ComponentModel.DataAnnotations;
 
 namespace DevTrack.Application.DTOs.Jobs;
 
+/// <summary>
+/// Request body for saving a job to the shortlist.
+/// </summary>
 public class SaveJobRequest
 {
     public required Guid JobId { get; set; }

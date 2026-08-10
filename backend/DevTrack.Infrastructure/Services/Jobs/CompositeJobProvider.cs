@@ -5,6 +5,10 @@ using Microsoft.Extensions.Logging;
 
 namespace DevTrack.Infrastructure.Services.Jobs;
 
+/// <summary>
+/// Merges and de-duplicates results from all configured job providers,
+/// applying the tech-only filter when requested.
+/// </summary>
 public class CompositeJobProvider : IJobProvider
 {
     private readonly RemoteJobsApiProvider _remotiveProvider;

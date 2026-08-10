@@ -9,6 +9,9 @@ namespace DevTrack.API.Controllers.Notifications;
 [Authorize]
 [ApiController]
 [Route("api/v1/notifications")]
+/// <summary>
+/// Notification-related endpoints (e.g. sending a test reminder email).
+/// </summary>
 public class NotificationsController : ApiControllerBase
 {
     private readonly IUserRepository _userRepository;

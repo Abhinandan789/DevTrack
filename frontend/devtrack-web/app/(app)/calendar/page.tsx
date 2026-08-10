@@ -250,13 +250,23 @@ export default function CalendarPage() {
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-lg font-semibold text-slate-950">{monthLabel}</h3>
               <div className="flex items-center gap-2">
-                <Button variant="secondary" onClick={() => moveMonth(-1)}>
+                <Button
+                  variant="secondary"
+                  onClick={() => moveMonth(-1)}
+                  aria-label="Previous month"
+                  title="Previous month"
+                >
                   ←
                 </Button>
                 <Button variant="secondary" onClick={goToToday}>
                   Today
                 </Button>
-                <Button variant="secondary" onClick={() => moveMonth(1)}>
+                <Button
+                  variant="secondary"
+                  onClick={() => moveMonth(1)}
+                  aria-label="Next month"
+                  title="Next month"
+                >
                   →
                 </Button>
               </div>

@@ -2,6 +2,9 @@ using DevTrack.Domain.Enums;
 
 namespace DevTrack.Domain.Entities;
 
+/// <summary>
+/// A tracked job application in the user's pipeline.
+/// </summary>
 public class Application
 {
     public Guid Id { get; set; }

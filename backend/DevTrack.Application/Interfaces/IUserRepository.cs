@@ -2,6 +2,9 @@ using DevTrack.Domain.Entities;
 
 namespace DevTrack.Application.Interfaces;
 
+/// <summary>
+/// Persistence contract for users, saved jobs, saved searches and profiles.
+/// </summary>
 public interface IUserRepository
 {
     Task<User?> GetByEmailAsync(string email);

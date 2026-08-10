@@ -5,6 +5,9 @@ using ApplicationEntity = DevTrack.Domain.Entities.Application;
 
 namespace DevTrack.Infrastructure.Repositories;
 
+/// <summary>
+/// EF Core repository for job applications, including reminder queries.
+/// </summary>
 public class ApplicationRepository : IApplicationRepository
 {
     private readonly AppDbContext _context;

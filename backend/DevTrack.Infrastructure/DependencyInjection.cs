@@ -11,6 +11,9 @@ using System.Web;
 
 namespace DevTrack.Infrastructure;
 
+/// <summary>
+/// Registers infrastructure services (EF Core, job providers, email, parsers).
+/// </summary>
 public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)

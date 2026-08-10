@@ -6,6 +6,9 @@ using System.Threading.Tasks;
 
 namespace DevTrack.Application.DTOs.Jobs
 {
+    /// <summary>
+    /// A saved job plus when it was saved.
+    /// </summary>
     public class SavedJobResponse
     {
         public Guid Id { get; set; }

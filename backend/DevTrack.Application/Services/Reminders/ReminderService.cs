@@ -3,6 +3,9 @@ using ApplicationEntity = DevTrack.Domain.Entities.Application;
 
 namespace DevTrack.Application.Services.Reminders;
 
+/// <summary>
+/// Builds and sends per-user digest emails for interviews and follow-ups.
+/// </summary>
 public class ReminderService : IReminderService
 {
     private readonly IApplicationRepository _applicationRepository;

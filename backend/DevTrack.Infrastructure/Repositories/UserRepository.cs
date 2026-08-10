@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DevTrack.Infrastructure.Repositories;
 
+/// <summary>
+/// EF Core repository for user accounts, saved jobs, saved searches and profiles.
+/// </summary>
 public class UserRepository : IUserRepository
 {
     private readonly AppDbContext _context;

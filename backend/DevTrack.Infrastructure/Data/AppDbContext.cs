@@ -4,6 +4,9 @@ using ApplicationEntity = DevTrack.Domain.Entities.Application;
 
 namespace DevTrack.Infrastructure.Data;
 
+/// <summary>
+/// EF Core database context for DevTrack (users, jobs, applications, profiles).
+/// </summary>
 public class AppDbContext : DbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)

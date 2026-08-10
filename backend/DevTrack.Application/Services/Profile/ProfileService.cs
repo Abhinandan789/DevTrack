@@ -4,6 +4,9 @@ using DevTrack.Domain.Entities;
 
 namespace DevTrack.Application.Services.Profile;
 
+/// <summary>
+/// Handles resume storage, validation, download and parsing for a user.
+/// </summary>
 public class ProfileService : IProfileService
 {
     private const long MaxResumeBytes = 5 * 1024 * 1024; // 5 MB

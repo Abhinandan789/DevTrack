@@ -1,5 +1,8 @@
 namespace DevTrack.Application.DTOs.SavedSearches;
 
+/// <summary>
+/// A saved job search as returned to the client.
+/// </summary>
 public class SavedSearchResponse
 {
     public Guid Id { get; set; }

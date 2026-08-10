@@ -2,6 +2,9 @@ using DevTrack.Application.DTOs.Profile;
 
 namespace DevTrack.Application.Interfaces;
 
+/// <summary>
+/// Service contract for the user's resume and quick-apply profile.
+/// </summary>
 public interface IProfileService
 {
     /// <summary>Returns resume metadata, or null when the user has no resume on file.</summary>

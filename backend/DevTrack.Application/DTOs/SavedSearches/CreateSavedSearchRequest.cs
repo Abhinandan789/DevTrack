@@ -2,6 +2,9 @@ using System.ComponentModel.DataAnnotations;
 
 namespace DevTrack.Application.DTOs.SavedSearches;
 
+/// <summary>
+/// Request body for creating a saved job search.
+/// </summary>
 public class CreateSavedSearchRequest
 {
     [Required]

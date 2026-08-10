@@ -89,7 +89,10 @@ public class ArbeitnowApiProvider : IJobProvider
             Tags = job.Tags ?? new List<string>(),
             PostedDate = job.CreatedAt,
             Description = job.Description ?? string.Empty,
-            Category = "Tech"
+            // Leave Category empty: the tech-only filter already inspects title
+            // and tags, so hard-coding "Tech" here would pass every Arbeitnow
+            // job (including non-tech roles) through the techOnly toggle.
+            Category = string.Empty
         };
     }
 

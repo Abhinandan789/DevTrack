@@ -1,5 +1,8 @@
 namespace DevTrack.Domain.Entities;
 
+/// <summary>
+/// A user's saved job search that can be re-run with one click.
+/// </summary>
 public class SavedSearch
 {
     public Guid Id { get; set; }

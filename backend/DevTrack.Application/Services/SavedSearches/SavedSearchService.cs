@@ -4,6 +4,9 @@ using DevTrack.Domain.Entities;
 
 namespace DevTrack.Application.Services.SavedSearches;
 
+/// <summary>
+/// Manages a user's saved job searches.
+/// </summary>
 public class SavedSearchService : ISavedSearchService
 {
     private readonly IUserRepository _userRepository;

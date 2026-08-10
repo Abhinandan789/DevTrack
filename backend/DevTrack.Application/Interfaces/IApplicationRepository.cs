@@ -2,6 +2,9 @@ using ApplicationEntity = DevTrack.Domain.Entities.Application;
 
 namespace DevTrack.Application.Interfaces;
 
+/// <summary>
+/// Persistence contract for job applications and reminder queries.
+/// </summary>
 public interface IApplicationRepository
 {
     Task<ApplicationEntity> CreateAsync(ApplicationEntity application, CancellationToken cancellationToken);

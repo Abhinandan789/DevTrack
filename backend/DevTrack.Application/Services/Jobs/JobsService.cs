@@ -4,6 +4,9 @@ using DevTrack.Domain.Entities;
 
 namespace DevTrack.Application.Services.Jobs
 {
+    /// <summary>
+    /// Orchestrates job search, saving and shortlisting.
+    /// </summary>
     public class JobsService : IJobsService
     {
         private readonly IJobProvider _jobProvider;
