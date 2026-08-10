@@ -9,5 +9,6 @@ public class User
     public DateTime CreatedAt { get; set; }
 
     public ICollection<SavedJob> SavedJobs { get; set; } = new List<SavedJob>();
+    public ICollection<SavedSearch> SavedSearches { get; set; } = new List<SavedSearch>();
     public ICollection<Application> Applications { get; set; } = new List<Application>();
 }

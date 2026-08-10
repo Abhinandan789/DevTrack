@@ -106,6 +106,9 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
+// Background worker that caches job listings into the database periodically.
+builder.Services.AddHostedService<DevTrack.API.Workers.JobSyncWorker>();
+
 builder.Services.AddSwaggerGen(options =>
 {
     options.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme

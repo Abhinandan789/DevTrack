@@ -1,6 +1,7 @@
 using Xunit;
 using System.Net;
 using System.Text;
+using Microsoft.Extensions.Configuration;
 using DevTrack.Application.DTOs.Jobs;
 using DevTrack.Infrastructure.Services.Jobs;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -67,10 +68,25 @@ public class CompositeJobProviderTests
     private static RemoteOkApiProvider BuildRemoteOkProvider(FakeHttpMessageHandler handler) =>
         new(new HttpClient(handler) { BaseAddress = new Uri("https://remoteok.test/") });
 
+    private static ArbeitnowApiProvider BuildArbeitnowProvider(FakeHttpMessageHandler handler) =>
+        new(new HttpClient(handler) { BaseAddress = new Uri("https://arbeitnow.test/") });
+
+    private static AdzunaApiProvider BuildAdzunaProvider(FakeHttpMessageHandler handler) =>
+        new(
+            new HttpClient(handler) { BaseAddress = new Uri("https://adzuna.test/") },
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Adzuna:AppId"] = "test-id",
+                ["Adzuna:AppKey"] = "test-key"
+            }).Build(),
+            NullLogger<AdzunaApiProvider>.Instance);
+
     private static CompositeJobProvider BuildComposite(FakeHttpMessageHandler handler) =>
         new(
             BuildRemotiveProvider(handler),
             BuildRemoteOkProvider(handler),
+            BuildArbeitnowProvider(handler),
+            BuildAdzunaProvider(handler),
             NullLogger<CompositeJobProvider>.Instance);
 
     [Fact]

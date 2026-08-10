@@ -58,9 +58,34 @@ public class UserRepository : IUserRepository
             existingJob.Url = job.Url;
             existingJob.Source = job.Source;
             existingJob.ExternalId = job.ExternalId;
+            existingJob.Salary = job.Salary;
+            existingJob.Tags = job.Tags;
+            existingJob.PostedDate = job.PostedDate;
+            existingJob.Description = job.Description;
+            existingJob.Category = job.Category;
         }
 
         await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<List<SavedSearch>> GetSavedSearchesAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        return await _context.SavedSearches
+            .Where(search => search.UserId == userId)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task AddSavedSearchAsync(SavedSearch search, CancellationToken cancellationToken)
+    {
+        await _context.SavedSearches.AddAsync(search, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<bool> RemoveSavedSearchAsync(Guid userId, Guid searchId, CancellationToken cancellationToken)
+    {
+        return await _context.SavedSearches
+            .Where(search => search.UserId == userId && search.Id == searchId)
+            .ExecuteDeleteAsync(cancellationToken) > 0;
     }
 
     public async Task SaveJobAsync(Guid userId, SavedJob job, CancellationToken cancellationToken)

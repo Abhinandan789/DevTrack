@@ -24,6 +24,10 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("RemoteJobsApi:BaseUrl is not configured.");
         var remoteOkBaseUrl = configuration["RemoteOkApi:BaseUrl"]
             ?? throw new InvalidOperationException("RemoteOkApi:BaseUrl is not configured.");
+        var arbeitnowBaseUrl = configuration["ArbeitnowApi:BaseUrl"]
+            ?? throw new InvalidOperationException("ArbeitnowApi:BaseUrl is not configured.");
+        var adzunaBaseUrl = configuration["AdzunaApi:BaseUrl"]
+            ?? throw new InvalidOperationException("AdzunaApi:BaseUrl is not configured.");
 
         var timeoutSeconds = int.TryParse(configuration["RemoteJobsApi:TimeoutSeconds"], out var parsedTimeoutSeconds)
             ? parsedTimeoutSeconds
@@ -39,7 +43,18 @@ public static class DependencyInjection
             client.BaseAddress = new Uri(remoteOkBaseUrl);
             client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
         });
+        services.AddHttpClient<ArbeitnowApiProvider>(client =>
+        {
+            client.BaseAddress = new Uri(arbeitnowBaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
+        });
+        services.AddHttpClient<AdzunaApiProvider>(client =>
+        {
+            client.BaseAddress = new Uri(adzunaBaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
+        });
         services.AddScoped<IJobProvider, CompositeJobProvider>();
+        services.AddScoped<IJobSyncService, JobSyncService>();
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IApplicationRepository, ApplicationRepository>();

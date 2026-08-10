@@ -11,5 +11,10 @@ namespace DevTrack.Application.DTOs.Jobs
         public required string Location { get; set; }
         public required string Url { get; set; }
         public string Source { get; set; } = string.Empty;
+        public string Salary { get; set; } = string.Empty;
+        public List<string> Tags { get; set; } = new();
+        public DateTime? PostedDate { get; set; }
+        public string Description { get; set; } = string.Empty;
+        public string Category { get; set; } = string.Empty;
     }
 }
