@@ -5,9 +5,22 @@ using DevTrack.Application.Interfaces;
 
 namespace DevTrack.Infrastructure.Services.Jobs;
 
+/// <summary>
+/// Fetches jobs from the RemoteOK API and filters out junk/placeholder
+/// listings before they reach the feed.
+/// </summary>
 public class RemoteOkApiProvider : IJobProvider
 {
     private const string SourceName = "Remote OK";
+
+    /// <summary>Placeholder/sponsored entries the free API injects that are not real jobs.</summary>
+    private static readonly HashSet<string> JunkPositions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "jobs", "job title", "how apply", "your job description here", "classic",
+        "open vacancies", "our vacancies", "driver", "recognizing the friction",
+        "beekeeper academy of achievement", "st george’s cares", "st george's cares", "werebox"
+    };
+
     private readonly HttpClient _httpClient;
 
     public RemoteOkApiProvider(HttpClient httpClient)
@@ -43,11 +56,33 @@ public class RemoteOkApiProvider : IJobProvider
             var normalizedKeyword = (jobsearch.Keyword ?? string.Empty).Trim();
 
             return payload
-                .Where(job => !string.IsNullOrWhiteSpace(job.Id))
+                .Where(IsRealJob)
                 .Where(job => MatchesKeyword(job, normalizedKeyword))
                 .Select(MapToJobResponse)
                 .ToList();
         }
+    }
+
+    /// <summary>
+    /// The Remote OK free feed includes API terms, sponsored placeholders and
+    /// template entries alongside real roles. Require a real id, a non-empty
+    /// position/company/url and reject known placeholder titles.
+    /// </summary>
+    private static bool IsRealJob(RemoteOkJob job)
+    {
+        if (string.IsNullOrWhiteSpace(job.Id))
+        {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(job.Position) ||
+            string.IsNullOrWhiteSpace(job.Company) ||
+            string.IsNullOrWhiteSpace(job.Url) && string.IsNullOrWhiteSpace(job.ApplyUrl))
+        {
+            return false;
+        }
+
+        return !JunkPositions.Contains(job.Position.Trim());
     }
 
     private static bool MatchesKeyword(RemoteOkJob job, string keyword)
@@ -72,6 +107,8 @@ public class RemoteOkApiProvider : IJobProvider
 
     private static JobResponse MapToJobResponse(RemoteOkJob job)
     {
+        var epoch = job.Epoch > 0 ? DateTimeOffset.FromUnixTimeSeconds(job.Epoch).UtcDateTime : (DateTime?)null;
+
         return new JobResponse
         {
             Id = RemoteJobsApiProvider.CreateDeterministicGuid($"{SourceName}:{job.Id}"),
@@ -79,7 +116,11 @@ public class RemoteOkApiProvider : IJobProvider
             Company = job.Company ?? string.Empty,
             Location = string.IsNullOrWhiteSpace(job.Location) ? "Remote" : job.Location,
             Url = job.Url ?? job.ApplyUrl ?? string.Empty,
-            Source = SourceName
+            Source = SourceName,
+            Tags = job.Tags ?? new List<string>(),
+            PostedDate = epoch,
+            Description = job.Description ?? string.Empty,
+            Category = job.Tags?.FirstOrDefault() ?? string.Empty
         };
     }
 
@@ -108,5 +149,8 @@ public class RemoteOkApiProvider : IJobProvider
 
         [JsonPropertyName("apply_url")]
         public string? ApplyUrl { get; set; }
+
+        [JsonPropertyName("epoch")]
+        public long Epoch { get; set; }
     }
 }

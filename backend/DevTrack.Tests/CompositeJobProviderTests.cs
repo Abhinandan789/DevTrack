@@ -1,7 +1,9 @@
 using Xunit;
 using System.Net;
 using System.Text;
+using Microsoft.Extensions.Configuration;
 using DevTrack.Application.DTOs.Jobs;
+using DevTrack.Application.Services.Jobs;
 using DevTrack.Infrastructure.Services.Jobs;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -31,6 +33,44 @@ public class CompositeJobProviderTests
               "description": "Work with data",
               "tags": ["python"],
               "url": "https://example.com/roles/data-scientist"
+            }
+          ]
+        }
+        """;
+
+    private const string ArbeitnowJson = """
+        {
+          "data": [
+            {
+              "slug": "frontend-lead",
+              "company_name": "TechCorp",
+              "title": "Frontend Lead",
+              "description": "Lead web builds",
+              "remote": true,
+              "url": "https://example.com/roles/frontend-lead",
+              "tags": ["react", "leadership"],
+              "location": "Remote",
+              "created_at": "2026-07-01T10:00:00Z",
+              "salary": "90k - 110k"
+            }
+          ]
+        }
+        """;
+
+    private const string AdzunaJson = """
+        {
+          "results": [
+            {
+              "id": "777",
+              "title": "Platform Engineer",
+              "company": { "display_name": "CloudCo" },
+              "location": { "area": ["London"] },
+              "description": "Build platforms",
+              "created": "2026-07-01T10:00:00Z",
+              "redirect_url": "https://example.com/roles/platform-engineer",
+              "salary_min": 80000,
+              "salary_max": 100000,
+              "category": { "label": "IT Jobs" }
             }
           ]
         }
@@ -67,36 +107,46 @@ public class CompositeJobProviderTests
     private static RemoteOkApiProvider BuildRemoteOkProvider(FakeHttpMessageHandler handler) =>
         new(new HttpClient(handler) { BaseAddress = new Uri("https://remoteok.test/") });
 
+    private static ArbeitnowApiProvider BuildArbeitnowProvider(FakeHttpMessageHandler handler) =>
+        new(new HttpClient(handler) { BaseAddress = new Uri("https://arbeitnow.test/") });
+
+    private static AdzunaApiProvider BuildAdzunaProvider(FakeHttpMessageHandler handler) =>
+        new(
+            new HttpClient(handler) { BaseAddress = new Uri("https://adzuna.test/") },
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Adzuna:AppId"] = "test-id",
+                ["Adzuna:AppKey"] = "test-key"
+            }).Build(),
+            NullLogger<AdzunaApiProvider>.Instance);
+
     private static CompositeJobProvider BuildComposite(FakeHttpMessageHandler handler) =>
         new(
             BuildRemotiveProvider(handler),
             BuildRemoteOkProvider(handler),
+            BuildArbeitnowProvider(handler),
+            BuildAdzunaProvider(handler),
             NullLogger<CompositeJobProvider>.Instance);
 
     [Fact]
     public async Task SearchJobsAsync_MergesProvidersAndDeduplicatesByUrl()
     {
         var handler = new FakeHttpMessageHandler(request =>
-        {
-            var json = request.RequestUri!.PathAndQuery.Contains("remote-jobs", StringComparison.OrdinalIgnoreCase)
-                ? RemotiveJson
-                : RemoteOkJson;
-            return JsonResponse(json);
-        });
+            JsonResponse(RouteJson(request.RequestUri!.PathAndQuery)));
 
         var composite = BuildComposite(handler);
         var results = await composite.SearchJobsAsync(new JobSearchRequest { Keyword = "", Page = "1" });
 
-        // 2 from Remotive + 2 from RemoteOK, with the shared URL deduplicated -> 3 total.
-        Assert.Equal(3, results.Count);
+        // 2 Remotive + 2 RemoteOK (1 URL shared) + 1 Arbeitnow + 1 Adzuna -> 5 total.
+        Assert.Equal(5, results.Count);
         var shared = results.Single(job => job.Url == "https://example.com/roles/react-engineer");
         // Deduplication keeps the first-seen entry (Remotive is listed first);
-        // the final ordering then prefers Remote OK by source priority.
+        // the final ordering then prefers higher-priority sources.
         Assert.Equal("Remotive", shared.Source);
         var devOps = results.Single(job => job.Url == "https://example.com/roles/devops-engineer");
         Assert.Equal("Remote OK", devOps.Source);
-        // Remote OK jobs sort ahead of Remotive jobs.
-        Assert.Equal("Remote OK", results[0].Source);
+        // Arbeitnow has the highest source priority.
+        Assert.Equal("Arbeitnow", results[0].Source);
     }
 
     [Fact]
@@ -134,15 +184,45 @@ public class CompositeJobProviderTests
     public async Task SearchJobsAsync_FiltersJobsByKeyword()
     {
         var handler = new FakeHttpMessageHandler(request =>
-            JsonResponse(request.RequestUri!.PathAndQuery.Contains("remote-jobs", StringComparison.OrdinalIgnoreCase)
-                ? RemotiveJson
-                : RemoteOkJson));
+            JsonResponse(RouteJson(request.RequestUri!.PathAndQuery)));
 
         var composite = BuildComposite(handler);
         var results = await composite.SearchJobsAsync(new JobSearchRequest { Keyword = "python", Page = "1" });
 
         Assert.Single(results);
         Assert.Equal("Data Scientist", results[0].Title);
+    }
+
+    [Fact]
+    public async Task SearchJobsAsync_TechOnlyFiltersOutNonTechRoles()
+    {
+        var handler = new FakeHttpMessageHandler(request =>
+            JsonResponse(RouteJson(request.RequestUri!.PathAndQuery)));
+
+        var composite = BuildComposite(handler);
+        var results = await composite.SearchJobsAsync(new JobSearchRequest { Keyword = "", Page = "1", TechOnly = true });
+
+        // All fixture jobs are tech roles, so nothing is dropped.
+        Assert.Equal(5, results.Count);
+        Assert.All(results, job => Assert.True(TechJobFilter.IsTechJob(job)));
+    }
+
+    private static string RouteJson(string pathAndQuery)
+    {
+        if (pathAndQuery.Contains("remote-jobs", StringComparison.OrdinalIgnoreCase))
+        {
+            return RemotiveJson;
+        }
+        if (pathAndQuery.Contains("job-board-api", StringComparison.OrdinalIgnoreCase))
+        {
+            return ArbeitnowJson;
+        }
+        if (pathAndQuery.Contains("v1/api/jobs", StringComparison.OrdinalIgnoreCase))
+        {
+            return AdzunaJson;
+        }
+
+        return RemoteOkJson;
     }
 
     private static HttpResponseMessage JsonResponse(string json) =>

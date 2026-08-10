@@ -11,6 +11,9 @@ using System.Web;
 
 namespace DevTrack.Infrastructure;
 
+/// <summary>
+/// Registers infrastructure services (EF Core, job providers, email, parsers).
+/// </summary>
 public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
@@ -24,6 +27,10 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("RemoteJobsApi:BaseUrl is not configured.");
         var remoteOkBaseUrl = configuration["RemoteOkApi:BaseUrl"]
             ?? throw new InvalidOperationException("RemoteOkApi:BaseUrl is not configured.");
+        var arbeitnowBaseUrl = configuration["ArbeitnowApi:BaseUrl"]
+            ?? throw new InvalidOperationException("ArbeitnowApi:BaseUrl is not configured.");
+        var adzunaBaseUrl = configuration["AdzunaApi:BaseUrl"]
+            ?? throw new InvalidOperationException("AdzunaApi:BaseUrl is not configured.");
 
         var timeoutSeconds = int.TryParse(configuration["RemoteJobsApi:TimeoutSeconds"], out var parsedTimeoutSeconds)
             ? parsedTimeoutSeconds
@@ -39,11 +46,35 @@ public static class DependencyInjection
             client.BaseAddress = new Uri(remoteOkBaseUrl);
             client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
         });
+        services.AddHttpClient<ArbeitnowApiProvider>(client =>
+        {
+            client.BaseAddress = new Uri(arbeitnowBaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
+        });
+        services.AddHttpClient<AdzunaApiProvider>(client =>
+        {
+            client.BaseAddress = new Uri(adzunaBaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
+        });
         services.AddScoped<IJobProvider, CompositeJobProvider>();
+        services.AddScoped<IJobSyncService, JobSyncService>();
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IApplicationRepository, ApplicationRepository>();
         services.AddScoped<ITokenService, JwtTokenService>();
+
+        // Local heuristic resume parser; swap in an API-backed IResumeParser later.
+        services.AddScoped<IResumeParser, Services.Profile.HeuristicResumeParser>();
+
+        // Resend email provider (optional; reminders skip gracefully without a key).
+        services.AddHttpClient<DevTrack.Infrastructure.Services.Email.ResendEmailService>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.resend.com/");
+            // Generous timeout: follow-up digests may carry a base64-encoded
+            // resume attachment (up to ~6.7 MB of JSON).
+            client.Timeout = TimeSpan.FromSeconds(45);
+        });
+        services.AddScoped<IEmailService, DevTrack.Infrastructure.Services.Email.ResendEmailService>();
 
         return services;
     }
@@ -71,7 +102,10 @@ public static class DependencyInjection
             Pooling = true
         };
 
-        if (builder.SslMode is SslMode.Disable or SslMode.Allow or SslMode.Prefer)
+        // Only upgrade when the value is the implicit default (Prefer). An
+        // explicit sslmode=disable is respected so local databases without
+        // TLS (e.g. the bundled docker-compose Postgres) can be used.
+        if (builder.SslMode == SslMode.Prefer)
         {
             builder.SslMode = SslMode.Require;
         }

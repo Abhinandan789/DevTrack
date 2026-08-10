@@ -5,6 +5,9 @@ using ApplicationEntity = DevTrack.Domain.Entities.Application;
 
 namespace DevTrack.Infrastructure.Repositories;
 
+/// <summary>
+/// EF Core repository for job applications, including reminder queries.
+/// </summary>
 public class ApplicationRepository : IApplicationRepository
 {
     private readonly AppDbContext _context;
@@ -55,6 +58,42 @@ public class ApplicationRepository : IApplicationRepository
     public async Task DeleteAsync(ApplicationEntity application, CancellationToken cancellationToken)
     {
         _context.Applications.Remove(application);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<List<ApplicationEntity>> GetInterviewRemindersDueAsync(DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken)
+    {
+        return await _context.Applications
+            .Include(application => application.User)
+            .Include(application => application.Job)
+            .Where(application => application.Status == Domain.Enums.ApplicationStatus.Interview)
+            .Where(application => application.InterviewDate >= fromUtc && application.InterviewDate <= toUtc)
+            .Where(application => application.LastInterviewReminderSentAt == null)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<ApplicationEntity>> GetFollowUpRemindersDueAsync(DateTime appliedBeforeUtc, CancellationToken cancellationToken)
+    {
+        return await _context.Applications
+            .Include(application => application.User)
+            .Include(application => application.Job)
+            .Where(application => application.Status == Domain.Enums.ApplicationStatus.Applied)
+            .Where(application => application.AppliedAt <= appliedBeforeUtc)
+            .Where(application => application.LastFollowUpReminderSentAt == null)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task MarkRemindersSentAsync(IReadOnlyCollection<ApplicationEntity> applications, CancellationToken cancellationToken)
+    {
+        if (applications.Count == 0)
+        {
+            return;
+        }
+
+        // The entities are already tracked by this scoped DbContext (they were
+        // returned by the query methods above) and the ReminderService has set
+        // the reminder timestamps on them, so a simple SaveChanges persists the
+        // flags. A single-instance deployment is assumed; see ReminderWorker.
         await _context.SaveChangesAsync(cancellationToken);
     }
 }

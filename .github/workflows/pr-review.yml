@@ -44,57 +44,109 @@ jobs:
           ISSUES=""
           CHECKOUT_DIR="${GITHUB_WORKSPACE}"
 
+          # Only files changed by this PR are analysed, so pre-existing
+          # code doesn't drown out new findings.
+          CHANGED_FILES="${{ steps.changed.outputs.files }}"
+          printf '%s\n' "$CHANGED_FILES" | sed '/^$/d' > /tmp/changed_files.txt
+
           # ── Helper ──────────────────────────────────────────────────
           add_issue() { ISSUES="${ISSUES}\n- $1"; }
 
           # ── 1. Controller fat-controller check ──────────────────────
-          while IFS= read -r -d '' file; do
-            lines=$(wc -l < "$file")
+          while IFS= read -r file; do
+            case "$file" in *.cs) ;; *) continue ;; esac
+            full="$CHECKOUT_DIR/$file"
+            [ -f "$full" ] || continue
+            lines=$(wc -l < "$full")
             if [ "$lines" -gt 400 ]; then
-              add_issue "**Fat controller** \`${file#$CHECKOUT_DIR/}\` has $lines lines. Consider splitting business logic into services/handlers."
+              add_issue "**Fat controller** \`$file\` has $lines lines. Consider splitting business logic into services/handlers."
             fi
-          done < <(find "$CHECKOUT_DIR/backend" -name "*Controller*.cs" -print0 2>/dev/null)
+          done < /tmp/changed_files.txt
 
-          # ── 2. Missing interface / abstraction check ─────────────────
-          while IFS= read -r -d '' file; do
-            if ! grep -qE "interface|IService|IRepository|IHandler" "$file" 2>/dev/null; then
-              service_count=$(grep -cE "Service|Repository|Handler|Manager" "$file" 2>/dev/null || true)
-              if [ "$service_count" -gt 2 ]; then
-                add_issue "**Direct dependency** in \`${file#$CHECKOUT_DIR/}\`: concrete classes referenced without interfaces — consider dependency inversion."
+          # ── 2. Concrete class without an interface ───────────────────
+          # A service/repository class must implement an interface. The class
+          # declaration line is checked directly, so interfaces declared in a
+          # separate Interfaces/ folder are recognized correctly.
+          while IFS= read -r file; do
+            case "$file" in *.cs) ;; *) continue ;; esac
+            case "$file" in *Tests*|*/Migrations/*) continue ;; esac
+            full="$CHECKOUT_DIR/$file"
+            [ -f "$full" ] || continue
+            # Process substitution keeps the loop in the current shell so
+            # add_issue mutations persist (a pipeline would lose them).
+            while IFS=: read -r linenum decl; do
+              if ! printf '%s' "$decl" | grep -qE ":\s*(I[A-Za-z0-9_]+|BackgroundService)\b"; then
+                add_issue "**Concrete class without interface** \`$file:$linenum\` — \`$decl\` should implement an interface for dependency inversion."
               fi
-            fi
-          done < <(find "$CHECKOUT_DIR/backend" -name "*.cs" -not -path "*/Migrations/*" -print0 2>/dev/null)
+            done < <(grep -nE "^\s*public\s+(sealed\s+|static\s+|abstract\s+)?class\s+[A-Za-z0-9_]*(Service|Repository|Handler|Manager)\b" "$full" 2>/dev/null)
+          done < /tmp/changed_files.txt
 
           # ── 3. TODO / FIXME / HACK comments ─────────────────────────
-          todo_count=$(grep -rn -E "TODO|FIXME|HACK|XXX" "$CHECKOUT_DIR/backend" \
-            --include="*.cs" --exclude-dir=Migrations 2>/dev/null | wc -l || true)
+          todo_count=0
+          while IFS= read -r file; do
+            case "$file" in *.cs) ;; *) continue ;; esac
+            full="$CHECKOUT_DIR/$file"
+            [ -f "$full" ] || continue
+            count=$(grep -cE "TODO|FIXME|HACK|XXX" "$full" 2>/dev/null || true)
+            todo_count=$((todo_count + count))
+          done < /tmp/changed_files.txt
           if [ "$todo_count" -gt 0 ]; then
-            add_issue "**${todo_count} TODO/FIXME/HACK comment(s)** found — resolve or track them in issues before merging."
+            add_issue "**${todo_count} TODO/FIXME/HACK comment(s)** in changed files — resolve or track them in issues before merging."
           fi
 
           # ── 4. Hard-coded secrets / connection strings ────────────────
-          secret_hits=$(grep -rn -E \
-            'password\s*=\s*"[^"]+"|secret\s*=\s*"[^"]+"|connectionstring\s*=\s*"[^"]+"' \
-            "$CHECKOUT_DIR/backend" --include="*.cs" --include="*.json" \
-            --exclude-dir=Migrations -i 2>/dev/null | grep -vE "appsettings|test|example|placeholder" | wc -l || true)
+          # Test fixtures are excluded: "secret1"-style dummy values in unit
+          # tests are not production secrets.
+          secret_hits=0
+          while IFS= read -r file; do
+            case "$file" in *.cs|*.json) ;; *) continue ;; esac
+            case "$file" in *Tests*|*/Migrations/*|appsettings*) continue ;; esac
+            full="$CHECKOUT_DIR/$file"
+            [ -f "$full" ] || continue
+            count=$(grep -ciE \
+              'password\s*=\s*"[^"]+"|secret\s*=\s*"[^"]+"|connectionstring\s*=\s*"[^"]+"' \
+              "$full" 2>/dev/null || true)
+            secret_hits=$((secret_hits + count))
+          done < /tmp/changed_files.txt
           if [ "$secret_hits" -gt 0 ]; then
-            add_issue "**Possible hard-coded secret(s)** detected ($secret_hits hit(s)). Use environment variables or a secrets manager instead."
+            add_issue "**Possible hard-coded secret(s)** detected ($secret_hits hit(s)) in changed files. Use environment variables or a secrets manager instead."
           fi
 
-          # ── 5. Missing XML doc on public APIs ────────────────────────
-          doc_missing=$(grep -rn "^\s*public\s" "$CHECKOUT_DIR/backend" --include="*.cs" \
-            --exclude-dir=Migrations 2>/dev/null | grep -v "///" | wc -l || true)
-          if [ "$doc_missing" -gt 50 ]; then
-            add_issue "**${doc_missing} public member(s)** are missing XML doc comments. Add \`/// <summary>\` blocks to improve discoverability."
+          # ── 5. Missing XML doc on public types ───────────────────────
+          # Only new public types in changed files are flagged (not every
+          # public member of pre-existing code).
+          doc_missing=0
+          while IFS= read -r file; do
+            case "$file" in *.cs) ;; *) continue ;; esac
+            case "$file" in *Tests*|*/Migrations/*) continue ;; esac
+            full="$CHECKOUT_DIR/$file"
+            [ -f "$full" ] || continue
+            # A public type counts as documented only when the line directly
+            # above it is a /// comment (the standard place for XML docs).
+            count=$(awk '
+              {
+                is_type = $0 ~ /^[[:space:]]*public[[:space:]]+(sealed[[:space:]]+|static[[:space:]]+|abstract[[:space:]]+)?(class|interface|record|enum|struct)[[:space:]]+/
+                if (is_type && !prev_was_doc) missing++
+                prev_was_doc = ($0 ~ /^[[:space:]]*\/\/\//) ? 1 : 0
+              }
+              END { print missing+0 }
+            ' "$full" 2>/dev/null || true)
+            doc_missing=$((doc_missing + count))
+          done < /tmp/changed_files.txt
+          if [ "$doc_missing" -gt 3 ]; then
+            add_issue "**${doc_missing} public type(s)** in changed files are missing XML doc comments. Add \`/// <summary>\` blocks to improve discoverability."
           fi
 
           # ── 6. Large files (general) ──────────────────────────────────
-          while IFS= read -r -d '' file; do
-            lines=$(wc -l < "$file")
+          while IFS= read -r file; do
+            case "$file" in *.cs) ;; *) continue ;; esac
+            full="$CHECKOUT_DIR/$file"
+            [ -f "$full" ] || continue
+            lines=$(wc -l < "$full")
             if [ "$lines" -gt 500 ]; then
-              add_issue "**Large file** \`${file#$CHECKOUT_DIR/}\` ($lines lines). Consider refactoring into smaller, focused classes."
+              add_issue "**Large file** \`$file\` ($lines lines). Consider refactoring into smaller, focused classes."
             fi
-          done < <(find "$CHECKOUT_DIR/backend" -name "*.cs" -not -path "*/Migrations/*" -print0 2>/dev/null)
+          done < /tmp/changed_files.txt
 
           # ── Output ───────────────────────────────────────────────────
           printf '%b' "$ISSUES" > /tmp/review_issues.txt

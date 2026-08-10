@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DevTrack.Infrastructure.Repositories;
 
+/// <summary>
+/// EF Core repository for user accounts, saved jobs, saved searches and profiles.
+/// </summary>
 public class UserRepository : IUserRepository
 {
     private readonly AppDbContext _context;
@@ -58,9 +61,80 @@ public class UserRepository : IUserRepository
             existingJob.Url = job.Url;
             existingJob.Source = job.Source;
             existingJob.ExternalId = job.ExternalId;
+            existingJob.Salary = job.Salary;
+            existingJob.Tags = job.Tags;
+            existingJob.PostedDate = job.PostedDate;
+            existingJob.Description = job.Description;
+            existingJob.Category = job.Category;
         }
 
         await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<List<SavedSearch>> GetSavedSearchesAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        return await _context.SavedSearches
+            .Where(search => search.UserId == userId)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task AddSavedSearchAsync(SavedSearch search, CancellationToken cancellationToken)
+    {
+        await _context.SavedSearches.AddAsync(search, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<bool> RemoveSavedSearchAsync(Guid userId, Guid searchId, CancellationToken cancellationToken)
+    {
+        return await _context.SavedSearches
+            .Where(search => search.UserId == userId && search.Id == searchId)
+            .ExecuteDeleteAsync(cancellationToken) > 0;
+    }
+
+    public async Task<UserProfile?> GetProfileAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        return await _context.UserProfiles.FirstOrDefaultAsync(profile => profile.UserId == userId, cancellationToken);
+    }
+
+    public async Task<UserProfile?> GetProfileMetaAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        return await _context.UserProfiles
+            .Where(profile => profile.UserId == userId)
+            .Select(profile => new UserProfile
+            {
+                Id = profile.Id,
+                UserId = profile.UserId,
+                ResumeFileName = profile.ResumeFileName,
+                ResumeContentType = profile.ResumeContentType,
+                UpdatedAt = profile.UpdatedAt
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task UpsertProfileAsync(UserProfile profile, CancellationToken cancellationToken)
+    {
+        var existing = await _context.UserProfiles.FirstOrDefaultAsync(p => p.UserId == profile.UserId, cancellationToken);
+
+        if (existing is null)
+        {
+            await _context.UserProfiles.AddAsync(profile, cancellationToken);
+        }
+        else
+        {
+            existing.ResumeFileName = profile.ResumeFileName;
+            existing.ResumeContentType = profile.ResumeContentType;
+            existing.ResumeData = profile.ResumeData;
+            existing.UpdatedAt = profile.UpdatedAt;
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<bool> RemoveProfileAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        return await _context.UserProfiles
+            .Where(profile => profile.UserId == userId)
+            .ExecuteDeleteAsync(cancellationToken) > 0;
     }
 
     public async Task SaveJobAsync(Guid userId, SavedJob job, CancellationToken cancellationToken)

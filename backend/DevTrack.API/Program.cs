@@ -106,6 +106,10 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
+// Background workers: cache job listings and send email reminders periodically.
+builder.Services.AddHostedService<DevTrack.API.Workers.JobSyncWorker>();
+builder.Services.AddHostedService<DevTrack.API.Workers.ReminderWorker>();
+
 builder.Services.AddSwaggerGen(options =>
 {
     options.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme

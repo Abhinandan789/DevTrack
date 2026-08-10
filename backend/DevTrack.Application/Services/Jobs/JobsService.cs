@@ -4,6 +4,9 @@ using DevTrack.Domain.Entities;
 
 namespace DevTrack.Application.Services.Jobs
 {
+    /// <summary>
+    /// Orchestrates job search, saving and shortlisting.
+    /// </summary>
     public class JobsService : IJobsService
     {
         private readonly IJobProvider _jobProvider;
@@ -27,6 +30,10 @@ namespace DevTrack.Application.Services.Jobs
                 Company = sj.Job.Company,
                 Location = sj.Job.Location,
                 Url = sj.Job.Url,
+                Source = sj.Job.Source,
+                Salary = sj.Job.Salary ?? string.Empty,
+                Tags = ParseTags(sj.Job.Tags),
+                PostedDate = sj.Job.PostedDate,
                 SavedAt = sj.SavedAt
             }).ToList();
 
@@ -54,6 +61,11 @@ namespace DevTrack.Application.Services.Jobs
                 Company = request.Company,
                 Location = request.Location,
                 Url = request.Url,
+                Salary = request.Salary,
+                Tags = request.Tags is { Count: > 0 } ? string.Join(",", request.Tags) : null,
+                PostedDate = request.PostedDate,
+                Description = request.Description,
+                Category = request.Category,
                 CreatedAt = DateTime.UtcNow
             };
 
@@ -76,6 +88,10 @@ namespace DevTrack.Application.Services.Jobs
                 Company = request.Company,
                 Location = request.Location,
                 Url = request.Url,
+                Source = request.Source ?? string.Empty,
+                Salary = request.Salary ?? string.Empty,
+                Tags = request.Tags ?? new List<string>(),
+                PostedDate = request.PostedDate,
                 SavedAt = savedJob.SavedAt
             };
         }
@@ -83,6 +99,18 @@ namespace DevTrack.Application.Services.Jobs
         public async Task<List<JobResponse>> SearchJobsAsync(JobSearchRequest jobsearch, CancellationToken cancellationToken = default)
         {
             return await _jobProvider.SearchJobsAsync(jobsearch, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static List<string> ParseTags(string? tags)
+        {
+            if (string.IsNullOrWhiteSpace(tags))
+            {
+                return new List<string>();
+            }
+
+            return tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(tag => !string.IsNullOrWhiteSpace(tag))
+                .ToList();
         }
 
         public async Task DeleteSavedJobAsync(Guid userId, Guid jobId, CancellationToken cancellationToken)

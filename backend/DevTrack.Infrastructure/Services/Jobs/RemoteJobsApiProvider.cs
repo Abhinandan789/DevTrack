@@ -7,6 +7,9 @@ using DevTrack.Application.Interfaces;
 
 namespace DevTrack.Infrastructure.Services.Jobs;
 
+/// <summary>
+/// Fetches remote jobs from the Remotive API (free, no API key required).
+/// </summary>
 public class RemoteJobsApiProvider : IJobProvider
 {
     private const string SourceName = "Remotive";
@@ -76,6 +79,17 @@ public class RemoteJobsApiProvider : IJobProvider
 
     private static JobResponse MapToJobResponse(RemotiveJob job)
     {
+        var tags = new List<string>();
+        if (!string.IsNullOrWhiteSpace(job.Category))
+        {
+            tags.Add(job.Category);
+        }
+
+        if (job.Tags is not null)
+        {
+            tags.AddRange(job.Tags.Where(tag => !string.IsNullOrWhiteSpace(tag)));
+        }
+
         return new JobResponse
         {
             Id = CreateDeterministicGuid($"{SourceName}:{job.Id}"),
@@ -83,7 +97,12 @@ public class RemoteJobsApiProvider : IJobProvider
             Company = job.CompanyName ?? string.Empty,
             Location = job.CandidateRequiredLocation ?? string.Empty,
             Url = job.Url ?? string.Empty,
-            Source = SourceName
+            Source = SourceName,
+            Salary = job.Salary ?? string.Empty,
+            Tags = tags,
+            PostedDate = job.PublicationDate,
+            Description = job.Description ?? string.Empty,
+            Category = job.Category ?? string.Empty
         };
     }
 
@@ -124,5 +143,11 @@ public class RemoteJobsApiProvider : IJobProvider
 
         [JsonPropertyName("url")]
         public string? Url { get; set; }
+
+        [JsonPropertyName("salary")]
+        public string? Salary { get; set; }
+
+        [JsonPropertyName("publication_date")]
+        public DateTime? PublicationDate { get; set; }
     }
 }
