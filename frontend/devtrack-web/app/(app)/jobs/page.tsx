@@ -33,9 +33,11 @@ import {
   deleteResume,
   downloadResume,
   getResumeInfo,
+  parseResume,
   uploadResume,
   validateResumeFile,
   type ResumeInfo,
+  type ResumeParseResult,
 } from "@/services/resumeService";
 
 const filterChips = ["Frontend", "Backend", "DevOps", "Full Stack", "Data"];
@@ -115,6 +117,7 @@ export default function JobsPage() {
   const [profile, setProfile] = useState<JobSeekerProfile>(() => loadProfile());
   const [resumeInfo, setResumeInfo] = useState<ResumeInfo | null>(null);
   const [isUploadingResume, setIsUploadingResume] = useState(false);
+  const [isParsingResume, setIsParsingResume] = useState(false);
   const [resumeError, setResumeError] = useState("");
 
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
@@ -432,6 +435,100 @@ export default function JobsPage() {
     });
   }
 
+  /**
+   * Merges parsed resume fields into the profile, only filling in fields the
+   * user hasn't already typed. Returns the list of fields that were filled.
+   * Computed from the current state outside the updater so the updater stays
+   * pure (React may invoke updaters more than once in dev StrictMode).
+   */
+  function applyParsedResume(parsed: ResumeParseResult) {
+    const filled: string[] = [];
+    const next = { ...profile };
+
+    if (!next.name.trim() && parsed.name.trim()) {
+      next.name = parsed.name.trim();
+      filled.push("name");
+    }
+    if (!next.email.trim() && parsed.email.trim()) {
+      next.email = parsed.email.trim();
+      filled.push("email");
+    }
+    if (!next.phone.trim() && parsed.phone.trim()) {
+      next.phone = parsed.phone.trim();
+      filled.push("phone");
+    }
+
+    if (!next.resume.trim() && (parsed.skills.length > 0 || parsed.yearsOfExperience)) {
+      const parts: string[] = [];
+      if (parsed.yearsOfExperience) {
+        parts.push(`${parsed.yearsOfExperience}+ years of experience`);
+      }
+      if (parsed.skills.length > 0) {
+        parts.push(`Skills: ${parsed.skills.slice(0, 10).join(", ")}`);
+      }
+      next.resume = parts.join(". ");
+      filled.push("resume summary");
+    }
+
+    setProfile(next);
+    return filled;
+  }
+
+  async function handleAutoFillFromResume() {
+    if (!resumeInfo) {
+      setResumeError("Upload a resume first, then auto-fill your profile.");
+      return;
+    }
+
+    setIsParsingResume(true);
+    setResumeError("");
+
+    try {
+      const parsed = await parseResume();
+      if (!parsed) {
+        setResumeError("Couldn't read text from this resume — fill the fields manually.");
+        return;
+      }
+
+      const isEmpty =
+        !parsed.name.trim() &&
+        !parsed.email.trim() &&
+        !parsed.phone.trim() &&
+        !parsed.yearsOfExperience &&
+        parsed.skills.length === 0;
+
+      if (isEmpty) {
+        setResumeError("No text could be read from this resume — fill the fields manually.");
+        return;
+      }
+
+      const filled = applyParsedResume(parsed);
+
+      if (filled.length === 0) {
+        showToast({
+          title: "Nothing to auto-fill",
+          description: "Your profile fields are already filled in.",
+          variant: "success",
+        });
+        return;
+      }
+
+      showToast({
+        title: "Profile prefilled",
+        description: `Filled ${filled.join(", ")} from ${resumeInfo.resumeFileName}. Review before saving.`,
+        variant: "success",
+      });
+    } catch (parseError) {
+      setResumeError(
+        parseError instanceof Error
+          ? parseError.message
+          : "Unable to parse the resume right now.",
+      );
+    } finally {
+      setIsParsingResume(false);
+    }
+  }
+
   async function handleResumeUpload(file: File) {
     const validationError = validateResumeFile(file);
     if (validationError) {
@@ -456,6 +553,25 @@ export default function JobsPage() {
         ...current,
         resumeFileName: result.data?.resumeFileName ?? current.resumeFileName,
       }));
+
+      // Best-effort auto-fill: never blocks the upload if parsing fails.
+      try {
+        const parsed = await parseResume();
+        if (parsed) {
+          const filled = applyParsedResume(parsed);
+          if (filled.length > 0) {
+            showToast({
+              title: "Resume uploaded & profile prefilled",
+              description: `Filled ${filled.join(", ")} from your resume — review before saving.`,
+              variant: "success",
+            });
+            return;
+          }
+        }
+      } catch {
+        // Parsing is optional; continue with a plain upload toast.
+      }
+
       showToast({
         title: "Resume uploaded",
         description: `${result.data?.resumeFileName ?? "Your resume"} is now attached to your applications.`,
@@ -1011,6 +1127,14 @@ export default function JobsPage() {
                       </p>
                     </div>
                     <div className="flex shrink-0 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleAutoFillFromResume()}
+                        disabled={isParsingResume || isUploadingResume}
+                        className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isParsingResume ? "Parsing..." : "✨ Auto-fill profile"}
+                      </button>
                       <button
                         type="button"
                         onClick={() => void handleResumeDownload()}

@@ -119,6 +119,32 @@ public class ProfileController : ApiControllerBase
         }
     }
 
+    [HttpPost("resume/parse")]
+    public async Task<IActionResult> ParseResume(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var userId = GetUserId();
+            var result = await _profileService.ParseResumeAsync(userId, cancellationToken);
+
+            if (result is null)
+            {
+                return NotFoundResponse("No resume on file.");
+            }
+
+            return OkResponse(result, "Resume parsed successfully");
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequestResponse(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unhandled error parsing resume.");
+            return ErrorResponse(ex);
+        }
+    }
+
     [HttpDelete("resume")]
     public async Task<IActionResult> DeleteResume(CancellationToken cancellationToken)
     {

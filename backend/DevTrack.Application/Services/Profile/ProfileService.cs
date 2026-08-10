@@ -22,10 +22,12 @@ public class ProfileService : IProfileService
     };
 
     private readonly IUserRepository _userRepository;
+    private readonly IResumeParser _resumeParser;
 
-    public ProfileService(IUserRepository userRepository)
+    public ProfileService(IUserRepository userRepository, IResumeParser resumeParser)
     {
         _userRepository = userRepository;
+        _resumeParser = resumeParser;
     }
 
     public async Task<UserProfileResponse?> GetResumeAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -111,6 +113,26 @@ public class ProfileService : IProfileService
         }
 
         await _userRepository.RemoveProfileAsync(userId, cancellationToken);
+    }
+
+    public async Task<ResumeParseResult?> ParseResumeAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException("userId must be provided.", nameof(userId));
+        }
+
+        var profile = await _userRepository.GetProfileAsync(userId, cancellationToken);
+        if (profile is null || profile.ResumeData.Length == 0)
+        {
+            return null;
+        }
+
+        return await _resumeParser.ParseAsync(
+            profile.ResumeFileName,
+            profile.ResumeContentType,
+            profile.ResumeData,
+            cancellationToken);
     }
 
     private static UserProfileResponse MapResponse(UserProfile profile)

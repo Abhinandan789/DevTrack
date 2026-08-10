@@ -60,6 +60,9 @@ public static class DependencyInjection
         services.AddScoped<IApplicationRepository, ApplicationRepository>();
         services.AddScoped<ITokenService, JwtTokenService>();
 
+        // Local heuristic resume parser; swap in an API-backed IResumeParser later.
+        services.AddScoped<IResumeParser, Services.Profile.HeuristicResumeParser>();
+
         // Resend email provider (optional; reminders skip gracefully without a key).
         services.AddHttpClient<DevTrack.Infrastructure.Services.Email.ResendEmailService>(client =>
         {

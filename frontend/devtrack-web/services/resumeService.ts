@@ -13,6 +13,26 @@ export type ResumeInfo = {
   updatedAt: string;
 };
 
+export type ResumeParseResult = {
+  name: string;
+  email: string;
+  phone: string;
+  yearsOfExperience: number | null;
+  skills: string[];
+};
+
+export async function parseResume() {
+  const response = await apiClient.post<ApiResponse<ResumeParseResult>>(
+    "/profile/resume/parse",
+  );
+
+  if (!response.success || !response.data) {
+    return null;
+  }
+
+  return response.data;
+}
+
 export const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 
 const ALLOWED_EXTENSIONS = [".pdf", ".doc", ".docx", ".txt"];

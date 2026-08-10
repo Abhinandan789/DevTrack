@@ -15,4 +15,7 @@ public interface IProfileService
 
     /// <summary>Removes the user's resume file if one exists.</summary>
     Task DeleteResumeAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Parses the user's stored resume and returns extracted fields, or null when absent.</summary>
+    Task<ResumeParseResult?> ParseResumeAsync(Guid userId, CancellationToken cancellationToken = default);
 }

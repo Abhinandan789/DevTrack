@@ -1,3 +1,4 @@
+using DevTrack.Application.DTOs.Profile;
 using DevTrack.Application.Interfaces;
 using DevTrack.Application.Services.Profile;
 using DevTrack.Domain.Entities;
@@ -9,8 +10,9 @@ namespace DevTrack.Tests;
 public class ProfileServiceTests
 {
     private readonly Mock<IUserRepository> _userRepository = new();
+    private readonly Mock<IResumeParser> _resumeParser = new();
 
-    private ProfileService CreateService() => new(_userRepository.Object);
+    private ProfileService CreateService() => new(_userRepository.Object, _resumeParser.Object);
 
     [Fact]
     public async Task GetResumeAsync_NoProfile_ReturnsNull()
@@ -106,4 +108,48 @@ public class ProfileServiceTests
 
         _userRepository.Verify(repository => repository.RemoveProfileAsync(userId, It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Fact]
+    public async Task ParseResumeAsync_NoProfile_ReturnsNull()
+    {
+        var userId = Guid.NewGuid();
+        _userRepository
+            .Setup(repository => repository.GetProfileAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((UserProfile?)null);
+
+        var result = await CreateService().ParseResumeAsync(userId, CancellationToken.None);
+
+        Assert.Null(result);
+        _resumeParser.Verify(parser => parser.ParseAsync(
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ParseResumeAsync_WithResume_DelegatesToParser()
+    {
+        var userId = Guid.NewGuid();
+        var data = new byte[] { 0x25, 0x50, 0x44, 0x46 };
+        _userRepository
+            .Setup(repository => repository.GetProfileAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UserProfile
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                ResumeFileName = "cv.txt",
+                ResumeContentType = "text/plain",
+                ResumeData = data,
+                UpdatedAt = DateTime.UtcNow
+            });
+        _resumeParser
+            .Setup(parser => parser.ParseAsync("cv.txt", "text/plain", data, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ResumeParseResult { Email = "jane@example.com" });
+
+        var result = await CreateService().ParseResumeAsync(userId, CancellationToken.None);
+
+        Assert.NotNull(result);
+        Assert.Equal("jane@example.com", result!.Email);
+        _resumeParser.Verify(parser => parser.ParseAsync(
+            "cv.txt", "text/plain", data, It.IsAny<CancellationToken>()), Times.Once);
+    }
 }
+
