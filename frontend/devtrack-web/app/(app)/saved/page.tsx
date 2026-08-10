@@ -15,6 +15,7 @@ import {
   removeSavedJob,
   type SavedJob,
 } from "@/services/jobService";
+import { loadProfile } from "@/services/profileService";
 
 function SavedJobSkeleton() {
   return (
@@ -110,6 +111,14 @@ export default function SavedPage() {
   async function handleApply(job: SavedJob) {
     setApplyingIds((current) => [...current, job.jobId]);
 
+    const profile = loadProfile();
+    const note = profile.coverLetter.trim()
+      ? profile.coverLetter.trim() +
+        (profile.name.trim()
+          ? `\n\n— ${profile.name.trim()}${profile.email.trim() ? ` (${profile.email.trim()})` : ""}`
+          : "")
+      : `Applied externally to ${job.company}.`;
+
     try {
       await createApplication({
         jobId: job.jobId,
@@ -117,7 +126,8 @@ export default function SavedPage() {
         company: job.company,
         location: job.location,
         url: job.url,
-        notes: `Applied externally to ${job.company}.`,
+        source: job.source,
+        notes: note,
       });
 
       setAppliedIds((current) =>
@@ -210,8 +220,20 @@ export default function SavedPage() {
               <Card key={job.id} className="group flex h-full flex-col">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
-                      Saved {formatSavedAt(job.savedAt)}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+                        Saved {formatSavedAt(job.savedAt)}
+                      </span>
+                      {job.source ? (
+                        <span className="inline-flex rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-600">
+                          {job.source}
+                        </span>
+                      ) : null}
+                      {job.salary ? (
+                        <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                          {job.salary}
+                        </span>
+                      ) : null}
                     </div>
                     <h3 className="mt-3 text-lg font-semibold text-slate-950 transition group-hover:text-blue-700 sm:text-xl">
                       {job.title}
@@ -224,6 +246,19 @@ export default function SavedPage() {
                     {job.company.charAt(0)}
                   </div>
                 </div>
+
+                {job.tags && job.tags.length > 0 ? (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {job.tags.slice(0, 5).map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
 
                 <div className="mt-4 flex-1 rounded-[18px] bg-slate-50/85 p-3.5">
                   <p className="text-sm leading-6 text-slate-600">

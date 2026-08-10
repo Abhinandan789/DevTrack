@@ -14,6 +14,11 @@ export type Job = {
   location: string;
   url: string;
   source?: string;
+  salary?: string;
+  tags?: string[];
+  postedAt?: string | null;
+  description?: string;
+  category?: string;
 };
 
 export type SavedJob = {
@@ -23,13 +28,20 @@ export type SavedJob = {
   company: string;
   location: string;
   url: string;
+  source?: string;
+  salary?: string;
+  tags?: string[];
+  postedAt?: string | null;
   savedAt: string;
 };
 
-export async function getJobs(keyword: string, page = "1") {
+export async function getJobs(keyword: string, page = "1", techOnly = false) {
   const params = new URLSearchParams({ page });
   if (keyword.trim()) {
     params.set("keyword", keyword.trim());
+  }
+  if (techOnly) {
+    params.set("techOnly", "true");
   }
   const response = await apiClient.get<ApiResponse<Job[]>>(`/jobs?${params.toString()}`);
 
@@ -62,6 +74,11 @@ export async function saveJob(job: Job) {
     location: job.location,
     url: job.url,
     source: job.source,
+    salary: job.salary,
+    tags: job.tags,
+    postedAt: job.postedAt,
+    description: job.description,
+    category: job.category,
   });
 
   if (!response.success || !response.data) {

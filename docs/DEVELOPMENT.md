@@ -27,6 +27,9 @@ frontend/devtrack-web/   Next.js 14 (App Router) + TypeScript + Tailwind
 | `DATABASE_URL` | Yes* | Postgres connection string, e.g. `postgres://user:pass@host:5432/db?sslmode=require`. Falls back to `ConnectionStrings:DefaultConnection`. |
 | `Jwt__SecretKey` (or `JWT_SECRET_KEY`) | Yes* | JWT signing key, **at least 32 characters**. |
 | `ASPNETCORE_ENVIRONMENT` | No | `Development` loads `appsettings.Development.json` (includes a dev-only JWT key). Defaults to `Production`. |
+| `Adzuna__AppId`, `Adzuna__AppKey` | No | Free Adzuna API key for the extra Adzuna job source. Missing keys are handled gracefully — Adzuna results are simply skipped. |
+| `Adzuna__Country` | No | Adzuna market code, defaults to `gb`. |
+| `JobSync__IntervalMinutes` | No | How often the background worker re-caches jobs, defaults to `60`. |
 
 \* In `Development`, missing values fall back to placeholders / the dev key so the app can boot, but the database and JWT key **must** be real in `Production`.
 
@@ -39,6 +42,25 @@ dotnet run --project DevTrack.API
 ```
 
 The API listens on `http://localhost:5165` (Swagger at `/swagger`). On startup the app automatically applies any pending EF migrations when a real `DATABASE_URL` is configured; set `Database:ApplyMigrationsOnStartup=false` to disable that.
+
+### Job sources
+
+The jobs feed is aggregated from four providers by `CompositeJobProvider`:
+
+| Source | Key required | Notes |
+|---|---|---|
+| Arbeitnow | No | Tech-heavy feed with salary + tags (Arbeitnow `job-board-api`). |
+| Adzuna | Free key | Keyword/location/salary search; skipped when no key is configured. |
+| Remote OK | No | Tech-focused remote board; junk/placeholder entries are filtered out. |
+| Remotive | No | Small generic feed, lowest priority. |
+
+`?techOnly=true` on the jobs search filters results down to engineering/tech roles.
+
+### Adzuna setup (optional)
+
+1. Create a free account at https://developer.adzuna.com/
+2. Grab your `app_id` and `app_key` from the dashboard.
+3. Set `Adzuna__AppId` / `Adzuna__AppKey` in the environment (or `Adzuna:AppId` / `Adzuna:AppKey` in `appsettings.json`).
 
 ### Adding a migration
 
@@ -75,7 +97,7 @@ Open http://localhost:3000. Useful commands: `npm run lint`, `npx tsc --noEmit`,
 |---|---|---|
 | `POST /api/v1/auth/register` | – | Create account (rate limited) |
 | `POST /api/v1/auth/login` | – | Login, returns JWT (rate limited) |
-| `GET /api/v1/jobs?keyword=&page=` | JWT | Search aggregated remote jobs |
+| `GET /api/v1/jobs?keyword=&page=&techOnly=` | JWT | Search aggregated remote jobs |
 | `POST /api/v1/jobs/save` | JWT | Save a job |
 | `GET /api/v1/jobs/saved` | JWT | List saved jobs |
 | `DELETE /api/v1/jobs/saved/{jobId}` | JWT | Remove a saved job |
@@ -84,4 +106,7 @@ Open http://localhost:3000. Useful commands: `npm run lint`, `npx tsc --noEmit`,
 | `GET /api/v1/applications/{id}` | JWT | Get one application |
 | `PUT /api/v1/applications/{id}` | JWT | Update status / interview date / notes |
 | `DELETE /api/v1/applications/{id}` | JWT | Delete an application |
+| `GET /api/v1/searches` | JWT | List saved searches |
+| `POST /api/v1/searches` | JWT | Save a search |
+| `DELETE /api/v1/searches/{id}` | JWT | Delete a saved search |
 | `GET /health` | – | Liveness probe |

@@ -15,8 +15,10 @@ import {
   type ApplicationStatus,
   updateStatus,
 } from "@/services/applicationService";
+import { loadProfile } from "@/services/profileService";
 
 const pageSize = 4;
+const followUpAfterDays = 7;
 
 function formatAppliedAt(appliedAt: string) {
   return new Intl.DateTimeFormat("en", {
@@ -45,6 +47,27 @@ function toDateInputValue(value?: string | null) {
   const day = `${date.getDate()}`.padStart(2, "0");
 
   return `${year}-${month}-${day}`;
+}
+
+function daysSince(dateValue: string) {
+  const diff = Date.now() - new Date(dateValue).getTime();
+  return Math.floor(diff / 86_400_000);
+}
+
+function buildFollowUpMailto(application: Application) {
+  const profile = loadProfile();
+  const subject = encodeURIComponent(
+    `Following up on my application for ${application.title} at ${application.company}`,
+  );
+  const nameLine = profile.name.trim() ? profile.name.trim() : "me";
+  const resumeLine = profile.resume.trim()
+    ? `\n\nA quick note on my background:\n${profile.resume.trim()}`
+    : "";
+  const body = encodeURIComponent(
+    `Hi ${application.company} team,\n\nI applied for the ${application.title} role ${daysSince(application.appliedAt)} days ago and wanted to check in on the status of my application. I remain very interested in the opportunity.${resumeLine}\n\nThanks for your time,\n${nameLine}${profile.phone.trim() ? `\n${profile.phone.trim()}` : ""}${profile.email.trim() ? `\n${profile.email.trim()}` : ""}`,
+  );
+
+  return `mailto:?subject=${subject}&body=${body}`;
 }
 
 function ApplicationSkeletonCard() {
@@ -87,6 +110,15 @@ export default function ApplicationsPage() {
   const visibleApplications = useMemo(
     () => applications.slice(0, visibleCount),
     [applications, visibleCount],
+  );
+
+  const followUpCount = useMemo(
+    () =>
+      applications.filter(
+        (item) =>
+          item.status === 0 && daysSince(item.appliedAt) >= followUpAfterDays,
+      ).length,
+    [applications],
   );
 
   async function loadApplications() {
@@ -234,7 +266,35 @@ export default function ApplicationsPage() {
         </Card>
       ) : null}
 
-      <div className="grid gap-3 lg:grid-cols-[0.9fr_1.65fr]">
+      {followUpCount > 0 && !isLoading ? (
+        <Card className="border-amber-100 bg-amber-50/70">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-base font-semibold text-amber-800">
+                {followUpCount} application{followUpCount === 1 ? "" : "s"} waiting
+                for a follow-up
+              </h3>
+              <p className="mt-1 text-sm text-amber-700">
+                {followUpAfterDays}+ days with no reply — a quick nudge keeps you top
+                of mind.
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              className="border-amber-200 bg-white text-amber-700 hover:bg-amber-100"
+              onClick={() =>
+                document
+                  .getElementById("follow-up-list")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
+              }
+            >
+              Review now
+            </Button>
+          </div>
+        </Card>
+      ) : null}
+
+      <div id="follow-up-list" className="grid gap-3 lg:grid-cols-[0.9fr_1.65fr]">
         <Card>
           <div className="flex items-center justify-between">
             <div>
@@ -290,6 +350,9 @@ export default function ApplicationsPage() {
                   draftStatus !== application.status ||
                   toDateInputValue(application.interviewDate) !==
                     (interviewDates[application.id] ?? "");
+                const needsFollowUp =
+                  application.status === 0 &&
+                  daysSince(application.appliedAt) >= followUpAfterDays;
 
                 return (
                   <Card key={application.id} className="group flex h-full flex-col">
@@ -319,6 +382,11 @@ export default function ApplicationsPage() {
                           {formatAppliedAt(application.appliedAt)}
                         </span>
                       </div>
+                      {needsFollowUp ? (
+                        <div className="mt-3 rounded-2xl bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-700">
+                          {daysSince(application.appliedAt)} days without a reply
+                        </div>
+                      ) : null}
                       {application.status === 1 && application.interviewDate ? (
                         <div className="mt-4 flex items-center justify-between text-sm">
                           <span className="font-medium text-slate-700">
@@ -337,6 +405,14 @@ export default function ApplicationsPage() {
                     </div>
 
                     <div className="mt-5 space-y-3">
+                      {needsFollowUp ? (
+                        <a
+                          href={buildFollowUpMailto(application)}
+                          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-700 transition hover:bg-amber-100"
+                        >
+                          ✉ Follow up now
+                        </a>
+                      ) : null}
                       {shouldShowInterviewDate ? (
                         <div className="space-y-2">
                           <label

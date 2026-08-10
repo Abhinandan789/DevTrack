@@ -11,6 +11,7 @@ const titles: Record<string, string> = {
   "/jobs": "Jobs",
   "/saved": "Saved Jobs",
   "/applications": "Applications",
+  "/calendar": "Calendar",
 };
 
 type NavbarProps = {

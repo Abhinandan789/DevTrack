@@ -11,6 +11,7 @@ const navItems = [
   { href: "/jobs", label: "Jobs" },
   { href: "/saved", label: "Saved" },
   { href: "/applications", label: "Applications" },
+  { href: "/calendar", label: "Calendar" },
 ];
 
 type SidebarProps = {
