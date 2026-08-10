@@ -1,0 +1,32 @@
+# Local development override: adds a bundled Postgres container and points the
+# API at it, so the whole stack runs on one machine without a cloud database.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up --build -d
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: devtrack
+      POSTGRES_PASSWORD: devtrack
+      POSTGRES_DB: devtrack
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - devtrack_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U devtrack -d devtrack"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    environment:
+      DATABASE_URL: postgres://devtrack:devtrack@db:5432/devtrack?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  devtrack_pgdata:

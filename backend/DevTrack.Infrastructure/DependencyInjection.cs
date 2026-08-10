@@ -94,7 +94,10 @@ public static class DependencyInjection
             Pooling = true
         };
 
-        if (builder.SslMode is SslMode.Disable or SslMode.Allow or SslMode.Prefer)
+        // Only upgrade when the value is the implicit default (Prefer). An
+        // explicit sslmode=disable is respected so local databases without
+        // TLS (e.g. the bundled docker-compose Postgres) can be used.
+        if (builder.SslMode == SslMode.Prefer)
         {
             builder.SslMode = SslMode.Require;
         }
