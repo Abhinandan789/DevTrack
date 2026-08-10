@@ -1,5 +1,6 @@
 using DevTrack.Application.DTOs.Jobs;
 using DevTrack.Application.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace DevTrack.Infrastructure.Services.Jobs;
 
@@ -7,13 +8,16 @@ public class CompositeJobProvider : IJobProvider
 {
     private readonly RemoteJobsApiProvider _remotiveProvider;
     private readonly RemoteOkApiProvider _remoteOkProvider;
+    private readonly ILogger<CompositeJobProvider> _logger;
 
     public CompositeJobProvider(
         RemoteJobsApiProvider remotiveProvider,
-        RemoteOkApiProvider remoteOkProvider)
+        RemoteOkApiProvider remoteOkProvider,
+        ILogger<CompositeJobProvider> logger)
     {
         _remotiveProvider = remotiveProvider;
         _remoteOkProvider = remoteOkProvider;
+        _logger = logger;
     }
 
     public async Task<List<JobResponse>> SearchJobsAsync(JobSearchRequest jobsearch, CancellationToken cancellationToken = default)
@@ -36,12 +40,7 @@ public class CompositeJobProvider : IJobProvider
             .ToList();
     }
 
-    public Task<JobResponse> GetJobByIdAsync(Guid id, CancellationToken cancellationToken = default)
-    {
-        throw new NotSupportedException("Direct job lookup is not supported by the aggregated jobs provider.");
-    }
-
-    private static async Task<List<JobResponse>> SafeSearchAsync(
+    private async Task<List<JobResponse>> SafeSearchAsync(
         IJobProvider provider,
         JobSearchRequest request,
         CancellationToken cancellationToken)
@@ -50,8 +49,9 @@ public class CompositeJobProvider : IJobProvider
         {
             return await provider.SearchJobsAsync(request, cancellationToken);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogWarning(ex, "Job provider '{Provider}' failed while searching for '{Keyword}'.", provider.GetType().Name, request.Keyword);
             return [];
         }
     }
