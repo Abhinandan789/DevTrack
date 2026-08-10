@@ -1,9 +1,13 @@
 using DevTrack.Application;
 using DevTrack.API.Common;
 using DevTrack.Infrastructure;
+using DevTrack.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -43,12 +47,12 @@ builder.Services.AddControllers()
         };
     });
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy =>
     {
         if (builder.Environment.IsDevelopment())
+
         {
             policy.AllowAnyOrigin()
                 .AllowAnyHeader()
@@ -75,6 +79,28 @@ builder.Services.AddCors(options =>
             .AllowAnyHeader()
             .AllowAnyMethod();
     });
+});
+
+// Rate limiting: protect auth endpoints from brute-force attempts.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.Headers.RetryAfter = "60";
+        context.HttpContext.Response.ContentType = "text/plain";
+        await context.HttpContext.Response.WriteAsync("Too many requests. Please try again later.", cancellationToken);
+    };
+
+    options.AddPolicy("auth", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
 });
 
 builder.Services.AddApplication();
@@ -111,7 +137,15 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddAuthentication("Bearer")
     .AddJwtBearer("Bearer", options =>
     {
-        var key = builder.Configuration["Jwt:SecretKey"] ?? throw new InvalidOperationException("Jwt:SecretKey is not configured.");
+        var key = builder.Configuration["Jwt:SecretKey"]
+            ?? Environment.GetEnvironmentVariable("JWT_SECRET_KEY")
+            ?? throw new InvalidOperationException(
+                "JWT signing key is not configured. Set Jwt__SecretKey (or JWT_SECRET_KEY) in the environment, or Jwt:SecretKey in appsettings.Development.json.");
+
+        if (key.Length < 32)
+        {
+            throw new InvalidOperationException("JWT signing key must be at least 32 characters.");
+        }
 
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -129,6 +163,37 @@ builder.Services.AddAuthentication("Bearer")
 
 var app = builder.Build();
 
+// Apply database migrations on startup so a fresh deployment gets its schema.
+// Skipped when disabled via Database:ApplyMigrationsOnStartup or when only a
+// placeholder connection string is configured (so local scaffolding still boots).
+using (var scope = app.Services.CreateScope())
+{
+    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    var connectionString = dbContext.Database.GetConnectionString() ?? string.Empty;
+    var applyMigrations = builder.Configuration.GetValue("Database:ApplyMigrationsOnStartup", true);
+
+    if (applyMigrations && !connectionString.Contains("YOUR_", StringComparison.OrdinalIgnoreCase))
+    {
+        try
+        {
+            logger.LogInformation("Applying database migrations...");
+            dbContext.Database.Migrate();
+            logger.LogInformation("Database migrations applied successfully.");
+        }
+        catch (Exception ex)
+        {
+            // Log and continue: a brief DB outage at boot should not crash-loop
+            // the container. Database queries will surface errors as usual.
+            logger.LogError(ex, "Failed to apply database migrations on startup. Continuing without migrations - database queries may fail until this is resolved.");
+        }
+    }
+    else
+    {
+        logger.LogInformation("Skipping automatic database migrations (disabled or placeholder connection string).");
+    }
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -136,6 +201,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("Frontend");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "Healthy" }));
