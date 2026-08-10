@@ -1,0 +1,87 @@
+# DevTrack — Development Guide
+
+DevTrack is a job-application tracker with an ASP.NET Core 8 API and a Next.js 14 frontend.
+
+```
+backend/                 ASP.NET Core 8 Web API (Clean Architecture)
+  DevTrack.Domain/       Entities + enums
+  DevTrack.Application/  Services, DTOs, interfaces
+  DevTrack.Infrastructure EF Core, repositories, JWT, job providers
+  DevTrack.API/          Controllers, startup, Swagger
+  DevTrack.Tests/        xUnit unit + integration tests
+frontend/devtrack-web/   Next.js 14 (App Router) + TypeScript + Tailwind
+```
+
+## Backend
+
+### Prerequisites
+
+- .NET 8 SDK
+- A PostgreSQL database (the app is configured for Neon; any Postgres works)
+- `dotnet-ef` tool (for adding migrations): `dotnet tool install --global dotnet-ef`
+
+### Configuration (environment variables)
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Yes* | Postgres connection string, e.g. `postgres://user:pass@host:5432/db?sslmode=require`. Falls back to `ConnectionStrings:DefaultConnection`. |
+| `Jwt__SecretKey` (or `JWT_SECRET_KEY`) | Yes* | JWT signing key, **at least 32 characters**. |
+| `ASPNETCORE_ENVIRONMENT` | No | `Development` loads `appsettings.Development.json` (includes a dev-only JWT key). Defaults to `Production`. |
+
+\* In `Development`, missing values fall back to placeholders / the dev key so the app can boot, but the database and JWT key **must** be real in `Production`.
+
+### Run locally
+
+```bash
+cd backend
+dotnet restore
+dotnet run --project DevTrack.API
+```
+
+The API listens on `http://localhost:5165` (Swagger at `/swagger`). On startup the app automatically applies any pending EF migrations when a real `DATABASE_URL` is configured; set `Database:ApplyMigrationsOnStartup=false` to disable that.
+
+### Adding a migration
+
+```bash
+cd backend
+dotnet ef migrations add <MigrationName> \
+  --project DevTrack.Infrastructure \
+  --startup-project DevTrack.API
+```
+
+### Tests
+
+```bash
+cd backend
+dotnet test DevTrack.sln
+```
+
+## Frontend
+
+### Run locally
+
+```bash
+cd frontend/devtrack-web
+npm install
+cp .env.example .env.local   # NEXT_PUBLIC_API_URL -> http://localhost:5165/api/v1
+npm run dev
+```
+
+Open http://localhost:3000. Useful commands: `npm run lint`, `npx tsc --noEmit`, `npm run build`.
+
+## API overview
+
+| Endpoint | Auth | Purpose |
+|---|---|---|
+| `POST /api/v1/auth/register` | – | Create account (rate limited) |
+| `POST /api/v1/auth/login` | – | Login, returns JWT (rate limited) |
+| `GET /api/v1/jobs?keyword=&page=` | JWT | Search aggregated remote jobs |
+| `POST /api/v1/jobs/save` | JWT | Save a job |
+| `GET /api/v1/jobs/saved` | JWT | List saved jobs |
+| `DELETE /api/v1/jobs/saved/{jobId}` | JWT | Remove a saved job |
+| `POST /api/v1/applications/apply` | JWT | Track an application |
+| `GET /api/v1/applications` | JWT | List applications |
+| `GET /api/v1/applications/{id}` | JWT | Get one application |
+| `PUT /api/v1/applications/{id}` | JWT | Update status / interview date / notes |
+| `DELETE /api/v1/applications/{id}` | JWT | Delete an application |
+| `GET /health` | – | Liveness probe |
