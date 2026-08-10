@@ -2,18 +2,22 @@ using DevTrack.API.Common;
 using DevTrack.Application.DTOs.Auth;
 using DevTrack.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace DevTrack.API.Controllers.Auth;
 
+[EnableRateLimiting("auth")]
 [ApiController]
 [Route("api/v1/auth")]
 public class AuthController : ApiControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly ILogger<AuthController> _logger;
 
-    public AuthController(IAuthService authService, IWebHostEnvironment environment) : base(environment)
+    public AuthController(IAuthService authService, IWebHostEnvironment environment, ILogger<AuthController> logger) : base(environment)
     {
         _authService = authService;
+        _logger = logger;
     }
 
     [HttpPost("register")]
@@ -39,6 +43,7 @@ public class AuthController : ApiControllerBase
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Unhandled error processing authentication request.");
             return ErrorResponse(ex);
         }
     }
@@ -66,6 +71,7 @@ public class AuthController : ApiControllerBase
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Unhandled error processing authentication request.");
             return ErrorResponse(ex);
         }
     }
