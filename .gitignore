@@ -21,3 +21,6 @@ Thumbs.db
 # .NET user-specific files
 *.userosscache
 *.sln.docstates
+
+# API test artifacts
+api-test-results*.json
