@@ -88,6 +88,52 @@ public class UserRepository : IUserRepository
             .ExecuteDeleteAsync(cancellationToken) > 0;
     }
 
+    public async Task<UserProfile?> GetProfileAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        return await _context.UserProfiles.FirstOrDefaultAsync(profile => profile.UserId == userId, cancellationToken);
+    }
+
+    public async Task<UserProfile?> GetProfileMetaAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        return await _context.UserProfiles
+            .Where(profile => profile.UserId == userId)
+            .Select(profile => new UserProfile
+            {
+                Id = profile.Id,
+                UserId = profile.UserId,
+                ResumeFileName = profile.ResumeFileName,
+                ResumeContentType = profile.ResumeContentType,
+                UpdatedAt = profile.UpdatedAt
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task UpsertProfileAsync(UserProfile profile, CancellationToken cancellationToken)
+    {
+        var existing = await _context.UserProfiles.FirstOrDefaultAsync(p => p.UserId == profile.UserId, cancellationToken);
+
+        if (existing is null)
+        {
+            await _context.UserProfiles.AddAsync(profile, cancellationToken);
+        }
+        else
+        {
+            existing.ResumeFileName = profile.ResumeFileName;
+            existing.ResumeContentType = profile.ResumeContentType;
+            existing.ResumeData = profile.ResumeData;
+            existing.UpdatedAt = profile.UpdatedAt;
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<bool> RemoveProfileAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        return await _context.UserProfiles
+            .Where(profile => profile.UserId == userId)
+            .ExecuteDeleteAsync(cancellationToken) > 0;
+    }
+
     public async Task SaveJobAsync(Guid userId, SavedJob job, CancellationToken cancellationToken)
     {
         var existingJob = await _context.SavedJobs.FirstOrDefaultAsync(sj => sj.UserId == userId && sj.JobId == job.JobId, cancellationToken);

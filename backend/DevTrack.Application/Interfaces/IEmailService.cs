@@ -10,5 +10,12 @@ public interface IEmailService
     bool IsConfigured { get; }
 
     /// <summary>Sends a single email. Returns true when the provider accepted it.</summary>
-    Task<bool> SendAsync(string to, string subject, string htmlBody, CancellationToken cancellationToken = default);
+    Task<bool> SendAsync(
+        string to,
+        string subject,
+        string htmlBody,
+        EmailAttachment? attachment = null,
+        CancellationToken cancellationToken = default);
 }
+
+public sealed record EmailAttachment(string FileName, string ContentType, byte[] Data);

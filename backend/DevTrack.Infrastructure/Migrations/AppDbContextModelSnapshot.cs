@@ -207,6 +207,40 @@ namespace DevTrack.Infrastructure.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("DevTrack.Domain.Entities.UserProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ResumeContentType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<byte[]>("ResumeData")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("ResumeFileName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("UserProfiles");
+                });
+
             modelBuilder.Entity("DevTrack.Domain.Entities.Application", b =>
                 {
                     b.HasOne("DevTrack.Domain.Entities.Job", "Job")
@@ -256,6 +290,17 @@ namespace DevTrack.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("DevTrack.Domain.Entities.UserProfile", b =>
+                {
+                    b.HasOne("DevTrack.Domain.Entities.User", "User")
+                        .WithOne("Profile")
+                        .HasForeignKey("DevTrack.Domain.Entities.UserProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("DevTrack.Domain.Entities.Job", b =>
                 {
                     b.Navigation("Applications");
@@ -266,6 +311,8 @@ namespace DevTrack.Infrastructure.Migrations
             modelBuilder.Entity("DevTrack.Domain.Entities.User", b =>
                 {
                     b.Navigation("Applications");
+
+                    b.Navigation("Profile");
 
                     b.Navigation("SavedJobs");
 

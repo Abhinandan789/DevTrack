@@ -30,7 +30,12 @@ public class ResendEmailService : IEmailService
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_apiKey);
 
-    public async Task<bool> SendAsync(string to, string subject, string htmlBody, CancellationToken cancellationToken = default)
+    public async Task<bool> SendAsync(
+        string to,
+        string subject,
+        string htmlBody,
+        EmailAttachment? attachment = null,
+        CancellationToken cancellationToken = default)
     {
         if (!IsConfigured)
         {
@@ -43,7 +48,17 @@ public class ResendEmailService : IEmailService
             From = _fromEmail,
             To = [to],
             Subject = subject,
-            Html = htmlBody
+            Html = htmlBody,
+            Attachments = attachment is null
+                ? null
+                : [
+                    new ResendAttachment
+                    {
+                        Filename = attachment.FileName,
+                        Content = Convert.ToBase64String(attachment.Data),
+                        ContentType = attachment.ContentType
+                    }
+                ]
         };
 
         HttpResponseMessage response;
@@ -91,5 +106,20 @@ public class ResendEmailService : IEmailService
 
         [JsonPropertyName("html")]
         public required string Html { get; set; }
+
+        [JsonPropertyName("attachments")]
+        public List<ResendAttachment>? Attachments { get; set; }
+    }
+
+    private sealed class ResendAttachment
+    {
+        [JsonPropertyName("filename")]
+        public required string Filename { get; set; }
+
+        [JsonPropertyName("content")]
+        public required string Content { get; set; }
+
+        [JsonPropertyName("content_type")]
+        public required string ContentType { get; set; }
     }
 }

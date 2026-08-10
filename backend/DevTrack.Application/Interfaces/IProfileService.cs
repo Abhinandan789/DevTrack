@@ -1,0 +1,18 @@
+using DevTrack.Application.DTOs.Profile;
+
+namespace DevTrack.Application.Interfaces;
+
+public interface IProfileService
+{
+    /// <summary>Returns resume metadata, or null when the user has no resume on file.</summary>
+    Task<UserProfileResponse?> GetResumeAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns the stored resume bytes plus metadata, or null when absent.</summary>
+    Task<(UserProfileResponse Meta, byte[] Data)?> DownloadResumeAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Validates and stores (or replaces) the user's resume file.</summary>
+    Task<UserProfileResponse> UploadResumeAsync(Guid userId, string fileName, string contentType, byte[] data, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes the user's resume file if one exists.</summary>
+    Task DeleteResumeAsync(Guid userId, CancellationToken cancellationToken = default);
+}

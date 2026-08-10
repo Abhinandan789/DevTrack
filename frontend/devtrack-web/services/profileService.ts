@@ -4,6 +4,7 @@ export type JobSeekerProfile = {
   phone: string;
   resume: string;
   coverLetter: string;
+  resumeFileName?: string;
 };
 
 const PROFILE_KEY = "devtrack-profile";

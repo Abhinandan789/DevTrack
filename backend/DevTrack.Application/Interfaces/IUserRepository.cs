@@ -17,4 +17,14 @@ public interface IUserRepository
     Task<List<SavedSearch>> GetSavedSearchesAsync(Guid userId, CancellationToken cancellationToken);
     Task AddSavedSearchAsync(SavedSearch search, CancellationToken cancellationToken);
     Task<bool> RemoveSavedSearchAsync(Guid userId, Guid searchId, CancellationToken cancellationToken);
+
+    Task<UserProfile?> GetProfileAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns only the resume metadata (file name, content type, updated at)
+    /// without loading the stored file bytes.
+    /// </summary>
+    Task<UserProfile?> GetProfileMetaAsync(Guid userId, CancellationToken cancellationToken);
+    Task UpsertProfileAsync(UserProfile profile, CancellationToken cancellationToken);
+    Task<bool> RemoveProfileAsync(Guid userId, CancellationToken cancellationToken);
 }

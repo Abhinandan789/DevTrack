@@ -64,7 +64,9 @@ public static class DependencyInjection
         services.AddHttpClient<DevTrack.Infrastructure.Services.Email.ResendEmailService>(client =>
         {
             client.BaseAddress = new Uri("https://api.resend.com/");
-            client.Timeout = TimeSpan.FromSeconds(15);
+            // Generous timeout: follow-up digests may carry a base64-encoded
+            // resume attachment (up to ~6.7 MB of JSON).
+            client.Timeout = TimeSpan.FromSeconds(45);
         });
         services.AddScoped<IEmailService, DevTrack.Infrastructure.Services.Email.ResendEmailService>();
 

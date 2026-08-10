@@ -29,6 +29,14 @@ import {
   saveProfile,
   type JobSeekerProfile,
 } from "@/services/profileService";
+import {
+  deleteResume,
+  downloadResume,
+  getResumeInfo,
+  uploadResume,
+  validateResumeFile,
+  type ResumeInfo,
+} from "@/services/resumeService";
 
 const filterChips = ["Frontend", "Backend", "DevOps", "Full Stack", "Data"];
 const pageSize = 6;
@@ -105,6 +113,9 @@ export default function JobsPage() {
   const [searchName, setSearchName] = useState("");
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [profile, setProfile] = useState<JobSeekerProfile>(() => loadProfile());
+  const [resumeInfo, setResumeInfo] = useState<ResumeInfo | null>(null);
+  const [isUploadingResume, setIsUploadingResume] = useState(false);
+  const [resumeError, setResumeError] = useState("");
 
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
   const appliedSet = useMemo(() => new Set(appliedIds), [appliedIds]);
@@ -116,15 +127,18 @@ export default function JobsPage() {
 
   const applyNote = useCallback((job: Job) => {
     const profileData = loadProfile();
+    const resumeLine = profileData.resumeFileName
+      ? `\n\nResume attached: ${profileData.resumeFileName}`
+      : "";
 
     if (profileData.coverLetter.trim()) {
       const nameLine = profileData.name.trim()
         ? `\n\n— ${profileData.name.trim()}${profileData.email.trim() ? ` (${profileData.email.trim()})` : ""}`
         : "";
-      return profileData.coverLetter.trim() + nameLine;
+      return profileData.coverLetter.trim() + nameLine + resumeLine;
     }
 
-    return `Applied externally to ${job.company}.`;
+    return `Applied externally to ${job.company}.${resumeLine}`;
   }, []);
 
   async function loadJobs(
@@ -148,14 +162,16 @@ export default function JobsPage() {
       setSelectedIds([]);
 
       if (includeMeta) {
-        const [savedJobs, applications, searches] = await Promise.all([
+        const [savedJobs, applications, searches, resume] = await Promise.all([
           getSavedJobs(),
           getApplications(),
           getSavedSearches(),
+          getResumeInfo(),
         ]);
         setSavedIds(savedJobs.map((item) => item.jobId));
         setAppliedIds(applications.map((item) => item.jobId));
         setSavedSearches(searches);
+        setResumeInfo(resume);
       }
     } catch (loadError) {
       setError(
@@ -414,6 +430,77 @@ export default function JobsPage() {
       description: "Your details will be used for one-click applications and follow-ups.",
       variant: "success",
     });
+  }
+
+  async function handleResumeUpload(file: File) {
+    const validationError = validateResumeFile(file);
+    if (validationError) {
+      setResumeError(validationError);
+      return;
+    }
+
+    setResumeError("");
+    setIsUploadingResume(true);
+
+    try {
+      const result = await uploadResume(file);
+      const nextInfo: ResumeInfo | null = result.data
+        ? {
+            resumeFileName: result.data.resumeFileName,
+            resumeContentType: result.data.resumeContentType,
+            updatedAt: result.data.updatedAt,
+          }
+        : null;
+      setResumeInfo(nextInfo);
+      setProfile((current) => ({
+        ...current,
+        resumeFileName: result.data?.resumeFileName ?? current.resumeFileName,
+      }));
+      showToast({
+        title: "Resume uploaded",
+        description: `${result.data?.resumeFileName ?? "Your resume"} is now attached to your applications.`,
+        variant: "success",
+      });
+    } catch (uploadError) {
+      const message =
+        uploadError instanceof Error ? uploadError.message : "Unable to upload resume.";
+      setResumeError(message);
+    } finally {
+      setIsUploadingResume(false);
+    }
+  }
+
+  async function handleResumeRemove() {
+    setIsUploadingResume(true);
+
+    try {
+      await deleteResume();
+      setResumeInfo(null);
+      setProfile((current) => ({ ...current, resumeFileName: undefined }));
+      showToast({
+        title: "Resume removed",
+        description: "Your resume was removed from your profile.",
+        variant: "success",
+      });
+    } catch (removeError) {
+      const message =
+        removeError instanceof Error ? removeError.message : "Unable to remove resume.";
+      setResumeError(message);
+    } finally {
+      setIsUploadingResume(false);
+    }
+  }
+
+  async function handleResumeDownload() {
+    try {
+      await downloadResume(resumeInfo?.resumeFileName ?? "resume");
+    } catch {
+      showToast({
+        title: "Download failed",
+        description: "Unable to download your resume right now.",
+        variant: "error",
+      });
+    }
   }
 
   const profileReady = hasProfile(profile);
@@ -902,6 +989,78 @@ export default function JobsPage() {
                   placeholder="2-3 lines: current role, key skills, notable projects..."
                   className="w-full rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-sm text-slate-900 shadow-sm shadow-slate-200/50 outline-none transition focus:border-blue-300 focus:ring-4 focus:ring-blue-100"
                 />
+              </div>
+
+              <div className="space-y-2 sm:col-span-2">
+                <label className="text-sm font-medium text-slate-700">
+                  Resume file (attached to follow-up emails)
+                </label>
+                {resumeInfo ? (
+                  <div className="flex flex-col gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-900">
+                        📄 {resumeInfo.resumeFileName}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Updated{" "}
+                        {new Intl.DateTimeFormat("en", {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                        }).format(new Date(resumeInfo.updatedAt))}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleResumeDownload()}
+                        className="rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100"
+                      >
+                        Download
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleResumeRemove()}
+                        disabled={isUploadingResume}
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isUploadingResume ? "Removing..." : "Remove"}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 p-4 text-center">
+                    <label
+                      htmlFor="profile-resume-file"
+                      className={`inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-100 ${
+                        isUploadingResume ? "pointer-events-none opacity-60" : "border border-slate-200"
+                      }`}
+                    >
+                      {isUploadingResume ? "Uploading..." : "Choose PDF / DOC / DOCX / TXT"}
+                    </label>
+                    <input
+                      id="profile-resume-file"
+                      type="file"
+                      accept=".pdf,.doc,.docx,.txt"
+                      className="sr-only"
+                      disabled={isUploadingResume}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (file) {
+                          void handleResumeUpload(file);
+                        }
+                        event.target.value = "";
+                      }}
+                    />
+                    <p className="mt-2 text-xs text-slate-400">
+                      Max 5 MB — stored on your profile and attached to follow-up
+                      emails.
+                    </p>
+                  </div>
+                )}
+                {resumeError ? (
+                  <p className="text-xs font-medium text-rose-600">{resumeError}</p>
+                ) : null}
               </div>
             </div>
 

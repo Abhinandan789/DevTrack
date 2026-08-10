@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using DevTrack.Application.Interfaces;
 using DevTrack.Infrastructure.Services.Email;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -52,7 +53,7 @@ public class ResendEmailServiceTests
             return new HttpResponseMessage(HttpStatusCode.OK);
         });
 
-        var sent = await service.SendAsync("to@example.com", "Subject", "<p>Hi</p>", CancellationToken.None);
+        var sent = await service.SendAsync("to@example.com", "Subject", "<p>Hi</p>", null, CancellationToken.None);
 
         Assert.False(sent);
         Assert.False(called);
@@ -72,7 +73,7 @@ public class ResendEmailServiceTests
             };
         });
 
-        var sent = await service.SendAsync("to@example.com", "Hello", "<p>Hi</p>", CancellationToken.None);
+        var sent = await service.SendAsync("to@example.com", "Hello", "<p>Hi</p>", null, CancellationToken.None);
 
         Assert.True(sent);
         Assert.NotNull(captured);
@@ -95,9 +96,35 @@ public class ResendEmailServiceTests
             Content = new StringContent("failed", System.Text.Encoding.UTF8)
         });
 
-        var sent = await service.SendAsync("to@example.com", "Subject", "<p>Hi</p>", CancellationToken.None);
+        var sent = await service.SendAsync("to@example.com", "Subject", "<p>Hi</p>", null, CancellationToken.None);
 
         Assert.False(sent);
+    }
+
+    [Fact]
+    public async Task SendAsync_WithAttachment_SendsBase64Content()
+    {
+        HttpRequestMessage? captured = null;
+
+        var service = BuildService(responder: request =>
+        {
+            captured = request;
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{ "id": "email_123" }""", System.Text.Encoding.UTF8, "application/json")
+            };
+        });
+
+        var attachment = new EmailAttachment("cv.pdf", "application/pdf", [0x25, 0x50, 0x44, 0x46]);
+        var sent = await service.SendAsync("to@example.com", "Hello", "<p>Hi</p>", attachment, CancellationToken.None);
+
+        Assert.True(sent);
+        var body = JsonSerializer.Deserialize<JsonElement>(await captured!.Content!.ReadAsStringAsync());
+        var attachments = body.GetProperty("attachments");
+        Assert.Equal(1, attachments.GetArrayLength());
+        Assert.Equal("cv.pdf", attachments[0].GetProperty("filename").GetString());
+        Assert.Equal("application/pdf", attachments[0].GetProperty("content_type").GetString());
+        Assert.Equal("JVBERg==", attachments[0].GetProperty("content").GetString());
     }
 
     private sealed class FakeHttpMessageHandler : HttpMessageHandler

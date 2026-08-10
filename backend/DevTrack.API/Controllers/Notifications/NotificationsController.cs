@@ -65,6 +65,7 @@ public class NotificationsController : ApiControllerBase
                   <p>Your email reminders are working. Upcoming interviews and follow-up nudges will be sent to this address.</p>
                 </div>
                 """,
+                null,
                 cancellationToken);
 
             if (!delivered)

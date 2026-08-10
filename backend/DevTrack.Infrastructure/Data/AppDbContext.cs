@@ -14,6 +14,7 @@ public class AppDbContext : DbContext
     public DbSet<Job> Jobs => Set<Job>();
     public DbSet<SavedJob> SavedJobs => Set<SavedJob>();
     public DbSet<SavedSearch> SavedSearches => Set<SavedSearch>();
+    public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
     public DbSet<ApplicationEntity> Applications => Set<ApplicationEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -53,6 +54,20 @@ public class AppDbContext : DbContext
             entity.HasOne(x => x.Job)
                 .WithMany(x => x.SavedByUsers)
                 .HasForeignKey(x => x.JobId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserProfile>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ResumeFileName).IsRequired();
+            entity.Property(x => x.ResumeContentType).IsRequired();
+            entity.Property(x => x.ResumeData).IsRequired();
+            entity.Property(x => x.UpdatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasOne(x => x.User)
+                .WithOne(x => x.Profile)
+                .HasForeignKey<UserProfile>(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

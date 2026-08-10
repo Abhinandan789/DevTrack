@@ -17,6 +17,7 @@ import {
 } from "@/services/applicationService";
 import { loadProfile } from "@/services/profileService";
 import { sendTestEmail } from "@/services/notificationService";
+import { downloadResume, getResumeInfo, type ResumeInfo } from "@/services/resumeService";
 
 const pageSize = 4;
 const followUpAfterDays = 7;
@@ -99,6 +100,7 @@ export default function ApplicationsPage() {
   const [draftStatuses, setDraftStatuses] = useState<Record<string, ApplicationStatus>>({});
   const [interviewDates, setInterviewDates] = useState<Record<string, string>>({});
   const [isSendingTest, setIsSendingTest] = useState(false);
+  const [resumeInfo, setResumeInfo] = useState<ResumeInfo | null>(null);
 
   const pipelineStats = useMemo(
     () =>
@@ -128,8 +130,12 @@ export default function ApplicationsPage() {
     setIsLoading(true);
 
     try {
-      const nextApplications = await getApplications();
+      const [nextApplications, resume] = await Promise.all([
+        getApplications(),
+        getResumeInfo(),
+      ]);
       setApplications(nextApplications);
+      setResumeInfo(resume);
       setDraftStatuses(
         Object.fromEntries(
           nextApplications.map((application) => [application.id, application.status]),
@@ -311,6 +317,52 @@ export default function ApplicationsPage() {
           </Button>
         </div>
       </Card>
+
+      {resumeInfo && !isLoading ? (
+        <Card className="border-slate-200 bg-white/70">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-lg">
+                📄
+              </div>
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">
+                  Resume on file
+                </h3>
+                <p className="mt-0.5 text-sm text-slate-500">
+                  {resumeInfo.resumeFileName} · {resumeInfo.resumeContentType}
+                </p>
+              </div>
+            </div>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void downloadResume(resumeInfo.resumeFileName)
+                  .then(() =>
+                    showToast({
+                      title: "Download started",
+                      description: `${resumeInfo.resumeFileName} is downloading.`,
+                      variant: "success",
+                    }),
+                  )
+                  .catch((downloadError: unknown) => {
+                    const message =
+                      downloadError instanceof Error
+                        ? downloadError.message
+                        : "Unable to download resume.";
+                    showToast({
+                      title: "Download failed",
+                      description: message,
+                      variant: "error",
+                    });
+                  });
+              }}
+            >
+              Download resume
+            </Button>
+          </div>
+        </Card>
+      ) : null}
 
       {followUpCount > 0 && !isLoading ? (
         <Card className="border-amber-100 bg-amber-50/70">

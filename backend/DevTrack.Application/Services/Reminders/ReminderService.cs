@@ -7,13 +7,16 @@ public class ReminderService : IReminderService
 {
     private readonly IApplicationRepository _applicationRepository;
     private readonly IEmailService _emailService;
+    private readonly IUserRepository _userRepository;
 
     public ReminderService(
         IApplicationRepository applicationRepository,
-        IEmailService emailService)
+        IEmailService emailService,
+        IUserRepository userRepository)
     {
         _applicationRepository = applicationRepository;
         _emailService = emailService;
+        _userRepository = userRepository;
     }
 
     public async Task<int> SendDueRemindersAsync(CancellationToken cancellationToken = default)
@@ -49,8 +52,23 @@ public class ReminderService : IReminderService
             var userInterviews = dueInterviews.Where(item => item.UserId == group.Key).ToList();
             var userFollowUps = dueFollowUps.Where(item => item.UserId == group.Key).ToList();
 
+            // Attach the user's resume to follow-up nudges so they can forward
+            // it along; interview reminders don't need the file.
+            EmailAttachment? attachment = null;
+            if (userFollowUps.Count > 0)
+            {
+                var profile = await _userRepository.GetProfileAsync(group.Key, cancellationToken);
+                if (profile is not null && profile.ResumeData.Length > 0)
+                {
+                    attachment = new EmailAttachment(
+                        profile.ResumeFileName,
+                        profile.ResumeContentType,
+                        profile.ResumeData);
+                }
+            }
+
             var (subject, html) = BuildDigest(user.Name, userInterviews, userFollowUps);
-            var delivered = await _emailService.SendAsync(user.Email, subject, html, cancellationToken);
+            var delivered = await _emailService.SendAsync(user.Email, subject, html, attachment, cancellationToken);
 
             if (delivered)
             {
