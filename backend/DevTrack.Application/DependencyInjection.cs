@@ -3,6 +3,7 @@ using DevTrack.Application.Interfaces;
 using DevTrack.Application.Services.Auth;
 using DevTrack.Application.Services.Jobs;
 using DevTrack.Application.Services.Application;
+using DevTrack.Application.Services.Reminders;
 using DevTrack.Application.Services.SavedSearches;
 
 namespace DevTrack.Application;
@@ -15,6 +16,7 @@ public static class DependencyInjection
         services.AddScoped<IJobsService, JobsService>();
         services.AddScoped<IApplicationService, ApplicationService>();
         services.AddScoped<ISavedSearchService, SavedSearchService>();
+        services.AddScoped<IReminderService, ReminderService>();
 
         return services;
     }

@@ -16,6 +16,7 @@ import {
   updateStatus,
 } from "@/services/applicationService";
 import { loadProfile } from "@/services/profileService";
+import { sendTestEmail } from "@/services/notificationService";
 
 const pageSize = 4;
 const followUpAfterDays = 7;
@@ -97,6 +98,7 @@ export default function ApplicationsPage() {
   const [deletingIds, setDeletingIds] = useState<string[]>([]);
   const [draftStatuses, setDraftStatuses] = useState<Record<string, ApplicationStatus>>({});
   const [interviewDates, setInterviewDates] = useState<Record<string, string>>({});
+  const [isSendingTest, setIsSendingTest] = useState(false);
 
   const pipelineStats = useMemo(
     () =>
@@ -265,6 +267,50 @@ export default function ApplicationsPage() {
           </div>
         </Card>
       ) : null}
+
+      <Card className="border-slate-200 bg-white/70">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h3 className="text-base font-semibold text-slate-900">
+              Email reminders
+            </h3>
+            <p className="mt-1 max-w-2xl text-sm text-slate-500">
+              DevTrack emails you a digest when an interview is within 48 hours
+              or an application has had no reply for 7+ days. Send a test email
+              to confirm your inbox is wired up.
+            </p>
+          </div>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setIsSendingTest(true);
+              void sendTestEmail()
+                .then(() =>
+                  showToast({
+                    title: "Test email sent",
+                    description: "Check your inbox — reminders are live.",
+                    variant: "success",
+                  }),
+                )
+                .catch((testError: unknown) => {
+                  const message =
+                    testError instanceof Error
+                      ? testError.message
+                      : "Unable to send test email.";
+                  showToast({
+                    title: "Test email failed",
+                    description: message,
+                    variant: "error",
+                  });
+                })
+                .finally(() => setIsSendingTest(false));
+            }}
+            disabled={isSendingTest}
+          >
+            {isSendingTest ? "Sending..." : "Send test email"}
+          </Button>
+        </div>
+      </Card>
 
       {followUpCount > 0 && !isLoading ? (
         <Card className="border-amber-100 bg-amber-50/70">

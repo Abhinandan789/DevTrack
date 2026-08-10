@@ -12,6 +12,12 @@ public class Application
     public DateTime? InterviewDate { get; set; }
     public string? Notes { get; set; }
 
+    /// <summary>UTC timestamp of the last interview reminder email sent for this application.</summary>
+    public DateTime? LastInterviewReminderSentAt { get; set; }
+
+    /// <summary>UTC timestamp of the last follow-up nudge email sent for this application.</summary>
+    public DateTime? LastFollowUpReminderSentAt { get; set; }
+
     public User User { get; set; } = null!;
     public Job Job { get; set; } = null!;
 }

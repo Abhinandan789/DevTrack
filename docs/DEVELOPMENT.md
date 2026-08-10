@@ -30,6 +30,9 @@ frontend/devtrack-web/   Next.js 14 (App Router) + TypeScript + Tailwind
 | `Adzuna__AppId`, `Adzuna__AppKey` | No | Free Adzuna API key for the extra Adzuna job source. Missing keys are handled gracefully — Adzuna results are simply skipped. |
 | `Adzuna__Country` | No | Adzuna market code, defaults to `gb`. |
 | `JobSync__IntervalMinutes` | No | How often the background worker re-caches jobs, defaults to `60`. |
+| `RESEND_API_KEY` (or `Resend__ApiKey`) | No | Resend API key for email reminders. Missing keys are handled gracefully — reminders are skipped. |
+| `Resend__FromEmail` | No | Sender address, defaults to `DevTrack <onboarding@resend.dev>`. |
+| `Reminders__IntervalMinutes` | No | How often the reminder worker checks for emails, defaults to `60`. |
 
 \* In `Development`, missing values fall back to placeholders / the dev key so the app can boot, but the database and JWT key **must** be real in `Production`.
 
@@ -55,6 +58,20 @@ The jobs feed is aggregated from four providers by `CompositeJobProvider`:
 | Remotive | No | Small generic feed, lowest priority. |
 
 `?techOnly=true` on the jobs search filters results down to engineering/tech roles.
+
+### Email reminders (optional — Resend)
+
+Interview reminders and follow-up nudges are sent via [Resend](https://resend.com). Without a key everything keeps working; emails are simply skipped.
+
+1. Create a free account at https://resend.com — free tier is 100 emails/day.
+2. Create an API key at https://resend.com/api-keys (starts with `re_`).
+3. Set `RESEND_API_KEY` in the environment (or `Resend:ApiKey` in `appsettings.json`).
+4. Optional: add and verify a sending domain at https://resend.com/domains, then set `Resend:FromEmail` to something like `DevTrack <reminders@yourdomain.com>`.
+5. To test the pipeline, call `POST /api/v1/notifications/test` from the app (Applications page → “Send test email”) or via Swagger.
+
+Note: while testing with the default `onboarding@resend.dev` sender, Resend only delivers to the email address on your Resend account.
+
+The reminder worker emails a digest when an interview is within 48 hours or an application has had no reply for 7+ days. Each item is only emailed once per state change, so running the worker frequently is safe.
 
 ### Adzuna setup (optional)
 
@@ -109,4 +126,5 @@ Open http://localhost:3000. Useful commands: `npm run lint`, `npx tsc --noEmit`,
 | `GET /api/v1/searches` | JWT | List saved searches |
 | `POST /api/v1/searches` | JWT | Save a search |
 | `DELETE /api/v1/searches/{id}` | JWT | Delete a saved search |
+| `POST /api/v1/notifications/test` | JWT | Send a test email to the signed-in user |
 | `GET /health` | – | Liveness probe |

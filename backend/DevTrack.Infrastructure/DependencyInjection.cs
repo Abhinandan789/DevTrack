@@ -60,6 +60,14 @@ public static class DependencyInjection
         services.AddScoped<IApplicationRepository, ApplicationRepository>();
         services.AddScoped<ITokenService, JwtTokenService>();
 
+        // Resend email provider (optional; reminders skip gracefully without a key).
+        services.AddHttpClient<DevTrack.Infrastructure.Services.Email.ResendEmailService>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.resend.com/");
+            client.Timeout = TimeSpan.FromSeconds(15);
+        });
+        services.AddScoped<IEmailService, DevTrack.Infrastructure.Services.Email.ResendEmailService>();
+
         return services;
     }
 
