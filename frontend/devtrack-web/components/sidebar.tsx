@@ -9,6 +9,12 @@ import {
   getApplications,
   type Application,
 } from "@/services/applicationService";
+import { getSavedJobs, type SavedJob } from "@/services/jobService";
+
+function daysSince(dateValue: string) {
+  const diff = Date.now() - new Date(dateValue).getTime();
+  return Math.floor(diff / 86_400_000);
+}
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard" },
@@ -26,19 +32,25 @@ type SidebarProps = {
 function SidebarContent({ onClose }: { onClose?: () => void }) {
   const pathname = usePathname();
   const [applications, setApplications] = useState<Application[]>([]);
+  const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
 
   useEffect(() => {
     let active = true;
 
     async function loadApplications() {
       try {
-        const nextApplications = await getApplications();
+        const [nextApplications, nextSavedJobs] = await Promise.all([
+          getApplications(),
+          getSavedJobs(),
+        ]);
         if (active) {
           setApplications(nextApplications);
+          setSavedJobs(nextSavedJobs);
         }
       } catch {
         if (active) {
           setApplications([]);
+          setSavedJobs([]);
         }
       }
     }
@@ -82,6 +94,42 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
         year: "numeric",
       }).format(new Date(interviewApplication.interviewDate))
     : null;
+
+  const tip = useMemo(() => {
+    const followUpCount = applications.filter(
+      (item) => item.status === 0 && daysSince(item.appliedAt) >= 7,
+    ).length;
+
+    if (followUpCount > 0) {
+      return {
+        icon: "✉",
+        title: "Follow-ups waiting",
+        body: `${followUpCount} application${followUpCount === 1 ? "" : "s"} waiting 7+ days for a reply — a quick nudge keeps you top of mind.`,
+      };
+    }
+
+    if (interviewApplication) {
+      return {
+        icon: "📅",
+        title: "Interview prep",
+        body: `Interview with ${interviewApplication.company} on ${interviewDateLabel ?? "the schedule"}. Review your notes and prepare questions.`,
+      };
+    }
+
+    if (savedJobs.length > 0) {
+      return {
+        icon: "🚀",
+        title: "Keep momentum",
+        body: `You have ${savedJobs.length} saved role${savedJobs.length === 1 ? "" : "s"} — move one to Applied to keep your search moving.`,
+      };
+    }
+
+    return {
+      icon: "🎯",
+      title: "Build momentum",
+      body: "Save a few roles and move them forward — smart tips will show up here.",
+    };
+  }, [applications, savedJobs, interviewApplication, interviewDateLabel]);
 
   return (
     <div className="flex h-full flex-col gap-4 rounded-[24px] border border-white/70 bg-white/85 p-4 shadow-md shadow-slate-200/70 backdrop-blur-sm">
@@ -151,11 +199,11 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
       </div>
 
       <div className="mt-auto rounded-[20px] bg-slate-900 p-4 text-white shadow-lg shadow-slate-900/15">
-        <h2 className="text-sm font-semibold">Stay consistent</h2>
-        <p className="mt-2 text-xs leading-5 text-slate-300">
-          Review saved jobs, follow up on interviews, and keep your search
-          momentum every day.
-        </p>
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-base">
+          {tip.icon}
+        </div>
+        <h2 className="mt-3 text-sm font-semibold">{tip.title}</h2>
+        <p className="mt-2 text-xs leading-5 text-slate-300">{tip.body}</p>
       </div>
     </div>
   );

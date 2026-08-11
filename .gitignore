@@ -18,6 +18,9 @@ obj/
 .DS_Store
 Thumbs.db
 
+# Freebuff preview scratch
+.freebuff/
+
 # .NET user-specific files
 *.userosscache
 *.sln.docstates

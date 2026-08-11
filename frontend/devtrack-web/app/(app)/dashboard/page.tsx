@@ -96,6 +96,31 @@ function DashboardMetricSkeleton() {
   );
 }
 
+function FunnelStat({
+  label,
+  value,
+  detail,
+  dotClassName,
+}: {
+  label: string;
+  value: number;
+  detail?: string;
+  dotClassName: string;
+}) {
+  return (
+    <div className="rounded-2xl bg-slate-50/80 px-3 py-3">
+      <div className="flex items-center gap-2">
+        <span className={`h-2.5 w-2.5 rounded-full ${dotClassName}`} />
+        <span className="text-xs font-medium text-slate-500">{label}</span>
+      </div>
+      <p className="mt-1.5 text-xl font-semibold text-slate-900">{value}</p>
+      {detail ? (
+        <p className="mt-0.5 text-[11px] text-slate-400">{detail}</p>
+      ) : null}
+    </div>
+  );
+}
+
 function buildStatusBreakdownSkeleton() {
   return [
     getApplicationStatusMeta(0),
@@ -260,6 +285,29 @@ export default function DashboardPage() {
 
     return `${weekdayLabels[index]} led with ${maxCount} update${maxCount === 1 ? "" : "s"}`;
   }, [analyticsPoints]);
+
+  const funnel = useMemo(() => {
+    const total = applications.length;
+    const interviewed = applications.filter((item) => item.status === 1).length;
+    const offered = applications.filter((item) => item.status === 3).length;
+    const rejected = applications.filter((item) => item.status === 2).length;
+
+    const toInterview = total > 0 ? Math.round((interviewed / total) * 100) : 0;
+    const toOffer = interviewed > 0 ? Math.round((offered / interviewed) * 100) : 0;
+
+    return {
+      total,
+      interviewed,
+      offered,
+      rejected,
+      toInterview,
+      toOffer,
+      stillOpen: Math.max(0, total - interviewed - offered - rejected),
+      interviewWidth: total > 0 ? (interviewed / total) * 100 : 0,
+      offerWidth: total > 0 ? (offered / total) * 100 : 0,
+      rejectedWidth: total > 0 ? (rejected / total) * 100 : 0,
+    };
+  }, [applications]);
 
   return (
     <div className="space-y-5">
@@ -562,7 +610,7 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-[1.15fr_1.85fr]">
+      <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[1fr_1.3fr_1.7fr]">
         <Card className="flex items-center gap-4">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
             O
@@ -577,6 +625,76 @@ export default function DashboardPage() {
               Use saved jobs to build a shortlist and keep momentum visible.
             </p>
           </div>
+        </Card>
+
+        <Card>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Application Funnel
+              </h2>
+              <p className="mt-1 text-sm text-slate-400">
+                How roles move through your pipeline.
+              </p>
+            </div>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
+              {funnel.total} tracked
+            </span>
+          </div>
+
+          {funnel.total === 0 ? (
+            <div className="mt-5 rounded-2xl bg-slate-50/80 px-4 py-10 text-center text-sm text-slate-500">
+              Apply to roles to start tracking conversion here.
+            </div>
+          ) : (
+            <>
+              <div className="mt-5 flex h-3 w-full overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full bg-blue-500 transition-all"
+                  style={{ width: `${funnel.interviewWidth}%` }}
+                />
+                <div
+                  className="h-full bg-emerald-500 transition-all"
+                  style={{ width: `${funnel.offerWidth}%` }}
+                />
+                <div
+                  className="h-full bg-rose-500 transition-all"
+                  style={{ width: `${funnel.rejectedWidth}%` }}
+                />
+              </div>
+
+              <div className="mt-5 grid grid-cols-2 gap-3">
+                <FunnelStat
+                  label="Applied"
+                  value={funnel.total}
+                  dotClassName="bg-blue-500"
+                />
+                <FunnelStat
+                  label="Interview"
+                  value={funnel.interviewed}
+                  detail={`${funnel.toInterview}% of applied`}
+                  dotClassName="bg-amber-500"
+                />
+                <FunnelStat
+                  label="Offer"
+                  value={funnel.offered}
+                  detail={`${funnel.toOffer}% of interviews`}
+                  dotClassName="bg-emerald-500"
+                />
+                <FunnelStat
+                  label="Rejected"
+                  value={funnel.rejected}
+                  dotClassName="bg-rose-500"
+                />
+              </div>
+
+              <p className="mt-4 text-xs text-slate-400">
+                {funnel.interviewed > 0
+                  ? `${funnel.interviewed} of ${funnel.total} roles reached an interview — ${funnel.toInterview}% conversion, ${funnel.toOffer}% of interviews became offers.`
+                  : `${funnel.total} roles applied, ${funnel.stillOpen} still in progress. Move one to Interview to start building the funnel.`}
+              </p>
+            </>
+          )}
         </Card>
 
         <Card>

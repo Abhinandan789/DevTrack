@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 
 import { useAuth } from "@/hooks/useAuth";
 
+import { GlobalSearch } from "@/components/global-search";
+
 const titles: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/jobs": "Jobs",
@@ -149,10 +151,23 @@ function ProfileModal({
 
 export function Navbar({ onMenuToggle }: NavbarProps) {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
   const { getUser, logout } = useAuth();
   const pathname = usePathname();
   const title = titles[pathname] ?? "DevTrack";
   const user = getUser();
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setIsGlobalSearchOpen((current) => !current);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   return (
     <>
@@ -182,11 +197,33 @@ export function Navbar({ onMenuToggle }: NavbarProps) {
             </div>
           </div>
 
-          <div className="hidden min-w-[220px] flex-1 items-center justify-center lg:flex">
-            <div className="flex w-full max-w-md items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/90 px-4 py-2.5 text-sm text-slate-400">
-              <span className="text-slate-300">O</span>
-              <span>Search jobs, companies, activity</span>
-            </div>
+          <div className="flex min-w-[220px] flex-1 items-center justify-center">
+            <button
+              type="button"
+              onClick={() => setIsGlobalSearchOpen(true)}
+              className="flex w-full max-w-md items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/90 px-4 py-2.5 text-sm text-slate-400 transition hover:border-blue-200 hover:bg-white"
+              aria-label="Search jobs, companies, applications"
+            >
+              <svg
+                className="h-4 w-4 shrink-0 text-slate-400"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <span className="flex-1 truncate text-left">
+                Search jobs, companies, activity
+              </span>
+              <kbd className="hidden shrink-0 items-center gap-0.5 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-medium text-slate-400 sm:flex">
+                ⌘K
+              </kbd>
+            </button>
           </div>
 
           <button
@@ -217,6 +254,10 @@ export function Navbar({ onMenuToggle }: NavbarProps) {
         onClose={() => setIsProfileOpen(false)}
         onLogout={logout}
       />
+
+      {isGlobalSearchOpen ? (
+        <GlobalSearch onClose={() => setIsGlobalSearchOpen(false)} />
+      ) : null}
     </>
   );
 }
