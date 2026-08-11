@@ -47,10 +47,11 @@ public static class JobTextCleaner
     };
 
     /// <summary>
-    /// Reverses the "UTF-8 bytes decoded as CP1252" mojibake, e.g.
-    /// "Itâ€™s" → "It's" and "â€œwowâ€" → "\"wow\"". Only fires when a strong
-    /// misdecode signature ("Ã" from 0xC3, or "â€" from 0xE2 0x80) is present so
-    /// legitimate text (e.g. French "café") is never touched.
+    /// Reverses the "UTF-8 bytes decoded as Latin-1/CP1252" mojibake, e.g.
+    /// "Itâ€™s" → "It's". Handles both variants: CP1252 (0x80-0x9F become €, ™,
+    /// quotes, …) and plain Latin-1 (0x80-0x9F stay as C1 control chars). Only
+    /// fires when a strong misdecode signature is present so legitimate text
+    /// (e.g. French "café") is never touched.
     /// </summary>
     public static string FixMojibake(string? text)
     {
@@ -59,7 +60,7 @@ public static class JobTextCleaner
             return text ?? string.Empty;
         }
 
-        if (!text.Contains('Ã') && !text.Contains("â€", StringComparison.Ordinal))
+        if (!HasMojibakeSignature(text))
         {
             return text;
         }
@@ -99,6 +100,27 @@ public static class JobTextCleaner
         {
             return text;
         }
+    }
+
+    private static bool HasMojibakeSignature(string text)
+    {
+        // Strong single characters from misread UTF-8 lead bytes (0xC2/0xC3),
+        // and the CP1252 pair "â€" (0xE2 0x80).
+        if (text.Contains('Ã') || text.Contains('Â') || text.Contains("â€", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        // Latin-1 misdecode: 0xE2 ('â') followed by a C1 control char (0x80-0x9F).
+        for (var i = 0; i + 1 < text.Length; i++)
+        {
+            if (text[i] == 'â' && text[i + 1] is >= '\u0080' and <= '\u009F')
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

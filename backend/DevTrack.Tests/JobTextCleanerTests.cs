@@ -11,6 +11,9 @@ public class JobTextCleanerTests
     [InlineData("â€œwowâ€\u009D experiences", "\u201Cwow\u201D experiences")]
     [InlineData("â€\u201D really", "\u2014 really")]
     [InlineData("cafÃ© in Paris", "café in Paris")]
+    [InlineData("It\u00E2\u0080\u0099s a great role", "It\u2019s a great role")]
+    [InlineData("the process\u00E2\u0080\u0094the joy", "the process\u2014the joy")]
+    [InlineData("\u00E2\u0080\u009Cwow\u00E2\u0080\u009D", "\u201Cwow\u201D")]
     public void FixMojibake_ReversesUtf8AsCp1252MangledText(string input, string expected)
     {
         Assert.Equal(expected, JobTextCleaner.FixMojibake(input));

@@ -36,12 +36,14 @@ const CP1252_SPECIAL_BYTES: Record<string, number> = {
 };
 
 /**
- * Reverses the classic "UTF-8 bytes decoded as CP1252" mojibake, e.g.
- * "Itâ€™s" → "It's". Only fires on a strong signature so legit text
- * (French "café", salaries "€60k") is never touched.
+ * Reverses the "UTF-8 bytes decoded as Latin-1/CP1252" mojibake, e.g.
+ * "Itâ€™s" → "It's". Handles both variants: CP1252 (0x80-0x9F become €, ™,
+ * quotes, …) and plain Latin-1 (0x80-0x9F stay as C1 control chars). Only
+ * fires on a strong signature so legit text (French "café", salaries "€60k")
+ * is never touched.
  */
 export function fixMojibake(value: string) {
-  if (!value.includes("Ã") && !value.includes("â€")) {
+  if (!hasMojibakeSignature(value)) {
     return value;
   }
 
@@ -77,6 +79,17 @@ export function fixMojibake(value: string) {
   } catch {
     return value;
   }
+}
+
+function hasMojibakeSignature(value: string) {
+  // Strong single characters from misread UTF-8 lead bytes (0xC2/0xC3),
+  // and the CP1252 pair "â€" (0xE2 0x80).
+  if (value.includes("Ã") || value.includes("Â") || value.includes("â€")) {
+    return true;
+  }
+
+  // Latin-1 misdecode: 0xE2 ('â') followed by a C1 control char (0x80-0x9F).
+  return /â[\u0080-\u009f]/.test(value);
 }
 
 const NAMED_HTML_ENTITIES: Record<string, string> = {

@@ -14,6 +14,18 @@ describe("fixMojibake", () => {
     );
   });
 
+  it("reverses the Latin-1 variant (C1 control chars)", () => {
+    expect(fixMojibake("It\u00E2\u0080\u0099s a great role")).toBe(
+      "It\u2019s a great role",
+    );
+    expect(fixMojibake("the process\u00E2\u0080\u0094the joy")).toBe(
+      "the process\u2014the joy",
+    );
+    expect(fixMojibake("\u00E2\u0080\u009Cwow\u00E2\u0080\u009D")).toBe(
+      "\u201Cwow\u201D",
+    );
+  });
+
   it("leaves legitimate text untouched", () => {
     expect(fixMojibake("café au lait")).toBe("café au lait");
     expect(fixMojibake("Salary €60k")).toBe("Salary €60k");
