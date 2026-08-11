@@ -1,5 +1,17 @@
 import { apiClient } from "@/utils/apiClient";
 
+/**
+ * Dispatched on window after any application mutation succeeds, so stale
+ * consumers (e.g. the sidebar's "Today" card) can refetch.
+ */
+export const APPLICATIONS_CHANGED_EVENT = "devtrack:applications-changed";
+
+function notifyApplicationsChanged() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(APPLICATIONS_CHANGED_EVENT));
+  }
+}
+
 type ApiResponse<T> = {
   success: boolean;
   message: string;
@@ -86,6 +98,7 @@ export async function createApplication(payload: JobApplicationPayload) {
     throw new Error(response.message || "Unable to create application.");
   }
 
+  notifyApplicationsChanged();
   return response.data;
 }
 
@@ -105,6 +118,7 @@ export async function updateStatus(
     throw new Error(response.message || "Unable to update application.");
   }
 
+  notifyApplicationsChanged();
   return response.data;
 }
 
@@ -114,4 +128,6 @@ export async function deleteApplication(id: string) {
   if (!response.success) {
     throw new Error(response.message || "Unable to delete application.");
   }
+
+  notifyApplicationsChanged();
 }

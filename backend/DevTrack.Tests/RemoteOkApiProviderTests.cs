@@ -102,6 +102,41 @@ public class RemoteOkApiProviderTests
     }
 
     [Fact]
+    public async Task SearchJobsAsync_FiltersNumericTrackingCodeTitles()
+    {
+        var json = """
+            [
+              {
+                "id": "code-1",
+                "company": "Acme",
+                "position": "12650000",
+                "location": "Remote",
+                "tags": [],
+                "url": "https://example.com/code-1",
+                "apply_url": "",
+                "epoch": 1786360000
+              },
+              {
+                "id": "real-1",
+                "company": "Acme",
+                "position": "Senior React Engineer",
+                "location": "Remote",
+                "tags": ["react"],
+                "url": "https://example.com/roles/react",
+                "apply_url": "",
+                "epoch": 1786360000
+              }
+            ]
+            """;
+
+        var provider = BuildProvider(json: json);
+        var results = await provider.SearchJobsAsync(new JobSearchRequest { Keyword = "", Page = "1" });
+
+        var job = Assert.Single(results);
+        Assert.Equal("Senior React Engineer", job.Title);
+    }
+
+    [Fact]
     public async Task SearchJobsAsync_ApiFailure_Throws()
     {
         var provider = BuildProvider(HttpStatusCode.InternalServerError);

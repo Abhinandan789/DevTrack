@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { Pagination } from "@/components/pagination";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,6 +18,7 @@ import {
   saveJob,
   type Job,
 } from "@/services/jobService";
+import { cleanField, stripHtml } from "@/utils/jobText";
 import {
   createSavedSearch,
   deleteSavedSearch,
@@ -43,182 +45,6 @@ import {
 const filterChips = ["Frontend", "Backend", "DevOps", "Full Stack", "Data"];
 const pageSize = 6;
 const defaultKeyword = "";
-
-/** CP1252 code points (0x80–0x9F) that don't equal their raw byte value. */
-const CP1252_SPECIAL_BYTES: Record<string, number> = {
-  "\u20ac": 0x80,
-  "\u201a": 0x82,
-  "\u0192": 0x83,
-  "\u201e": 0x84,
-  "\u2026": 0x85,
-  "\u2020": 0x86,
-  "\u2021": 0x87,
-  "\u02c6": 0x88,
-  "\u2030": 0x89,
-  "\u0160": 0x8a,
-  "\u2039": 0x8b,
-  "\u0152": 0x8c,
-  "\u017d": 0x8e,
-  "\u2018": 0x91,
-  "\u2019": 0x92,
-  "\u201c": 0x93,
-  "\u201d": 0x94,
-  "\u2022": 0x95,
-  "\u2013": 0x96,
-  "\u2014": 0x97,
-  "\u02dc": 0x98,
-  "\u2122": 0x99,
-  "\u0161": 0x9a,
-  "\u203a": 0x9b,
-  "\u0153": 0x9c,
-  "\u017e": 0x9e,
-  "\u0178": 0x9f,
-};
-
-/**
- * Reverses the classic "UTF-8 bytes decoded as CP1252" mojibake, e.g.
- * "Itâ€™s" → "It's". Only fires on a strong signature so legit text
- * (French "café", salaries "€60k") is never touched.
- */
-function fixMojibake(value: string) {
-  if (!value.includes("Ã") && !value.includes("â€")) {
-    return value;
-  }
-
-  const bytes: number[] = [];
-
-  for (const ch of value) {
-    const code = ch.codePointAt(0) ?? 0;
-
-    if (code < 0x80) {
-      bytes.push(code);
-      continue;
-    }
-
-    const special = CP1252_SPECIAL_BYTES[ch];
-    if (special !== undefined) {
-      bytes.push(special);
-      continue;
-    }
-
-    if (code <= 0xff) {
-      bytes.push(code);
-      continue;
-    }
-
-    // A character with no byte mapping — this is not the misdecode pattern.
-    return value;
-  }
-
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(
-      Uint8Array.from(bytes),
-    );
-  } catch {
-    return value;
-  }
-}
-
-const NAMED_HTML_ENTITIES: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-  ndash: "–",
-  mdash: "—",
-  lsquo: "'",
-  rsquo: "'",
-  ldquo: "“",
-  rdquo: "”",
-  hellip: "…",
-  bull: "•",
-  copy: "©",
-  reg: "®",
-  trade: "™",
-  euro: "€",
-};
-
-const HTML_ENTITY_RE = /&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g;
-
-function decodeHtmlEntities(value: string) {
-  return value.replace(HTML_ENTITY_RE, (match, entity: string) => {
-    if (entity[0] === "#") {
-      const code =
-        entity[1] === "x" || entity[1] === "X"
-          ? Number.parseInt(entity.slice(2), 16)
-          : Number.parseInt(entity.slice(1), 10);
-
-      if (Number.isNaN(code)) {
-        return match;
-      }
-
-      try {
-        return String.fromCodePoint(code);
-      } catch {
-        return match;
-      }
-    }
-
-    return NAMED_HTML_ENTITIES[entity] ?? match;
-  });
-}
-
-/** Clean long text (descriptions): tags, markdown markers, entities, mojibake. */
-function stripHtml(value?: string | null) {
-  if (!value) {
-    return "";
-  }
-
-  return fixMojibake(
-    decodeHtmlEntities(
-      value
-        .replace(/<[^>]*>/g, " ")
-        .replace(/\*\*|__|~~/g, "")
-        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1"),
-    ),
-  )
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/** Clean short fields (title, company, location, tags): entities + mojibake. */
-function cleanField(value?: string | null) {
-  if (!value) {
-    return "";
-  }
-
-  return fixMojibake(decodeHtmlEntities(value)).replace(/\s+/g, " ").trim();
-}
-
-/** Page numbers for the pager, with ellipses when the range is large. */
-function getPaginationItems(
-  current: number,
-  total: number,
-): Array<number | "ellipsis"> {
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, index) => index + 1);
-  }
-
-  const candidates = new Set([1, total, current - 1, current, current + 1]);
-  const pages = [...candidates]
-    .filter((page) => page >= 1 && page <= total)
-    .sort((left, right) => left - right);
-
-  const items: Array<number | "ellipsis"> = [];
-  let previous = 0;
-
-  for (const page of pages) {
-    if (page - previous > 1) {
-      items.push("ellipsis");
-    }
-    items.push(page);
-    previous = page;
-  }
-
-  return items;
-}
 
 function formatPostedDate(value?: string | null) {
   if (!value) {
@@ -266,6 +92,8 @@ export default function JobsPage() {
   const [keyword, setKeyword] = useState(defaultKeyword);
   const [techOnly, setTechOnly] = useState(true);
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [appliedIds, setAppliedIds] = useState<string[]>([]);
   const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
@@ -288,12 +116,6 @@ export default function JobsPage() {
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
   const appliedSet = useMemo(() => new Set(appliedIds), [appliedIds]);
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const totalPages = Math.max(1, Math.ceil(jobs.length / pageSize));
-  const visibleJobs = useMemo(
-    () => jobs.slice((currentPage - 1) * pageSize, currentPage * pageSize),
-    [jobs, currentPage],
-  );
-
   const firstVisibleIndex = (currentPage - 1) * pageSize;
   const lastVisibleIndex = Math.min(firstVisibleIndex + pageSize, jobs.length);
 
@@ -328,8 +150,10 @@ export default function JobsPage() {
     }
 
     try {
-      const jobResults = await getJobs(nextKeyword, "1", nextTechOnly);
-      setJobs(jobResults);
+      const result = await getJobs(nextKeyword, 1, pageSize, nextTechOnly);
+      setJobs(result.items);
+      setTotal(result.total);
+      setTotalPages(result.totalPages);
       setCurrentPage(1);
       setSelectedIds([]);
 
@@ -370,15 +194,32 @@ export default function JobsPage() {
     await loadJobs(keyword, techOnly);
   }
 
-  function handlePageChange(nextPage: number) {
-    if (nextPage < 1 || nextPage > totalPages) {
+  async function handlePageChange(nextPage: number) {
+    if (nextPage < 1 || nextPage > totalPages || isRefreshing) {
       return;
     }
 
-    setCurrentPage(nextPage);
-    document
-      .getElementById("jobs-grid")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setIsRefreshing(true);
+
+    try {
+      const result = await getJobs(keyword, nextPage, pageSize, techOnly);
+      setJobs(result.items);
+      setTotal(result.total);
+      setTotalPages(result.totalPages);
+      setCurrentPage(result.page);
+      setSelectedIds([]);
+      document
+        .getElementById("jobs-grid")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : "Unable to load jobs right now.",
+      );
+    } finally {
+      setIsRefreshing(false);
+    }
   }
 
   function handleTechToggle(next: boolean) {
@@ -997,7 +838,7 @@ export default function JobsPage() {
           ? Array.from({ length: 6 }).map((_, index) => (
               <JobSkeletonCard key={index} />
             ))
-          : visibleJobs.map((job) => {
+          : jobs.map((job) => {
               const isSaved = savedSet.has(job.id);
               const isApplied = appliedSet.has(job.id);
               const isApplying = applyingIds.includes(job.id);
@@ -1162,58 +1003,19 @@ export default function JobsPage() {
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <p className="text-sm font-medium text-slate-700">
-                Showing {firstVisibleIndex + 1}–{lastVisibleIndex} of {jobs.length} jobs
+                Showing {firstVisibleIndex + 1}–{lastVisibleIndex} of {total} jobs
               </p>
               <p className="text-xs text-slate-400">
                 Page {currentPage} of {totalPages} — use the tabs to scan through the
                 current list.
               </p>
             </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                aria-label="Previous page"
-                onClick={() => handlePageChange(currentPage - 1)}
-                disabled={currentPage === 1}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm text-slate-600 transition hover:border-blue-300 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                ←
-              </button>
-              {getPaginationItems(currentPage, totalPages).map((item, index) =>
-                item === "ellipsis" ? (
-                  <span
-                    key={`ellipsis-${index}`}
-                    className="px-1.5 text-sm text-slate-400"
-                  >
-                    …
-                  </span>
-                ) : (
-                  <button
-                    key={item}
-                    type="button"
-                    aria-label={`Go to page ${item}`}
-                    aria-current={item === currentPage ? "page" : undefined}
-                    onClick={() => handlePageChange(item)}
-                    className={`flex h-9 w-9 items-center justify-center rounded-xl text-sm font-medium transition ${
-                      item === currentPage
-                        ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30"
-                        : "border border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-blue-700"
-                    }`}
-                  >
-                    {item}
-                  </button>
-                ),
-              )}
-              <button
-                type="button"
-                aria-label="Next page"
-                onClick={() => handlePageChange(currentPage + 1)}
-                disabled={currentPage === totalPages}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm text-slate-600 transition hover:border-blue-300 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                →
-              </button>
-            </div>
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={(page) => void handlePageChange(page)}
+              disabled={isRefreshing}
+            />
           </div>
         </Card>
       ) : null}

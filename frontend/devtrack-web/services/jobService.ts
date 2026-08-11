@@ -21,6 +21,14 @@ export type Job = {
   category?: string;
 };
 
+export type JobSearchResult = {
+  items: Job[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+};
+
 export type SavedJob = {
   id: string;
   jobId: string;
@@ -35,15 +43,25 @@ export type SavedJob = {
   savedAt: string;
 };
 
-export async function getJobs(keyword: string, page = "1", techOnly = false) {
-  const params = new URLSearchParams({ page });
+export async function getJobs(
+  keyword: string,
+  page = 1,
+  pageSize = 6,
+  techOnly = false,
+) {
+  const params = new URLSearchParams({ page: String(page) });
+  if (pageSize > 0) {
+    params.set("pageSize", String(pageSize));
+  }
   if (keyword.trim()) {
     params.set("keyword", keyword.trim());
   }
   if (techOnly) {
     params.set("techOnly", "true");
   }
-  const response = await apiClient.get<ApiResponse<Job[]>>(`/jobs?${params.toString()}`);
+  const response = await apiClient.get<ApiResponse<JobSearchResult>>(
+    `/jobs?${params.toString()}`,
+  );
 
   if (!response.success || !response.data) {
     throw new Error(response.message || "Unable to load jobs right now.");

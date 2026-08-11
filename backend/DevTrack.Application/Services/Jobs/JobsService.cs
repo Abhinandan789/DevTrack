@@ -1,4 +1,5 @@
-﻿using DevTrack.Application.DTOs.Jobs;
+﻿using DevTrack.Application.DTOs.Common;
+using DevTrack.Application.DTOs.Jobs;
 using DevTrack.Application.Interfaces;
 using DevTrack.Domain.Entities;
 
@@ -96,9 +97,37 @@ namespace DevTrack.Application.Services.Jobs
             };
         }
 
-        public async Task<List<JobResponse>> SearchJobsAsync(JobSearchRequest jobsearch, CancellationToken cancellationToken = default)
+        /// <summary>
+        /// Fetches the aggregated feed and returns one page of results. The
+        /// providers must still fetch the full (filtered) set, but the API
+        /// contract only ships the requested page plus total counts.
+        /// </summary>
+        public async Task<PagedResult<JobResponse>> SearchJobsAsync(JobSearchRequest jobsearch, CancellationToken cancellationToken = default)
         {
-            return await _jobProvider.SearchJobsAsync(jobsearch, cancellationToken).ConfigureAwait(false);
+            var all = await _jobProvider.SearchJobsAsync(jobsearch, cancellationToken).ConfigureAwait(false);
+
+            var page = int.TryParse(jobsearch.Page, out var parsedPage) ? parsedPage : 1;
+            if (page < 1)
+            {
+                page = 1;
+            }
+
+            var pageSize = jobsearch.PageSize > 0 ? jobsearch.PageSize : 12;
+            var totalPages = Math.Max(1, (int)Math.Ceiling(all.Count / (double)pageSize));
+
+            var items = all
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToList();
+
+            return new PagedResult<JobResponse>
+            {
+                Items = items,
+                Page = page,
+                PageSize = pageSize,
+                Total = all.Count,
+                TotalPages = totalPages
+            };
         }
 
         private static List<string> ParseTags(string? tags)

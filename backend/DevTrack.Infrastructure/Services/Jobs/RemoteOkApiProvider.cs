@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using DevTrack.Application.DTOs.Jobs;
 using DevTrack.Application.Interfaces;
 using DevTrack.Application.Services.Jobs;
@@ -83,7 +84,24 @@ public class RemoteOkApiProvider : IJobProvider
             return false;
         }
 
-        return !JunkPositions.Contains(job.Position.Trim());
+        return !JunkPositions.Contains(job.Position.Trim()) && !LooksLikeJunkTitle(job.Position);
+    }
+
+    /// <summary>
+    /// Rejects titles that look like internal tracking codes or placeholder
+    /// text rather than real roles (e.g. "12650000").
+    /// </summary>
+    private static bool LooksLikeJunkTitle(string? position)
+    {
+        if (string.IsNullOrWhiteSpace(position))
+        {
+            return false;
+        }
+
+        var title = position.Trim();
+
+        // Pure numeric strings (4+ digits) are ids/codes, not job titles.
+        return Regex.IsMatch(title, @"^\d{4,}$");
     }
 
     private static bool MatchesKeyword(RemoteOkJob job, string keyword)

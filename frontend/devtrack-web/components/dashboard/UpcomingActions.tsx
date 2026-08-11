@@ -27,9 +27,16 @@ function formatDateLabel(value: string) {
 
 function buildActions(applications: Application[], savedJobs: SavedJob[]) {
   const appliedJobIds = new Set(applications.map((item) => item.jobId));
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
 
   const interviewActions: UpcomingAction[] = applications
-    .filter((item) => item.status === 1 && item.interviewDate)
+    .filter(
+      (item) =>
+        item.status === 1 &&
+        item.interviewDate &&
+        new Date(item.interviewDate).getTime() >= startOfToday.getTime(),
+    )
     .sort(
       (left, right) =>
         new Date(left.interviewDate ?? 0).getTime() -

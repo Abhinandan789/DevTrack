@@ -2,10 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { Pagination } from "@/components/pagination";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useToast } from "@/components/ui/toast-provider";
+import { clampPage } from "@/utils/pagination";
 import {
   applicationStatusOptions,
   deleteApplication,
@@ -92,7 +94,7 @@ function ApplicationSkeletonCard() {
 export default function ApplicationsPage() {
   const { showToast } = useToast();
   const [applications, setApplications] = useState<Application[]>([]);
-  const [visibleCount, setVisibleCount] = useState(pageSize);
+  const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatingIds, setUpdatingIds] = useState<string[]>([]);
@@ -111,9 +113,20 @@ export default function ApplicationsPage() {
     [applications],
   );
 
+  const totalPages = Math.max(1, Math.ceil(applications.length / pageSize));
+  const safePage = clampPage(currentPage, totalPages);
   const visibleApplications = useMemo(
-    () => applications.slice(0, visibleCount),
-    [applications, visibleCount],
+    () =>
+      applications.slice(
+        (safePage - 1) * pageSize,
+        safePage * pageSize,
+      ),
+    [applications, safePage],
+  );
+  const firstVisibleIndex = (safePage - 1) * pageSize;
+  const lastVisibleIndex = Math.min(
+    firstVisibleIndex + pageSize,
+    applications.length,
   );
 
   const followUpCount = useMemo(
@@ -149,7 +162,7 @@ export default function ApplicationsPage() {
           ]),
         ),
       );
-      setVisibleCount(pageSize);
+      setCurrentPage(1);
     } catch (loadError) {
       setError(
         loadError instanceof Error
@@ -586,15 +599,25 @@ export default function ApplicationsPage() {
               })}
               </div>
 
-              {applications.length > visibleCount ? (
-                <div className="flex justify-center pt-1">
-                  <Button
-                    variant="secondary"
-                    onClick={() => setVisibleCount((current) => current + pageSize)}
-                  >
-                    Load more applications
-                  </Button>
-                </div>
+              {totalPages > 1 ? (
+                <Card className="bg-white/80">
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-slate-700">
+                        Showing {firstVisibleIndex + 1}–{lastVisibleIndex} of{" "}
+                        {applications.length} applications
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        Page {safePage} of {totalPages}
+                      </p>
+                    </div>
+                    <Pagination
+                      currentPage={safePage}
+                      totalPages={totalPages}
+                      onPageChange={setCurrentPage}
+                    />
+                  </div>
+                </Card>
               ) : null}
             </>
           ) : null}

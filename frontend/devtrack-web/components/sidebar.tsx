@@ -4,7 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
-import { getApplications, type Application } from "@/services/applicationService";
+import {
+  APPLICATIONS_CHANGED_EVENT,
+  getApplications,
+  type Application,
+} from "@/services/applicationService";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard" },
@@ -24,29 +28,52 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
   const [applications, setApplications] = useState<Application[]>([]);
 
   useEffect(() => {
+    let active = true;
+
     async function loadApplications() {
       try {
         const nextApplications = await getApplications();
-        setApplications(nextApplications);
+        if (active) {
+          setApplications(nextApplications);
+        }
       } catch {
-        setApplications([]);
+        if (active) {
+          setApplications([]);
+        }
       }
     }
 
+    // Fetch on mount and on every navigation, and refresh when applications
+    // change anywhere in the app (the sidebar previously showed stale data
+    // because it only fetched once).
     void loadApplications();
-  }, []);
+    window.addEventListener(APPLICATIONS_CHANGED_EVENT, loadApplications);
 
-  const interviewApplication = useMemo(
-    () =>
+    return () => {
+      active = false;
+      window.removeEventListener(APPLICATIONS_CHANGED_EVENT, loadApplications);
+    };
+  }, [pathname]);
+
+  const interviewApplication = useMemo(() => {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    return (
       applications
-        .filter((item) => item.status === 1 && item.interviewDate)
+        .filter(
+          (item) =>
+            item.status === 1 &&
+            item.interviewDate &&
+            new Date(item.interviewDate).getTime() >= startOfToday.getTime(),
+        )
         .sort(
           (left, right) =>
             new Date(left.interviewDate ?? 0).getTime() -
             new Date(right.interviewDate ?? 0).getTime(),
-        )[0] ?? null,
-    [applications],
-  );
+        )[0] ?? null
+    );
+  }, [applications]);
 
   const interviewDateLabel = interviewApplication?.interviewDate
     ? new Intl.DateTimeFormat("en", {

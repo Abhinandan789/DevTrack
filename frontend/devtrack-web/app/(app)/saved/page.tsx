@@ -2,10 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { Pagination } from "@/components/pagination";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useToast } from "@/components/ui/toast-provider";
+import { clampPage } from "@/utils/pagination";
 import {
   createApplication,
   getApplications,
@@ -16,6 +18,8 @@ import {
   type SavedJob,
 } from "@/services/jobService";
 import { loadProfile } from "@/services/profileService";
+
+const savedPageSize = 6;
 
 function SavedJobSkeleton() {
   return (
@@ -50,8 +54,24 @@ export default function SavedPage() {
   const [error, setError] = useState("");
   const [pendingIds, setPendingIds] = useState<string[]>([]);
   const [applyingIds, setApplyingIds] = useState<string[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const appliedSet = useMemo(() => new Set(appliedIds), [appliedIds]);
+  const totalPages = Math.max(1, Math.ceil(savedJobs.length / savedPageSize));
+  const safePage = clampPage(currentPage, totalPages);
+  const visibleSavedJobs = useMemo(
+    () =>
+      savedJobs.slice(
+        (safePage - 1) * savedPageSize,
+        safePage * savedPageSize,
+      ),
+    [savedJobs, safePage],
+  );
+  const firstVisibleIndex = (safePage - 1) * savedPageSize;
+  const lastVisibleIndex = Math.min(
+    firstVisibleIndex + savedPageSize,
+    savedJobs.length,
+  );
 
   async function loadSavedJobs() {
     setError("");
@@ -65,6 +85,7 @@ export default function SavedPage() {
 
       setSavedJobs(jobs);
       setAppliedIds(applications.map((item) => item.jobId));
+      setCurrentPage(1);
     } catch (loadError) {
       setError(
         loadError instanceof Error
@@ -211,7 +232,7 @@ export default function SavedPage() {
 
       {!isLoading && savedJobs.length > 0 ? (
         <div className="grid gap-3 lg:grid-cols-2">
-          {savedJobs.map((job) => {
+          {visibleSavedJobs.map((job) => {
             const isPending = pendingIds.includes(job.jobId);
             const isApplying = applyingIds.includes(job.jobId);
             const isApplied = appliedSet.has(job.jobId);
@@ -301,6 +322,27 @@ export default function SavedPage() {
             );
           })}
         </div>
+      ) : null}
+
+      {!isLoading && savedJobs.length > 0 && totalPages > 1 ? (
+        <Card className="bg-white/80">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <p className="text-sm font-medium text-slate-700">
+                Showing {firstVisibleIndex + 1}–{lastVisibleIndex} of{" "}
+                {savedJobs.length} saved roles
+              </p>
+              <p className="text-xs text-slate-400">
+                Page {safePage} of {totalPages}
+              </p>
+            </div>
+            <Pagination
+              currentPage={safePage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+            />
+          </div>
+        </Card>
       ) : null}
 
       {!isLoading && savedJobs.length === 0 && !error ? (

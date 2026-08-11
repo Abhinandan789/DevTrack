@@ -212,18 +212,23 @@ export default function DashboardPage() {
     return dailyCounts;
   }, [applications]);
 
-  const upcomingInterviews = useMemo(
-    () =>
-      applications
-        .filter((item) => item.status === 1 && item.interviewDate)
-        .sort(
-          (left, right) =>
-            new Date(left.interviewDate ?? 0).getTime() -
-            new Date(right.interviewDate ?? 0).getTime(),
-        )
-        .slice(0, 3),
-    [applications],
-  );
+  const upcomingInterviews = useMemo(() => {
+    const startOfToday = startOfDay(new Date());
+
+    return applications
+      .filter(
+        (item) =>
+          item.status === 1 &&
+          item.interviewDate &&
+          new Date(item.interviewDate).getTime() >= startOfToday.getTime(),
+      )
+      .sort(
+        (left, right) =>
+          new Date(left.interviewDate ?? 0).getTime() -
+          new Date(right.interviewDate ?? 0).getTime(),
+      )
+      .slice(0, 3);
+  }, [applications]);
 
   const interviewDays = useMemo(() => {
     const today = new Date();

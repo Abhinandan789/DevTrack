@@ -12,6 +12,9 @@ public class JobSearchRequest
     [Required]
     public required string Page { get; set; }
 
+    /// <summary>Number of jobs per page. Defaults to 12 when zero.</summary>
+    public int PageSize { get; set; }
+
     /// <summary>When true, only engineering/tech roles are returned.</summary>
     public bool TechOnly { get; set; }
 

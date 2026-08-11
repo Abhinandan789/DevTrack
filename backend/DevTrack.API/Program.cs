@@ -106,9 +106,11 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// Background workers: cache job listings and send email reminders periodically.
+// Background workers: cache job listings, send email reminders periodically,
+// and clean legacy job text once on startup.
 builder.Services.AddHostedService<DevTrack.API.Workers.JobSyncWorker>();
 builder.Services.AddHostedService<DevTrack.API.Workers.ReminderWorker>();
+builder.Services.AddHostedService<DevTrack.API.Workers.JobTextCleanupWorker>();
 
 builder.Services.AddSwaggerGen(options =>
 {

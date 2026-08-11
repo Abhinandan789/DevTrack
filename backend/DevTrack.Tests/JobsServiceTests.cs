@@ -85,6 +85,78 @@ public class JobsServiceTests
             CreateService().DeleteSavedJobAsync(userId, Guid.NewGuid(), CancellationToken.None));
     }
 
+    private static List<JobResponse> BuildJobs(int count)
+    {
+        return Enumerable.Range(1, count)
+            .Select(index => new JobResponse
+            {
+                Id = Guid.NewGuid(),
+                Title = $"Job {index}",
+                Company = "Acme",
+                Location = "Remote",
+                Url = $"https://example.com/jobs/{index}"
+            })
+            .ToList();
+    }
+
+    [Fact]
+    public async Task SearchJobsAsync_PaginatesResults()
+    {
+        _jobProvider
+            .Setup(provider => provider.SearchJobsAsync(It.IsAny<JobSearchRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildJobs(25));
+
+        var result = await CreateService().SearchJobsAsync(new JobSearchRequest { Keyword = "", Page = "2", PageSize = 10 });
+
+        Assert.Equal(10, result.Items.Count);
+        Assert.Equal("Job 11", result.Items[0].Title);
+        Assert.Equal("Job 20", result.Items[^1].Title);
+        Assert.Equal(25, result.Total);
+        Assert.Equal(3, result.TotalPages);
+        Assert.Equal(2, result.Page);
+        Assert.Equal(10, result.PageSize);
+    }
+
+    [Fact]
+    public async Task SearchJobsAsync_DefaultsPageSizeToTwelve()
+    {
+        _jobProvider
+            .Setup(provider => provider.SearchJobsAsync(It.IsAny<JobSearchRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildJobs(25));
+
+        var result = await CreateService().SearchJobsAsync(new JobSearchRequest { Keyword = "", Page = "1" });
+
+        Assert.Equal(12, result.Items.Count);
+        Assert.Equal(3, result.TotalPages);
+    }
+
+    [Fact]
+    public async Task SearchJobsAsync_ClampsInvalidPageToOne()
+    {
+        _jobProvider
+            .Setup(provider => provider.SearchJobsAsync(It.IsAny<JobSearchRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildJobs(5));
+
+        var result = await CreateService().SearchJobsAsync(new JobSearchRequest { Keyword = "", Page = "0" });
+
+        Assert.Equal(1, result.Page);
+        Assert.Equal(5, result.Items.Count);
+    }
+
+    [Fact]
+    public async Task SearchJobsAsync_EmptyFeed_ReturnsEmptyPage()
+    {
+        _jobProvider
+            .Setup(provider => provider.SearchJobsAsync(It.IsAny<JobSearchRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<JobResponse>());
+
+        var result = await CreateService().SearchJobsAsync(new JobSearchRequest { Keyword = "", Page = "1", PageSize = 6 });
+
+        Assert.Empty(result.Items);
+        Assert.Equal(0, result.Total);
+        Assert.Equal(1, result.TotalPages);
+    }
+
     [Fact]
     public async Task GetSavedJobsAsync_MapsJobs()
     {
