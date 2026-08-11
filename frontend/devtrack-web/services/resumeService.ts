@@ -69,13 +69,22 @@ function getToken() {
 }
 
 export async function getResumeInfo() {
-  const response = await apiClient.get<ApiResponse<ResumeInfo>>("/profile/resume/info");
+  try {
+    const response = await apiClient.get<ApiResponse<ResumeInfo>>(
+      "/profile/resume/info",
+    );
 
-  if (!response.success) {
+    if (!response.success) {
+      return null;
+    }
+
+    return response.data;
+  } catch {
+    // A missing resume is the normal state (backend responds 404 with
+    // "No resume on file"), and this info is optional — it must never block
+    // the applications list or any other page from loading.
     return null;
   }
-
-  return response.data;
 }
 
 export async function uploadResume(file: File) {

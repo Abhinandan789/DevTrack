@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using DevTrack.Application.DTOs.Jobs;
 using DevTrack.Application.Interfaces;
+using DevTrack.Application.Services.Jobs;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -117,27 +118,22 @@ public class AdzunaApiProvider : IJobProvider
         return new JobResponse
         {
             Id = RemoteJobsApiProvider.CreateDeterministicGuid($"{SourceName}:{job.Id}"),
-            Title = job.Title ?? string.Empty,
-            Company = job.Company?.DisplayName ?? string.Empty,
-            Location = string.Join(", ", job.Location?.Area ?? new List<string>()),
+            Title = JobTextCleaner.CleanField(job.Title),
+            Company = JobTextCleaner.CleanField(job.Company?.DisplayName),
+            Location = JobTextCleaner.CleanField(string.Join(", ", job.Location?.Area ?? new List<string>())),
             Url = job.RedirectUrl ?? string.Empty,
             Source = SourceName,
             Salary = salary,
             PostedDate = job.Created,
-            Description = StripHtml(job.Description ?? string.Empty),
-            Category = job.Category?.Label ?? string.Empty,
-            Tags = job.Category is null ? new List<string>() : [job.Category.Label ?? string.Empty]
+            Description = JobTextCleaner.CleanDescription(job.Description),
+            Category = JobTextCleaner.CleanField(job.Category?.Label),
+            Tags = job.Category is null ? new List<string>() : [JobTextCleaner.CleanField(job.Category.Label)]
         };
     }
 
     private static string FormatSalary(double value)
     {
         return value >= 1000 ? $"{value / 1000:0.#}k" : value.ToString("0");
-    }
-
-    private static string StripHtml(string html)
-    {
-        return System.Text.RegularExpressions.Regex.Replace(html, "<.*?>", " ");
     }
 
     private sealed class AdzunaResponse

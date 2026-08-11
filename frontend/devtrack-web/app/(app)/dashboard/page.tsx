@@ -103,7 +103,7 @@ function buildStatusBreakdownSkeleton() {
     getApplicationStatusMeta(3),
     getApplicationStatusMeta(2),
   ].map((meta, index) => ({
-    meta,
+    meta: { ...meta, barClassName: "bg-slate-200" },
     count: 0,
     width: `${58 - index * 10}%`,
   }));
@@ -430,7 +430,7 @@ export default function DashboardPage() {
                 </div>
                 <div className="h-2.5 rounded-full bg-slate-100">
                   <div
-                    className={`h-2.5 rounded-full ${item.meta.badgeClassName.split(" ")[0]}`}
+                    className={`h-2.5 rounded-full ${item.meta.barClassName}`}
                     style={{ width: item.width }}
                   />
                 </div>

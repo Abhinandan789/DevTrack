@@ -34,26 +34,31 @@ export const applicationStatusOptions: Array<{
   value: ApplicationStatus;
   label: string;
   badgeClassName: string;
+  barClassName: string;
 }> = [
   {
     value: 0,
     label: "Applied",
     badgeClassName: "bg-slate-100 text-slate-600",
+    barClassName: "bg-blue-500",
   },
   {
     value: 1,
     label: "Interview",
     badgeClassName: "bg-blue-50 text-blue-700",
+    barClassName: "bg-amber-500",
   },
   {
     value: 2,
     label: "Rejected",
     badgeClassName: "bg-rose-50 text-rose-700",
+    barClassName: "bg-rose-500",
   },
   {
     value: 3,
     label: "Offer",
     badgeClassName: "bg-emerald-50 text-emerald-700",
+    barClassName: "bg-emerald-500",
   },
 ];
 

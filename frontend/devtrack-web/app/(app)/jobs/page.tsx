@@ -44,15 +44,180 @@ const filterChips = ["Frontend", "Backend", "DevOps", "Full Stack", "Data"];
 const pageSize = 6;
 const defaultKeyword = "";
 
-function stripHtml(value?: string) {
+/** CP1252 code points (0x80–0x9F) that don't equal their raw byte value. */
+const CP1252_SPECIAL_BYTES: Record<string, number> = {
+  "\u20ac": 0x80,
+  "\u201a": 0x82,
+  "\u0192": 0x83,
+  "\u201e": 0x84,
+  "\u2026": 0x85,
+  "\u2020": 0x86,
+  "\u2021": 0x87,
+  "\u02c6": 0x88,
+  "\u2030": 0x89,
+  "\u0160": 0x8a,
+  "\u2039": 0x8b,
+  "\u0152": 0x8c,
+  "\u017d": 0x8e,
+  "\u2018": 0x91,
+  "\u2019": 0x92,
+  "\u201c": 0x93,
+  "\u201d": 0x94,
+  "\u2022": 0x95,
+  "\u2013": 0x96,
+  "\u2014": 0x97,
+  "\u02dc": 0x98,
+  "\u2122": 0x99,
+  "\u0161": 0x9a,
+  "\u203a": 0x9b,
+  "\u0153": 0x9c,
+  "\u017e": 0x9e,
+  "\u0178": 0x9f,
+};
+
+/**
+ * Reverses the classic "UTF-8 bytes decoded as CP1252" mojibake, e.g.
+ * "Itâ€™s" → "It's". Only fires on a strong signature so legit text
+ * (French "café", salaries "€60k") is never touched.
+ */
+function fixMojibake(value: string) {
+  if (!value.includes("Ã") && !value.includes("â€")) {
+    return value;
+  }
+
+  const bytes: number[] = [];
+
+  for (const ch of value) {
+    const code = ch.codePointAt(0) ?? 0;
+
+    if (code < 0x80) {
+      bytes.push(code);
+      continue;
+    }
+
+    const special = CP1252_SPECIAL_BYTES[ch];
+    if (special !== undefined) {
+      bytes.push(special);
+      continue;
+    }
+
+    if (code <= 0xff) {
+      bytes.push(code);
+      continue;
+    }
+
+    // A character with no byte mapping — this is not the misdecode pattern.
+    return value;
+  }
+
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(
+      Uint8Array.from(bytes),
+    );
+  } catch {
+    return value;
+  }
+}
+
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  ndash: "–",
+  mdash: "—",
+  lsquo: "'",
+  rsquo: "'",
+  ldquo: "“",
+  rdquo: "”",
+  hellip: "…",
+  bull: "•",
+  copy: "©",
+  reg: "®",
+  trade: "™",
+  euro: "€",
+};
+
+const HTML_ENTITY_RE = /&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g;
+
+function decodeHtmlEntities(value: string) {
+  return value.replace(HTML_ENTITY_RE, (match, entity: string) => {
+    if (entity[0] === "#") {
+      const code =
+        entity[1] === "x" || entity[1] === "X"
+          ? Number.parseInt(entity.slice(2), 16)
+          : Number.parseInt(entity.slice(1), 10);
+
+      if (Number.isNaN(code)) {
+        return match;
+      }
+
+      try {
+        return String.fromCodePoint(code);
+      } catch {
+        return match;
+      }
+    }
+
+    return NAMED_HTML_ENTITIES[entity] ?? match;
+  });
+}
+
+/** Clean long text (descriptions): tags, markdown markers, entities, mojibake. */
+function stripHtml(value?: string | null) {
   if (!value) {
     return "";
   }
 
-  return value
-    .replace(/<[^>]*>/g, " ")
+  return fixMojibake(
+    decodeHtmlEntities(
+      value
+        .replace(/<[^>]*>/g, " ")
+        .replace(/\*\*|__|~~/g, "")
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1"),
+    ),
+  )
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/** Clean short fields (title, company, location, tags): entities + mojibake. */
+function cleanField(value?: string | null) {
+  if (!value) {
+    return "";
+  }
+
+  return fixMojibake(decodeHtmlEntities(value)).replace(/\s+/g, " ").trim();
+}
+
+/** Page numbers for the pager, with ellipses when the range is large. */
+function getPaginationItems(
+  current: number,
+  total: number,
+): Array<number | "ellipsis"> {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, index) => index + 1);
+  }
+
+  const candidates = new Set([1, total, current - 1, current, current + 1]);
+  const pages = [...candidates]
+    .filter((page) => page >= 1 && page <= total)
+    .sort((left, right) => left - right);
+
+  const items: Array<number | "ellipsis"> = [];
+  let previous = 0;
+
+  for (const page of pages) {
+    if (page - previous > 1) {
+      items.push("ellipsis");
+    }
+    items.push(page);
+    previous = page;
+  }
+
+  return items;
 }
 
 function formatPostedDate(value?: string | null) {
@@ -104,7 +269,7 @@ export default function JobsPage() {
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [appliedIds, setAppliedIds] = useState<string[]>([]);
   const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
-  const [visibleCount, setVisibleCount] = useState(pageSize);
+  const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -123,10 +288,14 @@ export default function JobsPage() {
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
   const appliedSet = useMemo(() => new Set(appliedIds), [appliedIds]);
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const totalPages = Math.max(1, Math.ceil(jobs.length / pageSize));
   const visibleJobs = useMemo(
-    () => jobs.slice(0, visibleCount),
-    [jobs, visibleCount],
+    () => jobs.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [jobs, currentPage],
   );
+
+  const firstVisibleIndex = (currentPage - 1) * pageSize;
+  const lastVisibleIndex = Math.min(firstVisibleIndex + pageSize, jobs.length);
 
   const applyNote = useCallback((job: Job) => {
     const profileData = loadProfile();
@@ -161,7 +330,7 @@ export default function JobsPage() {
     try {
       const jobResults = await getJobs(nextKeyword, "1", nextTechOnly);
       setJobs(jobResults);
-      setVisibleCount(pageSize);
+      setCurrentPage(1);
       setSelectedIds([]);
 
       if (includeMeta) {
@@ -199,6 +368,17 @@ export default function JobsPage() {
   async function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await loadJobs(keyword, techOnly);
+  }
+
+  function handlePageChange(nextPage: number) {
+    if (nextPage < 1 || nextPage > totalPages) {
+      return;
+    }
+
+    setCurrentPage(nextPage);
+    document
+      .getElementById("jobs-grid")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function handleTechToggle(next: boolean) {
@@ -812,7 +992,7 @@ export default function JobsPage() {
         </Card>
       ) : null}
 
-      <section className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+      <section id="jobs-grid" className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
         {isLoading
           ? Array.from({ length: 6 }).map((_, index) => (
               <JobSkeletonCard key={index} />
@@ -824,6 +1004,9 @@ export default function JobsPage() {
               const isPending = pendingIds.includes(job.id);
               const isSelected = selectedSet.has(job.id);
               const description = stripHtml(job.description);
+              const company = cleanField(job.company);
+              const title = cleanField(job.title);
+              const location = cleanField(job.location);
 
               return (
                 <Card
@@ -836,7 +1019,7 @@ export default function JobsPage() {
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
-                          {job.location}
+                          {location || "Location unknown"}
                         </span>
                         {job.source ? (
                           <span className="inline-flex rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-600">
@@ -860,15 +1043,15 @@ export default function JobsPage() {
                         rel="noreferrer"
                         className="mt-3 block text-lg font-semibold text-slate-950 transition hover:text-blue-700 sm:text-xl"
                       >
-                        {job.title}
+                        {title || "Untitled role"}
                       </a>
                       <p className="mt-1 text-sm font-medium text-slate-500">
-                        {job.company}
+                        {company || "Unknown company"}
                       </p>
                     </div>
                     <div className="flex flex-col items-end gap-2">
                       <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-sm font-semibold text-blue-700">
-                        {job.company.charAt(0)}
+                        {(company || "U").charAt(0)}
                       </div>
                       <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-500">
                         <input
@@ -895,17 +1078,16 @@ export default function JobsPage() {
                           key={tag}
                           className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500"
                         >
-                          {tag}
+                          {cleanField(tag)}
                         </span>
                       ))}
                     </div>
                   ) : null}
 
                   <div className="mt-4 flex-1 rounded-[18px] bg-slate-50/85 p-3.5">
-                    <p className="text-sm leading-6 text-slate-600">
-                      {description
-                        ? description.slice(0, 220)
-                        : `${job.title} at ${job.company} is open for candidates based in ${job.location}. Open the external listing to review the full requirements and application steps.`}
+                    <p className="line-clamp-4 text-sm leading-6 text-slate-600">
+                      {description ||
+                        `${title || job.title} at ${company || job.company} is open for candidates based in ${location || job.location || "a remote"} location. Open the external listing to review the full requirements and application steps.`}
                     </p>
                   </div>
 
@@ -977,25 +1159,60 @@ export default function JobsPage() {
 
       {!isLoading && jobs.length > 0 ? (
         <Card className="bg-white/80">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <p className="text-sm font-medium text-slate-700">
-                Showing {visibleJobs.length} of {jobs.length} jobs
+                Showing {firstVisibleIndex + 1}–{lastVisibleIndex} of {jobs.length} jobs
               </p>
               <p className="text-xs text-slate-400">
-                Load more results when you want to scan deeper into the current list.
+                Page {currentPage} of {totalPages} — use the tabs to scan through the
+                current list.
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="primary"
-                disabled={isRefreshing || visibleCount >= jobs.length}
-                onClick={() =>
-                  setVisibleCount((current) => Math.min(current + pageSize, jobs.length))
-                }
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="Previous page"
+                onClick={() => handlePageChange(currentPage - 1)}
+                disabled={currentPage === 1}
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm text-slate-600 transition hover:border-blue-300 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {visibleCount >= jobs.length ? "All jobs loaded" : "Load More"}
-              </Button>
+                ←
+              </button>
+              {getPaginationItems(currentPage, totalPages).map((item, index) =>
+                item === "ellipsis" ? (
+                  <span
+                    key={`ellipsis-${index}`}
+                    className="px-1.5 text-sm text-slate-400"
+                  >
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-label={`Go to page ${item}`}
+                    aria-current={item === currentPage ? "page" : undefined}
+                    onClick={() => handlePageChange(item)}
+                    className={`flex h-9 w-9 items-center justify-center rounded-xl text-sm font-medium transition ${
+                      item === currentPage
+                        ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30"
+                        : "border border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-blue-700"
+                    }`}
+                  >
+                    {item}
+                  </button>
+                ),
+              )}
+              <button
+                type="button"
+                aria-label="Next page"
+                onClick={() => handlePageChange(currentPage + 1)}
+                disabled={currentPage === totalPages}
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm text-slate-600 transition hover:border-blue-300 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                →
+              </button>
             </div>
           </div>
         </Card>

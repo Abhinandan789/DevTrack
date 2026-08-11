@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using DevTrack.Application.DTOs.Jobs;
 using DevTrack.Application.Interfaces;
+using DevTrack.Application.Services.Jobs;
 
 namespace DevTrack.Infrastructure.Services.Jobs;
 
@@ -93,16 +94,16 @@ public class RemoteJobsApiProvider : IJobProvider
         return new JobResponse
         {
             Id = CreateDeterministicGuid($"{SourceName}:{job.Id}"),
-            Title = job.Title ?? string.Empty,
-            Company = job.CompanyName ?? string.Empty,
-            Location = job.CandidateRequiredLocation ?? string.Empty,
+            Title = JobTextCleaner.CleanField(job.Title),
+            Company = JobTextCleaner.CleanField(job.CompanyName),
+            Location = JobTextCleaner.CleanField(job.CandidateRequiredLocation),
             Url = job.Url ?? string.Empty,
             Source = SourceName,
-            Salary = job.Salary ?? string.Empty,
-            Tags = tags,
+            Salary = JobTextCleaner.CleanField(job.Salary),
+            Tags = tags.Select(JobTextCleaner.CleanField).Where(tag => tag.Length > 0).ToList(),
             PostedDate = job.PublicationDate,
-            Description = job.Description ?? string.Empty,
-            Category = job.Category ?? string.Empty
+            Description = JobTextCleaner.CleanDescription(job.Description),
+            Category = JobTextCleaner.CleanField(job.Category)
         };
     }
 

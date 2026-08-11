@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using DevTrack.Application.DTOs.Jobs;
 using DevTrack.Application.Interfaces;
+using DevTrack.Application.Services.Jobs;
 
 namespace DevTrack.Infrastructure.Services.Jobs;
 
@@ -78,17 +79,20 @@ public class ArbeitnowApiProvider : IJobProvider
         return new JobResponse
         {
             Id = RemoteJobsApiProvider.CreateDeterministicGuid($"{SourceName}:{job.Slug}"),
-            Title = job.Title ?? string.Empty,
-            Company = job.CompanyName ?? string.Empty,
+            Title = JobTextCleaner.CleanField(job.Title),
+            Company = JobTextCleaner.CleanField(job.CompanyName),
             Location = string.IsNullOrWhiteSpace(job.Location)
                 ? (job.Remote ? "Remote" : "Not specified")
-                : job.Location,
+                : JobTextCleaner.CleanField(job.Location),
             Url = job.Url ?? string.Empty,
             Source = SourceName,
-            Salary = job.Salary ?? string.Empty,
-            Tags = job.Tags ?? new List<string>(),
+            Salary = JobTextCleaner.CleanField(job.Salary),
+            Tags = (job.Tags ?? new List<string>())
+                .Select(JobTextCleaner.CleanField)
+                .Where(tag => tag.Length > 0)
+                .ToList(),
             PostedDate = job.CreatedAt,
-            Description = job.Description ?? string.Empty,
+            Description = JobTextCleaner.CleanDescription(job.Description),
             // Leave Category empty: the tech-only filter already inspects title
             // and tags, so hard-coding "Tech" here would pass every Arbeitnow
             // job (including non-tech roles) through the techOnly toggle.
