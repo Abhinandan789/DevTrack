@@ -3,11 +3,22 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { useApplications } from "@/components/applications-provider";
-import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import {
+  CalendarIcon,
+  CloseIcon,
+  DownloadIcon,
+  FileTextIcon,
+  KanbanIcon,
+  LayersIcon,
+  MailIcon,
+  TableIcon,
+  TrashIcon,
+} from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast-provider";
+import { useAuth } from "@/hooks/useAuth";
 import {
   applicationStatusOptions,
   deleteApplication,
@@ -16,17 +27,21 @@ import {
   type ApplicationStatus,
   updateStatus,
 } from "@/services/applicationService";
+import { sendTestEmail } from "@/services/notificationService";
 import {
   fetchProfile,
   loadProfile,
   type JobSeekerProfile,
 } from "@/services/profileService";
-import { sendTestEmail } from "@/services/notificationService";
-import { downloadResume, getResumeInfo, type ResumeInfo } from "@/services/resumeService";
+import {
+  downloadResume,
+  getResumeInfo,
+  type ResumeInfo,
+} from "@/services/resumeService";
 import { formatDateOnly, toDateOnlyInput } from "@/utils/date";
 
-const pageSize = 4;
 const followUpAfterDays = 7;
+const boardColumns: ApplicationStatus[] = [0, 1, 3, 2];
 
 function formatAppliedAt(appliedAt: string) {
   return new Intl.DateTimeFormat("en", {
@@ -34,14 +49,6 @@ function formatAppliedAt(appliedAt: string) {
     day: "numeric",
     year: "numeric",
   }).format(new Date(appliedAt));
-}
-
-function formatInterviewDate(interviewDate: string) {
-  return formatDateOnly(interviewDate);
-}
-
-function toDateInputValue(value?: string | null) {
-  return toDateOnlyInput(value);
 }
 
 function daysSince(dateValue: string) {
@@ -64,44 +71,77 @@ function buildFollowUpMailto(application: Application, profile: JobSeekerProfile
   return `mailto:?subject=${subject}&body=${body}`;
 }
 
-function ApplicationSkeletonCard() {
-  return (
-    <Card className="animate-pulse">
-      <div className="space-y-4">
-        <div className="h-4 w-24 rounded-full bg-slate-200" />
-        <div className="h-7 w-2/3 rounded-full bg-slate-200" />
-        <div className="h-4 w-1/2 rounded-full bg-slate-200" />
-        <div className="h-20 rounded-[20px] bg-slate-100" />
-        <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-          <div className="h-11 rounded-xl bg-slate-200" />
-          <div className="h-11 rounded-xl bg-slate-200" />
-        </div>
-      </div>
-    </Card>
-  );
-}
-
 export default function ApplicationsPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
   const {
     applications,
     setApplications,
-    isLoading: isApplicationsLoading,
+    isLoading,
     error: applicationsError,
     refreshApplications,
   } = useApplications();
-  const [visibleCount, setVisibleCount] = useState(pageSize);
+
+  const [viewMode, setViewMode] = useState<"table" | "board">("table");
+  const [statusFilter, setStatusFilter] = useState<ApplicationStatus | "all">("all");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dropColumn, setDropColumn] = useState<ApplicationStatus | null>(null);
+
   const [localError, setError] = useState("");
-  const isLoading = isApplicationsLoading;
   const error = localError || applicationsError;
   const [updatingIds, setUpdatingIds] = useState<string[]>([]);
   const [deletingIds, setDeletingIds] = useState<string[]>([]);
-  const [draftStatuses, setDraftStatuses] = useState<Record<string, ApplicationStatus>>({});
-  const [interviewDates, setInterviewDates] = useState<Record<string, string>>({});
+  const [draftStatus, setDraftStatus] = useState<ApplicationStatus>(0);
+  const [draftInterviewDate, setDraftInterviewDate] = useState("");
+  const [draftNotes, setDraftNotes] = useState("");
   const [isSendingTest, setIsSendingTest] = useState(false);
   const [resumeInfo, setResumeInfo] = useState<ResumeInfo | null>(null);
   const [profile, setProfile] = useState<JobSeekerProfile>(() => loadProfile(user?.id));
+
+  const selectedApplication = useMemo(
+    () => applications.find((item) => item.id === selectedId) ?? null,
+    [applications, selectedId],
+  );
+
+  // Sync draft drawer inputs when selected application changes.
+  useEffect(() => {
+    if (!selectedApplication) {
+      return;
+    }
+    setDraftStatus(selectedApplication.status);
+    setDraftInterviewDate(toDateOnlyInput(selectedApplication.interviewDate));
+    setDraftNotes(selectedApplication.notes ?? "");
+  }, [selectedApplication]);
+
+  // Pre-select first application on desktop table load if none selected.
+  useEffect(() => {
+    if (!selectedId && applications.length > 0 && viewMode === "table") {
+      if (typeof window !== "undefined" && window.innerWidth >= 1280) {
+        setSelectedId(applications[0].id);
+      }
+    }
+  }, [applications, selectedId, viewMode]);
+
+  useEffect(() => {
+    void getResumeInfo()
+      .then(setResumeInfo)
+      .catch(() => {
+        // Optional metadata.
+      });
+    void fetchProfile(user?.id)
+      .then(setProfile)
+      .catch(() => {
+        // Fallback to cached profile.
+      });
+  }, [user?.id]);
+
+  const filteredApplications = useMemo(() => {
+    if (statusFilter === "all") {
+      return applications;
+    }
+    return applications.filter((item) => item.status === statusFilter);
+  }, [applications, statusFilter]);
 
   const pipelineStats = useMemo(
     () =>
@@ -110,11 +150,6 @@ export default function ApplicationsPage() {
         count: applications.filter((item) => item.status === option.value).length,
       })),
     [applications],
-  );
-
-  const visibleApplications = useMemo(
-    () => applications.slice(0, visibleCount),
-    [applications, visibleCount],
   );
 
   const followUpCount = useMemo(
@@ -126,29 +161,22 @@ export default function ApplicationsPage() {
     [applications],
   );
 
-  async function loadApplications() {
-    setError("");
+  const hasPendingChanges = useMemo(() => {
+    if (!selectedApplication) {
+      return false;
+    }
+    return (
+      draftStatus !== selectedApplication.status ||
+      toDateOnlyInput(selectedApplication.interviewDate) !== draftInterviewDate ||
+      (selectedApplication.notes ?? "") !== draftNotes
+    );
+  }, [draftInterviewDate, draftNotes, draftStatus, selectedApplication]);
 
+  async function handleRetry() {
+    setError("");
     try {
-      const [nextApplications, resume] = await Promise.all([
-        refreshApplications(),
-        getResumeInfo(),
-      ]);
+      const [, resume] = await Promise.all([refreshApplications(), getResumeInfo()]);
       setResumeInfo(resume);
-      setDraftStatuses(
-        Object.fromEntries(
-          nextApplications.map((application) => [application.id, application.status]),
-        ),
-      );
-      setInterviewDates(
-        Object.fromEntries(
-          nextApplications.map((application) => [
-            application.id,
-            toDateInputValue(application.interviewDate),
-          ]),
-        ),
-      );
-      setVisibleCount(pageSize);
     } catch (loadError) {
       setError(
         loadError instanceof Error
@@ -158,38 +186,11 @@ export default function ApplicationsPage() {
     }
   }
 
-  useEffect(() => {
-    void getResumeInfo()
-      .then(setResumeInfo)
-      .catch(() => {
-        // Non-blocking: resume metadata is optional on the applications page.
-      });
-    void fetchProfile(user?.id)
-      .then(setProfile)
-      .catch(() => {
-        // Non-blocking: fall back to cached profile for follow-up drafts.
-      });
-  }, [user?.id]);
-
-  useEffect(() => {
-    setDraftStatuses(
-      Object.fromEntries(
-        applications.map((application) => [application.id, application.status]),
-      ),
-    );
-    setInterviewDates(
-      Object.fromEntries(
-        applications.map((application) => [
-          application.id,
-          toDateInputValue(application.interviewDate),
-        ]),
-      ),
-    );
-  }, [applications]);
-
-  async function handleStatusChange(
+  async function persistApplicationUpdate(
     application: Application,
     nextStatus: ApplicationStatus,
+    nextInterviewDate: string | null,
+    nextNotes: string | null,
   ) {
     setUpdatingIds((current) => [...current, application.id]);
 
@@ -197,32 +198,23 @@ export default function ApplicationsPage() {
       const updated = await updateStatus(
         application.id,
         nextStatus,
-        nextStatus === 1 ? (interviewDates[application.id] || null) : null,
-        application.notes ?? undefined,
+        nextStatus === 1 ? nextInterviewDate || null : null,
+        nextNotes ?? undefined,
       );
 
       setApplications((current) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
       );
-      setDraftStatuses((current) => ({
-        ...current,
-        [application.id]: updated.status,
-      }));
-      setInterviewDates((current) => ({
-        ...current,
-        [application.id]: toDateInputValue(updated.interviewDate),
-      }));
       showToast({
         title: "Application updated",
-        description: `${application.title} is now marked as ${getApplicationStatusMeta(nextStatus).label.toLowerCase()}.`,
+        description: `${application.company} moved to ${getApplicationStatusMeta(nextStatus).label}.`,
         variant: "success",
       });
     } catch (updateError) {
       const nextError =
         updateError instanceof Error
           ? updateError.message
-          : "Unable to update application status.";
-
+          : "Unable to update application.";
       setError(nextError);
       showToast({
         title: "Update failed",
@@ -240,6 +232,9 @@ export default function ApplicationsPage() {
     try {
       await deleteApplication(applicationId);
       setApplications((current) => current.filter((item) => item.id !== applicationId));
+      if (selectedId === applicationId) {
+        setSelectedId(null);
+      }
       showToast({
         title: "Application deleted",
         description: "The tracking entry was removed.",
@@ -250,7 +245,6 @@ export default function ApplicationsPage() {
         deleteError instanceof Error
           ? deleteError.message
           : "Unable to delete application.";
-
       setError(nextError);
       showToast({
         title: "Delete failed",
@@ -262,376 +256,655 @@ export default function ApplicationsPage() {
     }
   }
 
-  return (
-    <div className="space-y-5">
-      <Card className="bg-gradient-to-br from-white to-slate-50">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="text-2xl font-semibold text-slate-950">Applications</h2>
-            <p className="mt-2 max-w-2xl text-sm text-slate-500">
-              Track each role after you apply externally, update statuses, and keep
-              notes in one place.
+  function handleSendTestEmail() {
+    setIsSendingTest(true);
+    void sendTestEmail()
+      .then(() =>
+        showToast({
+          title: "Test email sent",
+          description: "Check your inbox — reminders are live.",
+          variant: "success",
+        }),
+      )
+      .catch((testError: unknown) => {
+        const message =
+          testError instanceof Error
+            ? testError.message
+            : "Unable to send test email.";
+        showToast({
+          title: "Test email failed",
+          description: message,
+          variant: "error",
+        });
+      })
+      .finally(() => setIsSendingTest(false));
+  }
+
+  function handleDrop(targetStatus: ApplicationStatus) {
+    setDropColumn(null);
+    if (!draggedId) {
+      return;
+    }
+    const app = applications.find((item) => item.id === draggedId);
+    setDraggedId(null);
+    if (!app || app.status === targetStatus) {
+      return;
+    }
+    void persistApplicationUpdate(
+      app,
+      targetStatus,
+      targetStatus === 1 ? toDateOnlyInput(app.interviewDate) || null : null,
+      app.notes ?? null,
+    );
+  }
+
+  function renderDrawer(app: Application) {
+    const isUpdating = updatingIds.includes(app.id);
+    const isDeleting = deletingIds.includes(app.id);
+    const needsFollowUp =
+      app.status === 0 && daysSince(app.appliedAt) >= followUpAfterDays;
+
+    return (
+      <div className="flex h-full flex-col">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] p-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-sm font-semibold text-[var(--text-primary)]">
+                {app.company.charAt(0)}
+              </span>
+              <div className="min-w-0">
+                <h3 className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                  {app.company}
+                </h3>
+                <p className="truncate text-xs text-[var(--text-secondary)]">
+                  {app.title}
+                </p>
+              </div>
+            </div>
+            <p className="mt-2.5 text-[11px] text-[var(--text-muted)]">
+              Applied {formatAppliedAt(app.appliedAt)} · {daysSince(app.appliedAt)}d ago
             </p>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-sm text-slate-500">
-            {applications.length} tracked application
-            {applications.length === 1 ? "" : "s"}
-          </div>
+          <button
+            type="button"
+            onClick={() => setSelectedId(null)}
+            aria-label="Close detail drawer"
+            className="rounded-lg p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+          >
+            <CloseIcon className="h-4 w-4" />
+          </button>
         </div>
-      </Card>
+
+        <div className="flex-1 space-y-4 overflow-y-auto p-4">
+          {needsFollowUp ? (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--amber-border)] bg-[var(--amber-soft)] p-3">
+              <div>
+                <p className="text-xs font-semibold text-[var(--amber)]">
+                  Follow-up due
+                </p>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  {daysSince(app.appliedAt)} days without a reply
+                </p>
+              </div>
+              <a
+                href={buildFollowUpMailto(app, profile)}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--amber-border)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--amber)] transition hover:opacity-90"
+              >
+                <MailIcon className="h-3.5 w-3.5" />
+                Nudge
+              </a>
+            </div>
+          ) : null}
+
+          {/* Stage chips */}
+          <div>
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
+              Stage
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {applicationStatusOptions.map((option) => {
+                const isSelected = draftStatus === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    disabled={isUpdating || isDeleting}
+                    onClick={() => {
+                      setDraftStatus(option.value);
+                      if (option.value !== 1) {
+                        setDraftInterviewDate("");
+                      }
+                    }}
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition ${
+                      isSelected
+                        ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <span className={`h-2 w-2 rounded-full ${option.dotColor}`} />
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Interview date (date-only All day) */}
+          {draftStatus === 1 ? (
+            <div>
+              <label
+                htmlFor="drawer-interview-date"
+                className="mb-1.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <CalendarIcon className="h-3.5 w-3.5 text-[var(--amber)]" />
+                  Interview date
+                </span>
+                <span className="rounded bg-[var(--amber-soft)] px-1.5 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-[var(--amber)]">
+                  All day
+                </span>
+              </label>
+              <input
+                id="drawer-interview-date"
+                type="date"
+                value={draftInterviewDate}
+                onChange={(event) => setDraftInterviewDate(event.target.value)}
+                disabled={isUpdating || isDeleting}
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]"
+              />
+            </div>
+          ) : null}
+
+          {/* Notes */}
+          <div>
+            <label
+              htmlFor="drawer-notes"
+              className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]"
+            >
+              Notes
+            </label>
+            <textarea
+              id="drawer-notes"
+              rows={5}
+              value={draftNotes}
+              onChange={(event) => setDraftNotes(event.target.value)}
+              disabled={isUpdating || isDeleting}
+              placeholder="Interviewer names, prep topics, follow-up dates..."
+              className="w-full resize-y rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3 py-2 text-xs leading-5 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]"
+            />
+          </div>
+
+          {/* Resume download pill */}
+          {resumeInfo ? (
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                Resume on file
+              </p>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                  <FileTextIcon className="h-3.5 w-3.5 text-[var(--emerald)]" />
+                  <span className="truncate">{resumeInfo.resumeFileName}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void downloadResume(resumeInfo.resumeFileName)
+                      .then(() =>
+                        showToast({
+                          title: "Download started",
+                          description: `${resumeInfo.resumeFileName} is downloading.`,
+                          variant: "success",
+                        }),
+                      )
+                      .catch((downloadError: unknown) => {
+                        const message =
+                          downloadError instanceof Error
+                            ? downloadError.message
+                            : "Unable to download resume.";
+                        showToast({
+                          title: "Download failed",
+                          description: message,
+                          variant: "error",
+                        });
+                      });
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                >
+                  <DownloadIcon className="h-3 w-3" />
+                  Download
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-3.5">
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => void handleDelete(app.id)}
+            disabled={isDeleting || isUpdating}
+          >
+            <TrashIcon className="h-3.5 w-3.5" />
+            {isDeleting ? "Deleting..." : "Delete"}
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={isUpdating || isDeleting || !hasPendingChanges}
+            onClick={() =>
+              void persistApplicationUpdate(
+                app,
+                draftStatus,
+                draftStatus === 1 ? draftInterviewDate || null : null,
+                draftNotes,
+              )
+            }
+          >
+            {isUpdating ? "Saving..." : "Save changes"}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Bold Page Title + Top Toolbar: View switcher + Actions */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h2 className="font-display text-3xl font-extrabold tracking-[-0.035em] text-[var(--text-primary)]">
+            Your pipeline
+            <span className="text-[var(--emerald-solid)]">.</span>
+          </h2>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            {isLoading
+              ? "Loading applications..."
+              : `${applications.length} tracked ${applications.length === 1 ? "application" : "applications"}${followUpCount > 0 ? ` · ${followUpCount} follow-up${followUpCount === 1 ? "" : "s"} due` : ""}`}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Table | Board switcher */}
+          <div className="inline-flex rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                viewMode === "table"
+                  ? "bg-[var(--cta-bg)] text-[var(--cta-fg)] shadow-sm"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <TableIcon className="h-3.5 w-3.5" />
+              Table
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("board")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                viewMode === "board"
+                  ? "bg-[var(--cta-bg)] text-[var(--cta-fg)] shadow-sm"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <KanbanIcon className="h-3.5 w-3.5" />
+              Board
+            </button>
+          </div>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleSendTestEmail}
+            disabled={isSendingTest}
+          >
+            <MailIcon className="h-3.5 w-3.5" />
+            {isSendingTest ? "Sending..." : "Send reminder test"}
+          </Button>
+        </div>
+      </div>
+
+      {/* Filter pills (Table view) */}
+      {viewMode === "table" ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setStatusFilter("all")}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+              statusFilter === "all"
+                ? "border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            }`}
+          >
+            All
+            <span className="tabular-nums opacity-75">
+              {isLoading ? "…" : applications.length}
+            </span>
+          </button>
+          {pipelineStats.map((stat) => (
+            <button
+              key={stat.value}
+              type="button"
+              onClick={() => setStatusFilter(stat.value)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                statusFilter === stat.value
+                  ? "border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${stat.dotColor}`} />
+              {stat.label}
+              <span className="tabular-nums opacity-75">
+                {isLoading ? "…" : stat.count}
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {error ? (
-        <Card className="border-red-100 bg-red-50/80">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <Card className="border-[var(--rose-border)] bg-[var(--rose-soft)]">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h3 className="text-lg font-semibold text-red-700">
+              <h3 className="text-sm font-semibold text-[var(--rose)]">
                 Unable to load application data
               </h3>
-              <p className="mt-1 text-sm text-red-600">{error}</p>
+              <p className="mt-0.5 text-xs text-[var(--rose)] opacity-90">{error}</p>
             </div>
-            <Button variant="secondary" onClick={() => void loadApplications()}>
+            <Button variant="secondary" size="sm" onClick={() => void handleRetry()}>
               Try again
             </Button>
           </div>
         </Card>
       ) : null}
 
-      <Card className="border-slate-200 bg-white/70">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h3 className="text-base font-semibold text-slate-900">
-              Email reminders
-            </h3>
-            <p className="mt-1 max-w-2xl text-sm text-slate-500">
-              DevTrack emails you a digest when an interview is within 48 hours
-              or an application has had no reply for 7+ days. Send a test email
-              to confirm your inbox is wired up.
-            </p>
-          </div>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setIsSendingTest(true);
-              void sendTestEmail()
-                .then(() =>
-                  showToast({
-                    title: "Test email sent",
-                    description: "Check your inbox — reminders are live.",
-                    variant: "success",
-                  }),
-                )
-                .catch((testError: unknown) => {
-                  const message =
-                    testError instanceof Error
-                      ? testError.message
-                      : "Unable to send test email.";
-                  showToast({
-                    title: "Test email failed",
-                    description: message,
-                    variant: "error",
-                  });
-                })
-                .finally(() => setIsSendingTest(false));
-            }}
-            disabled={isSendingTest}
-          >
-            {isSendingTest ? "Sending..." : "Send test email"}
-          </Button>
-        </div>
-      </Card>
+      {isLoading ? (
+        <Card className="space-y-3">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={index}
+              className="h-12 animate-pulse rounded-lg bg-[var(--bg-surface-2)]"
+            />
+          ))}
+        </Card>
+      ) : null}
 
-      {resumeInfo && !isLoading ? (
-        <Card className="border-slate-200 bg-white/70">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-lg">
-                📄
-              </div>
-              <div>
-                <h3 className="text-base font-semibold text-slate-900">
-                  Resume on file
-                </h3>
-                <p className="mt-0.5 text-sm text-slate-500">
-                  {resumeInfo.resumeFileName} · {resumeInfo.resumeContentType}
+      {!isLoading && applications.length === 0 && !error ? (
+        <EmptyState
+          icon={<LayersIcon className="h-5 w-5" />}
+          title="No applications yet"
+          description="Apply from Discover Jobs or your Saved shortlist to track stages, notes, and interviews here."
+          ctaHref="/jobs"
+          ctaLabel="Discover jobs"
+        />
+      ) : null}
+
+      {/* TABLE VIEW + DOCKED DETAIL DRAWER */}
+      {!isLoading && applications.length > 0 && viewMode === "table" ? (
+        <div
+          className={`grid gap-4 ${
+            selectedApplication ? "xl:grid-cols-[1fr_380px]" : ""
+          }`}
+        >
+          <Card padded={false} className="overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[620px] border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                    <th className="px-4 py-3">Company / Role</th>
+                    <th className="px-4 py-3">Stage</th>
+                    <th className="px-4 py-3">Applied</th>
+                    <th className="px-4 py-3">Interview</th>
+                    <th className="px-4 py-3 text-right">Notes</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {filteredApplications.map((application) => {
+                    const statusMeta = getApplicationStatusMeta(application.status);
+                    const isSelected = selectedId === application.id;
+                    const needsFollowUp =
+                      application.status === 0 &&
+                      daysSince(application.appliedAt) >= followUpAfterDays;
+
+                    return (
+                      <tr
+                        key={application.id}
+                        onClick={() => setSelectedId(application.id)}
+                        className={`cursor-pointer transition ${
+                          isSelected
+                            ? "bg-[var(--accent-soft)]"
+                            : "hover:bg-[var(--bg-hover)]"
+                        }`}
+                      >
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-3">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-xs font-semibold text-[var(--text-primary)]">
+                              {application.company.charAt(0)}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                                {application.company}
+                              </p>
+                              <p className="truncate text-xs text-[var(--text-secondary)]">
+                                {application.title}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${statusMeta.badgeClassName}`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotColor}`}
+                              />
+                              {statusMeta.label}
+                            </span>
+                            {needsFollowUp ? (
+                              <span className="rounded-full border border-[var(--amber-border)] bg-[var(--amber-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--amber)]">
+                                Nudge
+                              </span>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-xs tabular-nums text-[var(--text-secondary)]">
+                          {formatAppliedAt(application.appliedAt)}
+                        </td>
+                        <td className="px-4 py-3 text-xs">
+                          {application.status === 1 && application.interviewDate ? (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-[var(--amber-border)] bg-[var(--amber-soft)] px-2 py-0.5 font-medium text-[var(--amber)]">
+                              {formatDateOnly(application.interviewDate, {
+                                month: "short",
+                                day: "numeric",
+                              })}{" "}
+                              · All day
+                            </span>
+                          ) : (
+                            <span className="text-[var(--text-muted)]">—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right text-xs text-[var(--text-muted)]">
+                          {application.notes?.trim() ? "View" : "Add"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {filteredApplications.length === 0 ? (
+                <p className="px-4 py-10 text-center text-xs text-[var(--text-muted)]">
+                  No applications match this filter.
                 </p>
-              </div>
+              ) : null}
             </div>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                void downloadResume(resumeInfo.resumeFileName)
-                  .then(() =>
-                    showToast({
-                      title: "Download started",
-                      description: `${resumeInfo.resumeFileName} is downloading.`,
-                      variant: "success",
-                    }),
-                  )
-                  .catch((downloadError: unknown) => {
-                    const message =
-                      downloadError instanceof Error
-                        ? downloadError.message
-                        : "Unable to download resume.";
-                    showToast({
-                      title: "Download failed",
-                      description: message,
-                      variant: "error",
-                    });
-                  });
-              }}
+          </Card>
+
+          {/* Desktop docked detail drawer */}
+          {selectedApplication ? (
+            <Card
+              padded={false}
+              className="hidden h-[calc(100vh-180px)] min-h-[520px] flex-col overflow-hidden xl:sticky xl:top-20 xl:flex"
             >
-              Download resume
-            </Button>
-          </div>
-        </Card>
+              {renderDrawer(selectedApplication)}
+            </Card>
+          ) : null}
+        </div>
       ) : null}
 
-      {followUpCount > 0 && !isLoading ? (
-        <Card className="border-amber-100 bg-amber-50/70">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h3 className="text-base font-semibold text-amber-800">
-                {followUpCount} application{followUpCount === 1 ? "" : "s"} waiting
-                for a follow-up
-              </h3>
-              <p className="mt-1 text-sm text-amber-700">
-                {followUpAfterDays}+ days with no reply — a quick nudge keeps you top
-                of mind.
-              </p>
-            </div>
-            <Button
-              variant="secondary"
-              className="border-amber-200 bg-white text-amber-700 hover:bg-amber-100"
-              onClick={() =>
-                document
-                  .getElementById("follow-up-list")
-                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
-              }
-            >
-              Review now
-            </Button>
-          </div>
-        </Card>
-      ) : null}
+      {/* KANBAN BOARD VIEW */}
+      {!isLoading && applications.length > 0 && viewMode === "board" ? (
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {boardColumns.map((status) => {
+            const meta = getApplicationStatusMeta(status);
+            const columnApps = applications.filter((item) => item.status === status);
+            const isOver = dropColumn === status;
 
-      <div id="follow-up-list" className="grid gap-3 lg:grid-cols-[0.9fr_1.65fr]">
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-lg font-semibold text-slate-950">
-                Pipeline Snapshot
-              </h3>
-              <p className="text-sm text-slate-400">
-                Statuses stay consistent with the dashboard system.
-              </p>
-            </div>
-          </div>
-          <div className="mt-5 space-y-3">
-            {pipelineStats.map((item) => (
+            return (
               <div
-                key={item.label}
-                className="flex items-center justify-between rounded-2xl bg-slate-50/80 px-4 py-3"
+                key={status}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setDropColumn(status);
+                }}
+                onDragLeave={() => setDropColumn(null)}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  handleDrop(status);
+                }}
+                className={`flex min-h-[420px] flex-col rounded-xl border p-3 transition ${
+                  isOver
+                    ? "border-[var(--accent)] bg-[var(--accent-soft)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+                }`}
               >
-                <span className="text-sm font-medium text-slate-700">
-                  {item.label}
-                </span>
-                <div className="flex items-center gap-3">
-                  <span className="text-sm text-slate-400">{item.count}</span>
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${item.badgeClassName}`}
-                  >
-                    {item.label}
+                <div className="mb-3 flex items-center justify-between px-1">
+                  <span className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                    <span className={`h-2 w-2 rounded-full ${meta.dotColor}`} />
+                    {meta.label}
+                  </span>
+                  <span className="rounded-md bg-[var(--bg-surface-2)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--text-muted)]">
+                    {columnApps.length}
                   </span>
                 </div>
-              </div>
-            ))}
-          </div>
-        </Card>
 
-        <div className="space-y-4">
-          {isLoading ? (
-            <div className="grid gap-3 md:grid-cols-2">
-              {Array.from({ length: 4 }).map((_, index) => (
-                <ApplicationSkeletonCard key={index} />
-              ))}
-            </div>
-          ) : null}
+                <div className="flex flex-1 flex-col gap-2.5">
+                  {columnApps.map((app) => {
+                    const isUpdating = updatingIds.includes(app.id);
+                    const needsFollowUp =
+                      app.status === 0 &&
+                      daysSince(app.appliedAt) >= followUpAfterDays;
 
-          {!isLoading && applications.length > 0 ? (
-            <>
-              <div className="grid gap-3 md:grid-cols-2">
-              {visibleApplications.map((application) => {
-                const statusMeta = getApplicationStatusMeta(application.status);
-                const isUpdating = updatingIds.includes(application.id);
-                const isDeleting = deletingIds.includes(application.id);
-                const draftStatus = draftStatuses[application.id] ?? application.status;
-                const shouldShowInterviewDate = draftStatus === 1;
-                const hasPendingChanges =
-                  draftStatus !== application.status ||
-                  toDateInputValue(application.interviewDate) !==
-                    (interviewDates[application.id] ?? "");
-                const needsFollowUp =
-                  application.status === 0 &&
-                  daysSince(application.appliedAt) >= followUpAfterDays;
-
-                return (
-                  <Card key={application.id} className="group flex h-full flex-col">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div
-                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${statusMeta.badgeClassName}`}
-                        >
-                          {statusMeta.label}
-                        </div>
-                        <h3 className="mt-3 text-lg font-semibold text-slate-950 transition group-hover:text-blue-700 sm:text-xl">
-                          {application.title}
-                        </h3>
-                        <p className="mt-1 text-sm font-medium text-slate-500">
-                          {application.company}
-                        </p>
-                      </div>
-                      <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-sm font-semibold text-slate-700">
-                        {application.company.charAt(0)}
-                      </div>
-                    </div>
-
-                    <div className="mt-4 flex-1 rounded-[18px] bg-slate-50/85 p-3.5">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="font-medium text-slate-700">Applied</span>
-                        <span className="text-slate-400">
-                          {formatAppliedAt(application.appliedAt)}
-                        </span>
-                      </div>
-                      {needsFollowUp ? (
-                        <div className="mt-3 rounded-2xl bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-700">
-                          {daysSince(application.appliedAt)} days without a reply
-                        </div>
-                      ) : null}
-                      {application.status === 1 && application.interviewDate ? (
-                        <div className="mt-4 flex items-center justify-between text-sm">
-                          <span className="font-medium text-slate-700">
-                            Interview date
-                          </span>
-                          <span className="text-blue-600">
-                            {formatInterviewDate(application.interviewDate)}
-                          </span>
-                        </div>
-                      ) : null}
-                      <p className="mt-4 text-sm leading-6 text-slate-600">
-                        {application.notes?.trim()
-                          ? application.notes
-                          : "No notes yet. Update the status or add notes as the process moves forward."}
-                      </p>
-                    </div>
-
-                    <div className="mt-5 space-y-3">
-                      {needsFollowUp ? (
-                        <a
-                          href={buildFollowUpMailto(application, profile)}
-                          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-700 transition hover:bg-amber-100"
-                        >
-                          ✉ Follow up now
-                        </a>
-                      ) : null}
-                      {shouldShowInterviewDate ? (
-                        <div className="space-y-2">
-                          <label
-                            htmlFor={`interview-date-${application.id}`}
-                            className="text-sm font-medium text-slate-700"
-                          >
-                            Interview date
-                          </label>
-                          <input
-                            id={`interview-date-${application.id}`}
-                            type="date"
-                            value={interviewDates[application.id] ?? ""}
-                            onChange={(event) =>
-                              setInterviewDates((current) => ({
-                                ...current,
-                                [application.id]: event.target.value,
-                              }))
-                            }
-                            disabled={isUpdating || isDeleting}
-                            className="w-full rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-sm text-slate-900 shadow-sm shadow-slate-200/50 outline-none transition focus:border-blue-300 focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100"
-                          />
-                        </div>
-                      ) : null}
-                      <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-                      <select
-                        value={draftStatus}
-                        onChange={(event) => {
-                          const nextStatus = Number(event.target.value) as ApplicationStatus;
-                          setDraftStatuses((current) => ({
-                            ...current,
-                            [application.id]: nextStatus,
-                          }));
-
-                          if (nextStatus !== 1) {
-                            setInterviewDates((current) => ({
-                              ...current,
-                              [application.id]: "",
-                            }));
-                          }
+                    return (
+                      <div
+                        key={app.id}
+                        draggable={!isUpdating}
+                        onDragStart={() => setDraggedId(app.id)}
+                        onDragEnd={() => {
+                          setDraggedId(null);
+                          setDropColumn(null);
                         }}
-                        disabled={isUpdating || isDeleting}
-                        className="w-full rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-sm text-slate-900 shadow-sm shadow-slate-200/50 outline-none transition focus:border-blue-300 focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100"
+                        onClick={() => setSelectedId(app.id)}
+                        className={`cursor-pointer rounded-lg border bg-[var(--bg-surface-2)] p-3 transition hover:border-[var(--border-strong)] ${
+                          selectedId === app.id
+                            ? "border-[var(--accent)] ring-1 ring-[var(--accent)]"
+                            : "border-[var(--border-subtle)]"
+                        } ${draggedId === app.id ? "opacity-50" : ""}`}
                       >
-                        {applicationStatusOptions.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                              {app.company}
+                            </p>
+                            <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-[var(--text-secondary)]">
+                              {app.title}
+                            </p>
+                          </div>
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[10px] font-semibold text-[var(--text-primary)]">
+                            {app.company.charAt(0)}
+                          </span>
+                        </div>
 
-                      <div className="flex gap-3">
-                        <Button
-                          variant="secondary"
-                          onClick={() =>
-                            void handleStatusChange(application, draftStatus)
-                          }
-                          disabled={isUpdating || isDeleting || !hasPendingChanges}
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-[var(--text-muted)]">
+                          <span>{formatAppliedAt(app.appliedAt)}</span>
+                          {app.status === 1 && app.interviewDate ? (
+                            <span className="rounded bg-[var(--amber-soft)] px-1.5 py-0.5 font-semibold text-[var(--amber)]">
+                              {formatDateOnly(app.interviewDate, {
+                                month: "short",
+                                day: "numeric",
+                              })}
+                            </span>
+                          ) : needsFollowUp ? (
+                            <span className="rounded bg-[var(--amber-soft)] px-1.5 py-0.5 font-semibold text-[var(--amber)]">
+                              {daysSince(app.appliedAt)}d · Follow up
+                            </span>
+                          ) : null}
+                        </div>
+
+                        {/* Quick keyboard/touch stage move */}
+                        <div
+                          className="mt-2.5 flex items-center justify-between gap-1 border-t border-[var(--border-subtle)] pt-2"
+                          onClick={(event) => event.stopPropagation()}
                         >
-                          {isUpdating ? "Saving..." : "Save"}
-                        </Button>
-                        <Button
-                          variant="danger"
-                          onClick={() => void handleDelete(application.id)}
-                          disabled={isDeleting || isUpdating}
-                        >
-                          {isDeleting ? "Deleting..." : "Delete"}
-                        </Button>
+                          <select
+                            aria-label={`Move ${app.company} stage`}
+                            value={app.status}
+                            disabled={isUpdating}
+                            onChange={(event) => {
+                              const nextStatus = Number(event.target.value) as ApplicationStatus;
+                              void persistApplicationUpdate(
+                                app,
+                                nextStatus,
+                                nextStatus === 1
+                                  ? toDateOnlyInput(app.interviewDate) || null
+                                  : null,
+                                app.notes ?? null,
+                              );
+                            }}
+                            className="w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] text-[var(--text-secondary)] outline-none focus:border-[var(--accent)]"
+                          >
+                            {applicationStatusOptions.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                Move to {option.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       </div>
-                      </div>
+                    );
+                  })}
+
+                  {columnApps.length === 0 ? (
+                    <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-[var(--border-subtle)] px-3 py-8 text-center text-[11px] text-[var(--text-muted)]">
+                      Drop roles here
                     </div>
-                  </Card>
-                );
-              })}
-              </div>
-
-              {applications.length > visibleCount ? (
-                <div className="flex justify-center pt-1">
-                  <Button
-                    variant="secondary"
-                    onClick={() => setVisibleCount((current) => current + pageSize)}
-                  >
-                    Load more applications
-                  </Button>
+                  ) : null}
                 </div>
-              ) : null}
-            </>
-          ) : null}
-
-          {!isLoading && applications.length === 0 && !error ? (
-            <EmptyState
-              icon="A"
-              title="No applications yet"
-              description="Apply from your shortlist to start tracking interviews, offers, and rejections here."
-              ctaHref="/saved"
-              ctaLabel="Open saved jobs"
-            />
-          ) : null}
+              </div>
+            );
+          })}
         </div>
-      </div>
+      ) : null}
+
+      {/* Mobile / Board slide-over Detail Drawer */}
+      {selectedApplication ? (
+        <div
+          className={`fixed inset-0 z-[180] ${
+            viewMode === "table" ? "xl:hidden" : ""
+          }`}
+        >
+          <button
+            type="button"
+            aria-label="Close detail drawer"
+            onClick={() => setSelectedId(null)}
+            className="absolute inset-0 bg-[var(--backdrop-overlay)] backdrop-blur-[2px]"
+          />
+          <aside className="absolute inset-y-0 right-0 flex w-full max-w-[400px] animate-[slide-in-right_180ms_ease] flex-col border-l border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] shadow-[var(--shadow-elevated)]">
+            {renderDrawer(selectedApplication)}
+          </aside>
+        </div>
+      ) : null}
     </div>
   );
 }

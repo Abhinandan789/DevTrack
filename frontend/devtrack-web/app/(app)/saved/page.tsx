@@ -3,12 +3,22 @@
 import { useEffect, useState } from "react";
 
 import { useApplications } from "@/components/applications-provider";
-import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import {
+  BookmarkIcon,
+  CheckIcon,
+  ExternalLinkIcon,
+  MapPinIcon,
+  TrashIcon,
+} from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast-provider";
-import { createApplication } from "@/services/applicationService";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  createApplication,
+  getApplicationStatusMeta,
+} from "@/services/applicationService";
 import {
   getSavedJobs,
   removeSavedJob,
@@ -19,23 +29,6 @@ import {
   loadProfile,
   type JobSeekerProfile,
 } from "@/services/profileService";
-
-function SavedJobSkeleton() {
-  return (
-    <Card className="animate-pulse">
-      <div className="space-y-4">
-        <div className="h-4 w-24 rounded-full bg-slate-200" />
-        <div className="h-7 w-2/3 rounded-full bg-slate-200" />
-        <div className="h-4 w-1/2 rounded-full bg-slate-200" />
-        <div className="h-16 rounded-[20px] bg-slate-100" />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="h-11 rounded-xl bg-slate-200" />
-          <div className="h-11 rounded-xl bg-slate-200" />
-        </div>
-      </div>
-    </Card>
-  );
-}
 
 function formatSavedAt(savedAt: string) {
   return new Intl.DateTimeFormat("en", {
@@ -48,7 +41,11 @@ function formatSavedAt(savedAt: string) {
 export default function SavedPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const { appliedJobIds: appliedSet, setApplications } = useApplications();
+  const {
+    appliedJobIds: appliedSet,
+    applicationsByJobId,
+    setApplications,
+  } = useApplications();
   const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
   const [profile, setProfile] = useState<JobSeekerProfile>(() => loadProfile(user?.id));
   const [isLoading, setIsLoading] = useState(true);
@@ -79,7 +76,7 @@ export default function SavedPage() {
     void fetchProfile(user?.id)
       .then(setProfile)
       .catch(() => {
-        // Non-blocking: fall back to cached profile when applying.
+        // Fallback to cached profile.
       });
   }, [user?.id]);
 
@@ -99,7 +96,6 @@ export default function SavedPage() {
         removeError instanceof Error
           ? removeError.message
           : "Unable to remove this saved job.";
-
       setError(nextError);
       showToast({
         title: "Remove failed",
@@ -170,32 +166,31 @@ export default function SavedPage() {
   }
 
   return (
-    <div className="space-y-5">
-      <Card className="bg-gradient-to-br from-white to-slate-50">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="text-2xl font-semibold text-slate-950">Saved Jobs</h2>
-            <p className="mt-2 max-w-2xl text-sm text-slate-500">
-              Keep a shortlist of promising roles here, then move them into the
-              applications pipeline when you apply externally.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-sm text-slate-500">
-            {savedJobs.length} saved role{savedJobs.length === 1 ? "" : "s"}
-          </div>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="font-display text-3xl font-extrabold tracking-[-0.035em] text-[var(--text-primary)]">
+            Saved shortlist
+            <span className="text-[var(--accent)]">.</span>
+          </h2>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            {isLoading
+              ? "Loading saved jobs..."
+              : `${savedJobs.length} saved role${savedJobs.length === 1 ? "" : "s"} ready to apply`}
+          </p>
         </div>
-      </Card>
+      </div>
 
       {error ? (
-        <Card className="border-red-100 bg-red-50/80">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <Card className="border-[var(--rose-border)] bg-[var(--rose-soft)]">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h3 className="text-lg font-semibold text-red-700">
+              <h3 className="text-sm font-semibold text-[var(--rose)]">
                 Unable to load your shortlist
               </h3>
-              <p className="mt-1 text-sm text-red-600">{error}</p>
+              <p className="mt-0.5 text-xs text-[var(--rose)] opacity-90">{error}</p>
             </div>
-            <Button variant="secondary" onClick={() => void loadSavedJobs()}>
+            <Button variant="secondary" size="sm" onClick={() => void loadSavedJobs()}>
               Try again
             </Button>
           </div>
@@ -205,96 +200,117 @@ export default function SavedPage() {
       {isLoading ? (
         <div className="grid gap-3 md:grid-cols-2">
           {Array.from({ length: 4 }).map((_, index) => (
-            <SavedJobSkeleton key={index} />
+            <Card key={index} className="animate-pulse space-y-3">
+              <div className="h-4 w-24 rounded bg-[var(--bg-surface-2)]" />
+              <div className="h-5 w-2/3 rounded bg-[var(--bg-surface-2)]" />
+              <div className="h-4 w-1/2 rounded bg-[var(--bg-surface-2)]" />
+              <div className="h-9 rounded-lg bg-[var(--bg-surface-2)]" />
+            </Card>
           ))}
         </div>
       ) : null}
 
       {!isLoading && savedJobs.length > 0 ? (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2">
           {savedJobs.map((job) => {
             const isPending = pendingIds.includes(job.jobId);
             const isApplying = applyingIds.includes(job.jobId);
             const isApplied = appliedSet.has(job.jobId);
+            const application = applicationsByJobId.get(job.jobId);
+            const statusMeta = application
+              ? getApplicationStatusMeta(application.status)
+              : null;
 
             return (
-              <Card key={job.id} className="group flex h-full flex-col">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+              <Card key={job.id} className="flex h-full flex-col justify-between gap-4 rounded-3xl p-5 transition-transform duration-150 hover:-translate-y-0.5">
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
                         Saved {formatSavedAt(job.savedAt)}
                       </span>
                       {job.source ? (
-                        <span className="inline-flex rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-600">
+                        <span className="rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent)]">
                           {job.source}
                         </span>
                       ) : null}
                       {job.salary ? (
-                        <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                        <span className="rounded-md border border-[var(--emerald-border)] bg-[var(--emerald-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--emerald)]">
                           {job.salary}
                         </span>
                       ) : null}
+                      {statusMeta ? (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${statusMeta.badgeClassName}`}
+                        >
+                          {statusMeta.label}
+                        </span>
+                      ) : null}
                     </div>
-                    <h3 className="mt-3 text-lg font-semibold text-slate-950 transition group-hover:text-blue-700 sm:text-xl">
-                      {job.title}
-                    </h3>
-                    <p className="mt-1 text-sm font-medium text-slate-500">
-                      {job.company}
-                    </p>
-                  </div>
-                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-sm font-semibold text-slate-700">
-                    {job.company.charAt(0)}
-                  </div>
-                </div>
-
-                {job.tags && job.tags.length > 0 ? (
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {job.tags.slice(0, 5).map((tag) => (
-                      <span
-                        key={tag}
-                        className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                ) : null}
-
-                <div className="mt-4 flex-1 rounded-[18px] bg-slate-50/85 p-3.5">
-                  <p className="text-sm leading-6 text-slate-600">
-                    {job.title} is saved to your shortlist for {job.location}.
-                    Open the external role when you are ready to apply, or remove
-                    it if it is no longer a fit.
-                  </p>
-                </div>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {[job.location, "Shortlist", "External apply"].map((tag) => (
-                    <span
-                      key={`${job.id}-${tag}`}
-                      className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500"
-                    >
-                      {tag}
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-xs font-semibold text-[var(--text-primary)]">
+                      {job.company.charAt(0)}
                     </span>
-                  ))}
+                  </div>
+
+                  <a
+                    href={job.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-3 block text-base font-semibold text-[var(--text-primary)] transition hover:text-[var(--accent)]"
+                  >
+                    {job.title}
+                  </a>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
+                    <span className="font-medium">{job.company}</span>
+                    <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+                      <MapPinIcon className="h-3 w-3" />
+                      {job.location}
+                    </span>
+                  </div>
+
+                  {job.tags && job.tags.length > 0 ? (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {job.tags.slice(0, 5).map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-md bg-[var(--bg-surface-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-muted)]"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
 
-                <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <div className="flex items-center gap-2 border-t border-[var(--border-subtle)] pt-3">
                   <Button
                     variant={isApplied ? "secondary" : "primary"}
-                    className="w-full"
+                    size="sm"
+                    className="flex-1"
                     onClick={() => void handleApply(job)}
                     disabled={isApplying || isApplied}
                   >
-                    {isApplied ? "Applied" : isApplying ? "Applying..." : "Apply"}
+                    {isApplied ? (
+                      <>
+                        <CheckIcon className="h-3.5 w-3.5" />
+                        Applied
+                      </>
+                    ) : isApplying ? (
+                      "Applying..."
+                    ) : (
+                      <>
+                        Apply externally
+                        <ExternalLinkIcon className="h-3.5 w-3.5" />
+                      </>
+                    )}
                   </Button>
                   <Button
                     variant="danger"
-                    className="w-full"
+                    size="sm"
                     onClick={() => void handleRemove(job.jobId)}
                     disabled={isPending}
                   >
+                    <TrashIcon className="h-3.5 w-3.5" />
                     {isPending ? "Removing..." : "Remove"}
                   </Button>
                 </div>
@@ -306,11 +322,11 @@ export default function SavedPage() {
 
       {!isLoading && savedJobs.length === 0 && !error ? (
         <EmptyState
-          icon="S"
+          icon={<BookmarkIcon className="h-5 w-5" />}
           title="No saved jobs yet"
-          description="Save roles from the Jobs page to build your shortlist and decide what to apply for next."
+          description="Save roles from Discover Jobs to build your shortlist and apply when ready."
           ctaHref="/jobs"
-          ctaLabel="Browse jobs"
+          ctaLabel="Discover jobs"
         />
       ) : null}
     </div>

@@ -1,23 +1,191 @@
 @import "tailwindcss";
 
-:root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #ffffff;
+  --bg-sidebar: #f8f7f4;
+  --bg-surface: #ffffff;
+  --bg-surface-2: #f5f5f2;
+  --bg-surface-elevated: #ffffff;
+  --bg-hover: #efefeb;
+  --border-subtle: #e7e5e0;
+  --border-strong: #d4d1c9;
+  --text-primary: #111111;
+  --text-secondary: #4b4a45;
+  --text-muted: #78766f;
+
+  /* High-contrast ink primary button (Miro / Zapier / Jobright / Pipwire) */
+  --cta-bg: #111111;
+  --cta-hover: #292929;
+  --cta-fg: #ffffff;
+
+  /* Signature bright coral-orange accent (Zapier #ff4f00 + Pipwire coral) */
+  --accent: #ff4f17;
+  --accent-hover: #e63e0b;
+  --accent-fg: #ffffff;
+  --accent-soft: #fff1eb;
+  --accent-border: #ffc9b5;
+
+  /* Electric Cobalt (Applied / Jobs) */
+  --blue: #2563eb;
+  --blue-soft: #edf3ff;
+  --blue-border: #bfd4ff;
+
+  /* Sunny Canary Amber (Interviews - Miro energy) */
+  --amber: #b45309;
+  --amber-solid: #f59e0b;
+  --amber-soft: #fff6d6;
+  --amber-border: #fde08d;
+
+  /* Spring Mint Emerald (Offers / Salaries - Jobright energy) */
+  --emerald: #047857;
+  --emerald-solid: #00c27a;
+  --emerald-soft: #e3fff3;
+  --emerald-border: #99f0ca;
+
+  /* Bright Raspberry Rose (Rejected / Delete) */
+  --rose: #e11d48;
+  --rose-solid: #f43f5e;
+  --rose-soft: #fff0f3;
+  --rose-border: #fecdd6;
+
+  /* Soft Pastel KPI Tints */
+  --tint-blue: #eff5ff;
+  --tint-amber: #fff8db;
+  --tint-emerald: #e7fff3;
+  --tint-coral: #fff2ec;
+
+  --shadow-card: 0 1px 2px rgba(17, 17, 17, 0.04), 0 8px 24px -18px rgba(17, 17, 17, 0.14);
+  --shadow-card-hover: 0 2px 4px rgba(17, 17, 17, 0.05), 0 14px 32px -18px rgba(17, 17, 17, 0.18);
+  --shadow-elevated: 0 24px 64px -20px rgba(17, 17, 17, 0.22);
+  --backdrop-overlay: rgba(17, 17, 17, 0.36);
+}
+
+[data-theme="dark"] {
+  /* Twelve Boxes editorial theme: concrete silver, vinyl black & acid green */
+  color-scheme: light;
+  --bg-canvas: #e4e5e3;
+  --bg-sidebar: #dbdcda;
+  --bg-surface: #efefed;
+  --bg-surface-2: #e6e7e4;
+  --bg-surface-elevated: #f5f6f4;
+  --bg-hover: #d8d9d6;
+  --border-subtle: #c7c9c4;
+  --border-strong: #a8aba5;
+  --text-primary: #0e0e0e;
+  --text-secondary: #3d3f3b;
+  --text-muted: #60635d;
+
+  --cta-bg: #0e0e0e;
+  --cta-hover: #252624;
+  --cta-fg: #f6f7f5;
+
+  /* Signature Twelve Boxes vinyl-label green */
+  --accent: #1fa836;
+  --accent-hover: #178c2b;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(31, 168, 54, 0.13);
+  --accent-border: rgba(31, 168, 54, 0.38);
+
+  --blue: #1d4ed8;
+  --blue-soft: rgba(29, 78, 216, 0.1);
+  --blue-border: rgba(29, 78, 216, 0.28);
+
+  --amber: #92400e;
+  --amber-solid: #d97706;
+  --amber-soft: rgba(217, 119, 6, 0.12);
+  --amber-border: rgba(217, 119, 6, 0.32);
+
+  --emerald: #166534;
+  --emerald-solid: #1fa836;
+  --emerald-soft: rgba(31, 168, 54, 0.13);
+  --emerald-border: rgba(31, 168, 54, 0.36);
+
+  --rose: #be123c;
+  --rose-solid: #e11d48;
+  --rose-soft: rgba(225, 29, 72, 0.1);
+  --rose-border: rgba(225, 29, 72, 0.3);
+
+  --tint-blue: #dde2e6;
+  --tint-amber: #e6e2d5;
+  --tint-emerald: #d6e4d6;
+  --tint-coral: #dfe2dd;
+
+  --shadow-card: 0 1px 0 rgba(14, 14, 14, 0.05);
+  --shadow-card-hover: 0 8px 24px -18px rgba(14, 14, 14, 0.28);
+  --shadow-elevated: 0 24px 64px -20px rgba(14, 14, 14, 0.32);
+  --backdrop-overlay: rgba(14, 14, 14, 0.44);
+}
+
+[data-theme="dark"] body {
+  background-image: linear-gradient(
+    to right,
+    rgba(14, 14, 14, 0.045) 1px,
+    transparent 1px
+  );
+  background-size: 20% 100%;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter);
+  --color-canvas: var(--bg-canvas);
+  --color-sidebar: var(--bg-sidebar);
+  --color-surface: var(--bg-surface);
+  --color-surface-2: var(--bg-surface-2);
+  --color-hover: var(--bg-hover);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+  --color-foreground: var(--text-primary);
+  --color-muted: var(--text-secondary);
+  --color-subtle: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-blue: var(--blue);
+  --color-amber: var(--amber);
+  --color-emerald: var(--emerald);
+  --color-rose: var(--rose);
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-inter), system-ui, sans-serif;
 }
 
+* {
+  border-color: var(--border-subtle);
+}
+
+html,
 body {
-  background:
-    radial-gradient(circle at top left, rgba(191, 219, 254, 0.5), transparent 28%),
-    radial-gradient(circle at top right, rgba(224, 231, 255, 0.55), transparent 32%),
-    linear-gradient(180deg, #f8fafc 0%, #eef4ff 100%);
-  color: var(--foreground);
-  font-family: var(--font-inter), Arial, Helvetica, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+.font-display {
+  font-family: var(--font-bricolage), var(--font-inter), system-ui, sans-serif;
+}
+
+/* Smooth subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+input[type="date"] {
+  color-scheme: inherit;
 }
 
 @keyframes fade-up {
@@ -28,5 +196,36 @@ body {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes float-gentle {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

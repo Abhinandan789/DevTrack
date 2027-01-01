@@ -1,15 +1,34 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { useApplications } from "@/components/applications-provider";
-import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  BookmarkIcon,
+  BriefcaseIcon,
+  CheckIcon,
+  CloseIcon,
+  DownloadIcon,
+  EditIcon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  MapPinIcon,
+  PlusIcon,
+  SearchIcon,
+  SparklesIcon,
+  TrashIcon,
+  UploadIcon,
+} from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast-provider";
-import { createApplication } from "@/services/applicationService";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  createApplication,
+  getApplicationStatusMeta,
+} from "@/services/applicationService";
 import {
   getJobs,
   getSavedJobs,
@@ -17,12 +36,6 @@ import {
   saveJob,
   type Job,
 } from "@/services/jobService";
-import {
-  createSavedSearch,
-  deleteSavedSearch,
-  getSavedSearches,
-  type SavedSearch,
-} from "@/services/searchService";
 import {
   fetchProfile,
   hasProfile,
@@ -40,9 +53,16 @@ import {
   type ResumeInfo,
   type ResumeParseResult,
 } from "@/services/resumeService";
+import {
+  buildSavedSearchHref,
+  createSavedSearch,
+  deleteSavedSearch,
+  getSavedSearches,
+  type SavedSearch,
+} from "@/services/searchService";
 
 const filterChips = ["Frontend", "Backend", "DevOps", "Full Stack", "Data"];
-const pageSize = 6;
+const pageSize = 12;
 const defaultKeyword = "";
 
 function stripHtml(value?: string) {
@@ -80,37 +100,28 @@ function formatPostedDate(value?: string | null) {
   return new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(date);
 }
 
-function JobSkeletonCard() {
-  return (
-    <Card className="animate-pulse">
-      <div className="space-y-4">
-        <div className="h-4 w-24 rounded-full bg-slate-200" />
-        <div className="h-8 w-2/3 rounded-full bg-slate-200" />
-        <div className="h-4 w-1/2 rounded-full bg-slate-200" />
-        <div className="h-20 rounded-[20px] bg-slate-100" />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="h-11 rounded-xl bg-slate-200" />
-          <div className="h-11 rounded-xl bg-slate-200" />
-        </div>
-      </div>
-    </Card>
-  );
-}
-
 function JobsPageContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const urlKeyword = searchParams.get("keyword")?.trim() || defaultKeyword;
+  const urlTechOnly = searchParams.get("techOnly") !== "false";
+  const shouldOpenProfile = searchParams.get("profile") === "1";
   const hasLoadedMetaRef = useRef(false);
+  const lastSubmittedFilterRef = useRef<string | null>(null);
   const searchRequestIdRef = useRef(0);
   const parseInFlightRef = useRef(false);
   const uploadInFlightRef = useRef(false);
   const { user } = useAuth();
   const { showToast } = useToast();
   const [keyword, setKeyword] = useState(urlKeyword);
-  const [techOnly, setTechOnly] = useState(true);
+  const [techOnly, setTechOnly] = useState(urlTechOnly);
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [activeJobId, setActiveJobId] = useState<string | null>(null);
+  const [isMobileDetailOpen, setIsMobileDetailOpen] = useState(false);
+
   const {
     appliedJobIds: appliedSet,
+    applicationsByJobId,
     setApplications,
     refreshApplications,
   } = useApplications();
@@ -139,22 +150,29 @@ function JobsPageContent() {
     () => jobs.slice(0, visibleCount),
     [jobs, visibleCount],
   );
+  const activeJob = useMemo(
+    () => jobs.find((job) => job.id === activeJobId) ?? visibleJobs[0] ?? null,
+    [activeJobId, jobs, visibleJobs],
+  );
 
-  const applyNote = useCallback((job: Job) => {
-    const profileData = profile;
-    const resumeLine = profileData.resumeFileName
-      ? `\n\nResume attached: ${profileData.resumeFileName}`
-      : "";
-
-    if (profileData.coverLetter.trim()) {
-      const nameLine = profileData.name.trim()
-        ? `\n\n— ${profileData.name.trim()}${profileData.email.trim() ? ` (${profileData.email.trim()})` : ""}`
+  const applyNote = useCallback(
+    (job: Job) => {
+      const profileData = profile;
+      const resumeLine = profileData.resumeFileName
+        ? `\n\nResume attached: ${profileData.resumeFileName}`
         : "";
-      return profileData.coverLetter.trim() + nameLine + resumeLine;
-    }
 
-    return `Applied externally to ${job.company}.${resumeLine}`;
-  }, [profile]);
+      if (profileData.coverLetter.trim()) {
+        const nameLine = profileData.name.trim()
+          ? `\n\n— ${profileData.name.trim()}${profileData.email.trim() ? ` (${profileData.email.trim()})` : ""}`
+          : "";
+        return profileData.coverLetter.trim() + nameLine + resumeLine;
+      }
+
+      return `Applied externally to ${job.company}.${resumeLine}`;
+    },
+    [profile],
+  );
 
   async function loadJobs(
     nextKeyword: string,
@@ -187,6 +205,7 @@ function JobsPageContent() {
         setJobs(jobResults);
         setVisibleCount(pageSize);
         setSelectedIds([]);
+        setActiveJobId(jobResults[0]?.id ?? null);
       }
 
       if (metaPromise) {
@@ -212,25 +231,55 @@ function JobsPageContent() {
     }
   }
 
+  const syncSearchUrl = useCallback(
+    (nextKeyword: string, nextTechOnly: boolean) => {
+      const trimmed = nextKeyword.trim();
+      lastSubmittedFilterRef.current = `${trimmed}|${nextTechOnly}`;
+      const target = buildSavedSearchHref({
+        keyword: trimmed,
+        techOnly: nextTechOnly,
+      });
+      router.replace(target, { scroll: false });
+    },
+    [router],
+  );
+
+  useEffect(() => {
+    if (shouldOpenProfile) {
+      setIsProfileOpen(true);
+    }
+  }, [shouldOpenProfile]);
+
   useEffect(() => {
     const isInitialLoad = !hasLoadedMetaRef.current;
     hasLoadedMetaRef.current = true;
-    setKeyword(urlKeyword);
+    const filterKey = `${urlKeyword}|${urlTechOnly}`;
 
-    void loadJobs(urlKeyword, techOnly, {
+    if (!isInitialLoad && lastSubmittedFilterRef.current === filterKey) {
+      lastSubmittedFilterRef.current = null;
+      return;
+    }
+
+    lastSubmittedFilterRef.current = null;
+    setKeyword(urlKeyword);
+    setTechOnly(urlTechOnly);
+
+    void loadJobs(urlKeyword, urlTechOnly, {
       isInitialLoad,
       includeMeta: isInitialLoad,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlKeyword]);
+  }, [urlKeyword, urlTechOnly]);
 
   async function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    syncSearchUrl(keyword, techOnly);
     await loadJobs(keyword, techOnly);
   }
 
   function handleTechToggle(next: boolean) {
     setTechOnly(next);
+    syncSearchUrl(keyword, next);
     void loadJobs(keyword, next);
   }
 
@@ -260,7 +309,6 @@ function JobsPageContent() {
         saveError instanceof Error
           ? saveError.message
           : "Unable to update saved jobs.";
-
       setError(nextError);
       showToast({
         title: "Unable to update saved jobs",
@@ -301,7 +349,6 @@ function JobsPageContent() {
         applyError instanceof Error
           ? applyError.message
           : "Unable to create application.";
-
       setError(nextError);
       showToast({
         title: nextError.includes("already applied")
@@ -354,7 +401,6 @@ function JobsPageContent() {
         bulkError instanceof Error
           ? bulkError.message
           : "Unable to update the selection.";
-
       setError(nextError);
       showToast({ title: "Bulk save failed", description: nextError, variant: "error" });
     } finally {
@@ -366,7 +412,6 @@ function JobsPageContent() {
 
   async function handleBulkApply() {
     const targets = jobs.filter((job) => selectedSet.has(job.id));
-
     setApplyingIds((current) => [...current, ...targets.map((job) => job.id)]);
 
     try {
@@ -393,11 +438,10 @@ function JobsPageContent() {
           );
           created.push(job.id);
         } catch {
-          // Skip jobs that were already applied or failed individually.
+          // Skip jobs that failed individually.
         }
       }
 
-      // Only open tabs for jobs that were actually tracked this round.
       const toOpen = targets.filter((job) => created.includes(job.id));
       toOpen.forEach((job) => {
         window.open(job.url, "_blank", "noopener,noreferrer");
@@ -406,7 +450,7 @@ function JobsPageContent() {
       setSelectedIds([]);
       showToast({
         title: "Applications created",
-        description: `Tracked ${created.length} of ${targets.length} selected jobs. Tabs opened for review.`,
+        description: `Tracked ${created.length} of ${targets.length} selected jobs.`,
         variant: "success",
       });
     } finally {
@@ -442,6 +486,7 @@ function JobsPageContent() {
   async function handleRunSavedSearch(search: SavedSearch) {
     setKeyword(search.keyword);
     setTechOnly(search.techOnly);
+    syncSearchUrl(search.keyword, search.techOnly);
     await loadJobs(search.keyword, search.techOnly);
   }
 
@@ -466,7 +511,7 @@ function JobsPageContent() {
       setIsProfileOpen(false);
       showToast({
         title: "Profile saved",
-        description: "Your details are synced and ready for one-click applications and follow-ups.",
+        description: "Your details are synced and ready for quick applications.",
         variant: "success",
       });
     } catch (saveError) {
@@ -481,12 +526,6 @@ function JobsPageContent() {
     }
   }
 
-  /**
-   * Merges parsed resume fields into the profile, only filling in fields the
-   * user hasn't already typed. Returns the list of fields that were filled.
-   * Computed from the current state outside the updater so the updater stays
-   * pure (React may invoke updaters more than once in dev StrictMode).
-   */
   function applyParsedResume(parsed: ResumeParseResult) {
     const filled: string[] = [];
     const next = { ...profile };
@@ -503,7 +542,6 @@ function JobsPageContent() {
       next.phone = parsed.phone.trim();
       filled.push("phone");
     }
-
     if (!next.resume.trim() && (parsed.skills.length > 0 || parsed.yearsOfExperience)) {
       const parts: string[] = [];
       if (parsed.yearsOfExperience) {
@@ -538,7 +576,6 @@ function JobsPageContent() {
       setResumeError("Upload a resume first, then auto-fill your profile.");
       return;
     }
-
     if (parseInFlightRef.current) {
       return;
     }
@@ -566,7 +603,6 @@ function JobsPageContent() {
       }
 
       const filled = applyParsedResume(parsed);
-
       if (filled.length === 0) {
         showToast({
           title: "Nothing to auto-fill",
@@ -578,7 +614,7 @@ function JobsPageContent() {
 
       showToast({
         title: "Profile prefilled",
-        description: `Filled ${filled.join(", ")} from ${resumeInfo.resumeFileName}. Review before saving.`,
+        description: `Filled ${filled.join(", ")} from ${resumeInfo.resumeFileName}.`,
         variant: "success",
       });
     } catch (parseError) {
@@ -622,8 +658,6 @@ function JobsPageContent() {
         resumeFileName: result.data?.resumeFileName ?? current.resumeFileName,
       }));
 
-      // Best-effort auto-fill only when at least one profile field is still empty,
-      // and guarded against duplicate concurrent parse requests.
       const hasEmptyProfileField =
         !profile.name.trim() ||
         !profile.email.trim() ||
@@ -638,26 +672,26 @@ function JobsPageContent() {
             if (filled.length > 0) {
               showToast({
                 title: "Resume uploaded & profile prefilled",
-                description: `Filled ${filled.join(", ")} from your resume — review before saving.`,
+                description: `Filled ${filled.join(", ")} from your resume.`,
                 variant: "success",
               });
               return;
             }
           }
         } catch {
-          // Parsing is optional; continue with a plain upload toast.
+          // Optional parse step.
         }
       }
 
       showToast({
         title: "Resume uploaded",
-        description: `${result.data?.resumeFileName ?? "Your resume"} is now attached to your applications.`,
+        description: `${result.data?.resumeFileName ?? "Your resume"} is now attached.`,
         variant: "success",
       });
     } catch (uploadError) {
-      const message =
-        uploadError instanceof Error ? uploadError.message : "Unable to upload resume.";
-      setResumeError(message);
+      setResumeError(
+        uploadError instanceof Error ? uploadError.message : "Unable to upload resume.",
+      );
     } finally {
       uploadInFlightRef.current = false;
       setIsUploadingResume(false);
@@ -666,7 +700,6 @@ function JobsPageContent() {
 
   async function handleResumeRemove() {
     setIsUploadingResume(true);
-
     try {
       await deleteResume();
       setResumeInfo(null);
@@ -677,9 +710,9 @@ function JobsPageContent() {
         variant: "success",
       });
     } catch (removeError) {
-      const message =
-        removeError instanceof Error ? removeError.message : "Unable to remove resume.";
-      setResumeError(message);
+      setResumeError(
+        removeError instanceof Error ? removeError.message : "Unable to remove resume.",
+      );
     } finally {
       setIsUploadingResume(false);
     }
@@ -699,152 +732,349 @@ function JobsPageContent() {
 
   const profileReady = hasProfile(profile);
 
-  return (
-    <div className="space-y-5">
-      <Card className="bg-gradient-to-br from-white via-white to-blue-50/70">
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
-          <div className="max-w-2xl">
-            <p className="text-xs font-medium uppercase tracking-[0.22em] text-blue-500">
-              Discover roles
-            </p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">
-              Search remote-friendly roles and save the best ones fast.
-            </h2>
-            <p className="mt-2 text-sm text-slate-500">
-              Live roles from Arbeitnow, Remote OK, Adzuna and Remotive — with
-              salary, tags and posting dates. Tech filter is on by default.
-            </p>
+  function renderJobDetail(job: Job, options?: { onClose?: () => void }) {
+    const isSaved = savedSet.has(job.id);
+    const isApplied = appliedSet.has(job.id);
+    const isApplying = applyingIds.includes(job.id);
+    const isPending = pendingIds.includes(job.id);
+    const application = applicationsByJobId.get(job.id);
+    const statusMeta = application
+      ? getApplicationStatusMeta(application.status)
+      : null;
+    const postedLabel = formatPostedDate(job.postedDate ?? job.postedAt);
+    const description = stripHtml(job.description);
+
+    return (
+      <div className="flex h-full flex-col">
+        <div className="border-b border-[var(--border-subtle)] p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-base font-semibold text-[var(--text-primary)]">
+                {job.company.charAt(0)}
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                    {job.company}
+                  </span>
+                  {job.source ? (
+                    <span className="rounded border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent)]">
+                      {job.source}
+                    </span>
+                  ) : null}
+                  {statusMeta ? (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${statusMeta.badgeClassName}`}
+                    >
+                      {statusMeta.label}
+                    </span>
+                  ) : null}
+                </div>
+                <h2 className="mt-1 text-lg font-semibold leading-snug text-[var(--text-primary)]">
+                  {job.title}
+                </h2>
+              </div>
+            </div>
+            {options?.onClose ? (
+              <button
+                type="button"
+                onClick={options.onClose}
+                aria-label="Close job details"
+                className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
+            ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsProfileOpen(true)}
-              className="rounded-2xl border border-blue-100 bg-blue-50/80 px-4 py-3 text-sm font-medium text-blue-700 transition hover:bg-blue-100"
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2 py-1">
+              <MapPinIcon className="h-3 w-3 text-[var(--text-muted)]" />
+              {job.location}
+            </span>
+            {job.salary ? (
+              <span className="rounded-md border border-[var(--emerald-border)] bg-[var(--emerald-soft)] px-2 py-1 font-semibold text-[var(--emerald)]">
+                {job.salary}
+              </span>
+            ) : null}
+            {postedLabel ? (
+              <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2 py-1 text-[var(--text-muted)]">
+                Posted {postedLabel}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Button
+              variant={isApplied ? "secondary" : "primary"}
+              onClick={() => void handleApply(job)}
+              disabled={isApplying || isApplied}
+              className="flex-1 sm:flex-none"
             >
-              {profileReady ? "✎ Quick-apply profile" : "✎ Set up quick-apply profile"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsSaveSearchOpen((current) => !current)}
-              className="rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-sm font-medium text-slate-600 transition hover:border-slate-300 hover:bg-white"
+              {isApplied ? (
+                <>
+                  <CheckIcon className="h-4 w-4" />
+                  Tracked ({statusMeta?.label ?? "Applied"})
+                </>
+              ) : isApplying ? (
+                "Applying..."
+              ) : (
+                <>
+                  Apply &amp; track
+                  <ExternalLinkIcon className="h-3.5 w-3.5" />
+                </>
+              )}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => void handleSaveToggle(job)}
+              disabled={isPending}
+              className={
+                isSaved
+                  ? "border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                  : ""
+              }
             >
-              + Save current search
-            </button>
+              <BookmarkIcon className="h-3.5 w-3.5" />
+              {isPending ? "Saving..." : isSaved ? "Saved" : "Save"}
+            </Button>
+            <a
+              href={job.url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] px-3 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            >
+              Open listing
+              <ExternalLinkIcon className="h-3.5 w-3.5" />
+            </a>
           </div>
         </div>
 
+        <div className="flex-1 space-y-5 overflow-y-auto p-5">
+          {job.tags && job.tags.length > 0 ? (
+            <div>
+              <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                Skills &amp; tags
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {job.tags.slice(0, 10).map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <div>
+            <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
+              About the role
+            </p>
+            <p className="whitespace-pre-line text-sm leading-6 text-[var(--text-secondary)]">
+              {description ||
+                `${job.title} at ${job.company} is open for candidates in ${job.location}. Open the external listing to read the complete job description and application requirements.`}
+            </p>
+          </div>
+        </div>
+
+        {/* Inline Quick-Apply Profile Ready dock */}
+        <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-5 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${
+                  profileReady || resumeInfo
+                    ? "border-[var(--emerald-border)] bg-[var(--emerald-soft)] text-[var(--emerald)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)]"
+                }`}
+              >
+                <FileTextIcon className="h-3.5 w-3.5" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                  {resumeInfo
+                    ? `Ready · ${resumeInfo.resumeFileName}`
+                    : profileReady
+                      ? "Quick-apply profile ready"
+                      : "Set up your quick-apply profile"}
+                </p>
+                <p className="truncate text-[11px] text-[var(--text-muted)]">
+                  {profile.coverLetter.trim()
+                    ? "Default cover note will attach automatically"
+                    : "Add a cover note or resume for faster applying"}
+                </p>
+              </div>
+            </div>
+            <Button variant="secondary" size="sm" onClick={() => setIsProfileOpen(true)}>
+              <EditIcon className="h-3 w-3" />
+              Edit profile
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="font-display text-3xl font-extrabold tracking-[-0.035em] text-[var(--text-primary)]">
+            Find your next role
+            <span className="text-[var(--blue)]">.</span>
+          </h2>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            Live remote listings from Remote OK, Remotive, Arbeitnow &amp; Adzuna
+          </p>
+        </div>
+      </div>
+
+      {/* Compact Search + Filter Bar */}
+      <Card className="space-y-3 rounded-3xl p-4 sm:p-5">
+        <form onSubmit={handleSearch} className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+            <Input
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              placeholder="Search roles, skills, or companies..."
+              className="pl-9"
+            />
+          </div>
+          <Button type="submit" variant="primary" className="shrink-0 whitespace-nowrap">
+            {isRefreshing ? "Searching..." : "Search Jobs"}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            className="shrink-0 whitespace-nowrap"
+            onClick={() => setIsProfileOpen(true)}
+          >
+            <EditIcon className="h-3.5 w-3.5" />
+            {profileReady ? "Profile ready" : "Quick-apply profile"}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            className="shrink-0 whitespace-nowrap"
+            onClick={() => setIsSaveSearchOpen((current) => !current)}
+          >
+            <PlusIcon className="h-3.5 w-3.5" />
+            Save search
+          </Button>
+        </form>
+
         {isSaveSearchOpen ? (
-          <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/80 p-4 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-2.5 sm:flex-row sm:items-center">
             <Input
               value={searchName}
               onChange={(event) => setSearchName(event.target.value)}
-              placeholder="Name this search, e.g. React roles"
-              className="sm:max-w-sm"
+              placeholder="Name this search, e.g. React Remote"
+              className="sm:max-w-xs"
             />
             <Button
               type="button"
               variant="primary"
+              size="sm"
               onClick={() => void handleSaveSearch()}
               disabled={!searchName.trim()}
             >
-              Save search
+              Save
             </Button>
           </div>
         ) : null}
 
-        <form
-          onSubmit={handleSearch}
-          className="mt-6 flex flex-col gap-3 xl:flex-row xl:items-center"
-        >
-          <Input
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            placeholder="Search roles, skills, companies"
-            className="xl:max-w-xl"
-          />
-          <div className="flex flex-wrap gap-2">
-            {filterChips.map((chip) => (
-              <button
-                key={chip}
-                type="button"
-                onClick={() => {
-                  setKeyword(chip.toLowerCase());
-                  void loadJobs(chip.toLowerCase(), techOnly);
-                }}
-                className="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-500 transition hover:border-slate-300 hover:text-slate-700"
-              >
-                {chip}
-              </button>
-            ))}
-          </div>
-          <Button type="submit" variant="primary" className="xl:ml-auto">
-            {isRefreshing ? "Searching..." : "Search Jobs"}
-          </Button>
-        </form>
-
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             role="switch"
             aria-checked={techOnly}
             onClick={() => handleTechToggle(!techOnly)}
-            className="flex items-center gap-2 rounded-full border border-blue-100 bg-white/80 px-3 py-2 text-sm font-medium text-slate-600 transition hover:border-blue-200"
+            className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
           >
             <span
-              className={`relative h-5 w-9 rounded-full transition ${
-                techOnly ? "bg-blue-600" : "bg-slate-300"
+              className={`relative h-4 w-7 rounded-full transition ${
+                techOnly ? "bg-[var(--accent)]" : "bg-[var(--border-strong)]"
               }`}
             >
               <span
-                className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${
-                  techOnly ? "left-[18px]" : "left-0.5"
+                className={`absolute top-0.5 h-3 w-3 rounded-full bg-white shadow transition-all ${
+                  techOnly ? "left-[14px]" : "left-0.5"
                 }`}
               />
             </span>
-            Tech roles only
+            Tech only
           </button>
+
+          {filterChips.map((chip) => {
+            const isChipActive = keyword.trim().toLowerCase() === chip.toLowerCase();
+            return (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => {
+                  const next = isChipActive ? "" : chip.toLowerCase();
+                  setKeyword(next);
+                  syncSearchUrl(next, techOnly);
+                  void loadJobs(next, techOnly);
+                }}
+                className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                  isChipActive
+                    ? "border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {chip}
+              </button>
+            );
+          })}
+
           {savedSearches.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium uppercase tracking-[0.16em] text-slate-400">
-                Saved
-              </span>
+            <div className="flex flex-wrap items-center gap-1.5 border-l border-[var(--border-subtle)] pl-2">
               {savedSearches.map((search) => (
                 <span
                   key={search.id}
-                  className="group inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent)]"
                 >
-                  <button
-                    type="button"
-                    onClick={() => void handleRunSavedSearch(search)}
-                  >
+                  <button type="button" onClick={() => void handleRunSavedSearch(search)}>
                     {search.name}
                   </button>
                   <button
                     type="button"
                     aria-label={`Delete saved search ${search.name}`}
                     onClick={() => void handleDeleteSavedSearch(search)}
-                    className="text-slate-300 transition group-hover:text-rose-500"
+                    className="opacity-60 hover:opacity-100"
                   >
-                    ×
+                    <CloseIcon className="h-3 w-3" />
                   </button>
                 </span>
               ))}
             </div>
           ) : null}
+
+          <span className="ml-auto hidden text-[11px] text-[var(--text-muted)] sm:inline">
+            Remote OK · Remotive · Arbeitnow · Adzuna
+          </span>
         </div>
       </Card>
 
       {error ? (
-        <Card className="border-red-100 bg-red-50/80">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <Card className="border-[var(--rose-border)] bg-[var(--rose-soft)]">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h3 className="text-lg font-semibold text-red-700">
+              <h3 className="text-sm font-semibold text-[var(--rose)]">
                 Something went wrong
               </h3>
-              <p className="mt-1 text-sm text-red-600">{error}</p>
+              <p className="mt-0.5 text-xs text-[var(--rose)] opacity-90">{error}</p>
             </div>
-            <Button variant="secondary" onClick={() => void loadJobs(keyword, techOnly)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void loadJobs(keyword, techOnly)}
+            >
               Try again
             </Button>
           </div>
@@ -852,198 +1082,75 @@ function JobsPageContent() {
       ) : null}
 
       {selectedIds.length > 0 ? (
-        <Card className="border-blue-100 bg-blue-50/60">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm font-semibold text-blue-800">
-                {selectedIds.length} job{selectedIds.length === 1 ? "" : "s"} selected
-              </p>
-              <p className="text-xs text-blue-600">
-                Save them all to your shortlist, or apply to all at once.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="secondary"
-                className="border-blue-200 bg-white text-blue-700 hover:bg-blue-100"
-                onClick={() => void handleBulkSave()}
-                disabled={pendingIds.length > 0}
-              >
-                {pendingIds.length > 0 ? "Saving..." : "Save selected"}
-              </Button>
-              <Button
-                variant="primary"
-                onClick={() => void handleBulkApply()}
-                disabled={applyingIds.length > 0}
-              >
-                {applyingIds.length > 0 ? "Applying..." : "Apply to selected"}
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => setSelectedIds([])}
-                className="border-transparent bg-transparent text-slate-500 hover:bg-white"
-              >
-                Clear
-              </Button>
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-2.5">
+          <p className="text-xs font-semibold text-[var(--accent)]">
+            {selectedIds.length} job{selectedIds.length === 1 ? "" : "s"} selected
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void handleBulkSave()}
+              disabled={pendingIds.length > 0}
+            >
+              Save selected
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => void handleBulkApply()}
+              disabled={applyingIds.length > 0}
+            >
+              Apply to selected
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setSelectedIds([])}
+            >
+              Clear
+            </Button>
           </div>
-        </Card>
+        </div>
       ) : null}
 
-      <section className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
-        {isLoading
-          ? Array.from({ length: 6 }).map((_, index) => (
-              <JobSkeletonCard key={index} />
-            ))
-          : visibleJobs.map((job) => {
-              const isSaved = savedSet.has(job.id);
-              const isApplied = appliedSet.has(job.id);
-              const isApplying = applyingIds.includes(job.id);
-              const isPending = pendingIds.includes(job.id);
-              const isSelected = selectedSet.has(job.id);
-              const description = stripHtml(job.description);
-
-              return (
-                <Card
-                  key={job.id}
-                  className={`group flex h-full flex-col transition ${
-                    isSelected ? "border-blue-300 ring-4 ring-blue-100" : ""
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
-                          {job.location}
-                        </span>
-                        {job.source ? (
-                          <span className="inline-flex rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-600">
-                            {job.source}
-                          </span>
-                        ) : null}
-                        {job.salary ? (
-                          <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                            {job.salary}
-                          </span>
-                        ) : null}
-                        {formatPostedDate(job.postedAt) ? (
-                          <span className="inline-flex rounded-full bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-400">
-                            {formatPostedDate(job.postedAt)}
-                          </span>
-                        ) : null}
-                      </div>
-                      <a
-                        href={job.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="mt-3 block text-lg font-semibold text-slate-950 transition hover:text-blue-700 sm:text-xl"
-                      >
-                        {job.title}
-                      </a>
-                      <p className="mt-1 text-sm font-medium text-slate-500">
-                        {job.company}
-                      </p>
-                    </div>
-                    <div className="flex flex-col items-end gap-2">
-                      <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-sm font-semibold text-blue-700">
-                        {job.company.charAt(0)}
-                      </div>
-                      <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-500">
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() =>
-                            setSelectedIds((current) =>
-                              isSelected
-                                ? current.filter((id) => id !== job.id)
-                                : [...current, job.id],
-                            )
-                          }
-                          className="h-4 w-4 rounded border-slate-300 accent-blue-600"
-                        />
-                        Select
-                      </label>
-                    </div>
-                  </div>
-
-                  {job.tags && job.tags.length > 0 ? (
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {job.tags.slice(0, 5).map((tag) => (
-                        <span
-                          key={tag}
-                          className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-
-                  <div className="mt-4 flex-1 rounded-[18px] bg-slate-50/85 p-3.5">
-                    <p className="text-sm leading-6 text-slate-600">
-                      {description
-                        ? description.slice(0, 220)
-                        : `${job.title} at ${job.company} is open for candidates based in ${job.location}. Open the external listing to review the full requirements and application steps.`}
-                    </p>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {["Remote", "Full-time", "External apply"].map((tag) => (
-                      <span
-                        key={`${job.id}-${tag}`}
-                        className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                    <Button
-                      variant={isApplied ? "secondary" : "primary"}
-                      className="w-full"
-                      onClick={() => void handleApply(job)}
-                      disabled={isApplying || isApplied}
-                    >
-                      {isApplied
-                        ? "Applied"
-                        : isApplying
-                          ? "Applying..."
-                          : "Apply"}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      className={`w-full ${
-                        isSaved
-                          ? "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100"
-                          : ""
-                      }`}
-                      onClick={() => void handleSaveToggle(job)}
-                      disabled={isPending}
-                    >
-                      {isPending ? "Updating..." : isSaved ? "Saved" : "Save"}
-                    </Button>
-                  </div>
-                </Card>
-              );
-            })}
-      </section>
-
-      {!isLoading && jobs.length === 0 ? (
+      {/* SPLIT-PANE TRIAGE */}
+      {isLoading ? (
+        <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
+          <Card className="space-y-2.5">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div
+                key={index}
+                className="h-20 animate-pulse rounded-lg bg-[var(--bg-surface-2)]"
+              />
+            ))}
+          </Card>
+          <Card className="hidden h-[560px] animate-pulse space-y-4 lg:block">
+            <div className="h-5 w-1/3 rounded bg-[var(--bg-surface-2)]" />
+            <div className="h-7 w-2/3 rounded bg-[var(--bg-surface-2)]" />
+            <div className="h-10 w-64 rounded-lg bg-[var(--bg-surface-2)]" />
+            <div className="space-y-2.5 pt-4">
+              <div className="h-4 w-full rounded bg-[var(--bg-surface-2)]" />
+              <div className="h-4 w-5/6 rounded bg-[var(--bg-surface-2)]" />
+              <div className="h-4 w-4/6 rounded bg-[var(--bg-surface-2)]" />
+            </div>
+          </Card>
+        </div>
+      ) : jobs.length === 0 ? (
         <Card className="flex min-h-[260px] flex-col items-center justify-center text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-            O
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-muted)]">
+            <BriefcaseIcon className="h-5 w-5" />
           </div>
-          <h3 className="mt-5 text-xl font-semibold text-slate-950">
+          <h3 className="mt-4 text-base font-semibold text-[var(--text-primary)]">
             No jobs found
           </h3>
-          <p className="mt-2 max-w-md text-sm text-slate-500">
-            Try another keyword, or switch off the tech-only filter to see the
-            full feed.
+          <p className="mt-1 max-w-sm text-xs text-[var(--text-secondary)]">
+            Try another keyword, or switch off Tech only to see the full feed.
           </p>
           {techOnly ? (
             <Button
               variant="secondary"
+              size="sm"
               className="mt-4"
               onClick={() => handleTechToggle(false)}
             >
@@ -1051,230 +1158,369 @@ function JobsPageContent() {
             </Button>
           ) : null}
         </Card>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[380px_1fr] xl:grid-cols-[400px_1fr]">
+          {/* Left Queue */}
+          <Card
+            padded={false}
+            className="flex flex-col overflow-hidden lg:h-[calc(100vh-230px)] lg:min-h-[540px]"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3.5 py-2 text-[11px] font-medium text-[var(--text-muted)]">
+              <span>
+                Showing {visibleJobs.length} of {jobs.length} roles
+              </span>
+              {isRefreshing ? <span>Refreshing...</span> : null}
+            </div>
+
+            <div className="flex-1 divide-y divide-[var(--border-subtle)] overflow-y-auto">
+              {visibleJobs.map((job) => {
+                const isActive = activeJob?.id === job.id;
+                const isSaved = savedSet.has(job.id);
+                const isSelected = selectedSet.has(job.id);
+                const application = applicationsByJobId.get(job.id);
+                const statusMeta = application
+                  ? getApplicationStatusMeta(application.status)
+                  : null;
+                const postedLabel = formatPostedDate(job.postedDate ?? job.postedAt);
+
+                return (
+                  <div
+                    key={job.id}
+                    onClick={() => {
+                      setActiveJobId(job.id);
+                      if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                        setIsMobileDetailOpen(true);
+                      }
+                    }}
+                    className={`cursor-pointer border-l-[3px] p-3.5 transition ${
+                      isActive
+                        ? "border-l-[var(--accent)] bg-[var(--accent-soft)]"
+                        : "border-l-transparent hover:bg-[var(--bg-hover)]"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          aria-label={`Select ${job.title}`}
+                          onClick={(event) => event.stopPropagation()}
+                          onChange={() =>
+                            setSelectedIds((current) =>
+                              isSelected
+                                ? current.filter((id) => id !== job.id)
+                                : [...current, job.id],
+                            )
+                          }
+                          className="mt-1 h-3.5 w-3.5 shrink-0 rounded accent-[var(--accent)]"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                            {job.title}
+                          </p>
+                          <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
+                            {job.company} · {job.location}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[11px] font-semibold text-[var(--text-primary)]">
+                        {job.company.charAt(0)}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-6">
+                      {job.source ? (
+                        <span className="rounded bg-[var(--bg-surface-2)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-muted)]">
+                          {job.source}
+                        </span>
+                      ) : null}
+                      {job.salary ? (
+                        <span className="rounded bg-[var(--emerald-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--emerald)]">
+                          {job.salary}
+                        </span>
+                      ) : null}
+                      {postedLabel ? (
+                        <span className="text-[10px] text-[var(--text-muted)]">
+                          {postedLabel}
+                        </span>
+                      ) : null}
+                      {statusMeta ? (
+                        <span
+                          className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-medium ${statusMeta.badgeClassName}`}
+                        >
+                          {statusMeta.label}
+                        </span>
+                      ) : isSaved ? (
+                        <span className="ml-auto inline-flex items-center gap-1 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--accent)]">
+                          Saved
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {visibleCount < jobs.length ? (
+              <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-2.5">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="w-full"
+                  onClick={() =>
+                    setVisibleCount((current) => Math.min(current + pageSize, jobs.length))
+                  }
+                >
+                  Load more ({jobs.length - visibleCount} remaining)
+                </Button>
+              </div>
+            ) : null}
+          </Card>
+
+          {/* Right Reading Pane (Desktop) */}
+          <Card
+            padded={false}
+            className="hidden overflow-hidden lg:flex lg:h-[calc(100vh-230px)] lg:min-h-[540px] lg:flex-col"
+          >
+            {activeJob ? (
+              renderJobDetail(activeJob)
+            ) : (
+              <div className="flex h-full items-center justify-center text-sm text-[var(--text-muted)]">
+                Select a job from the queue to inspect details.
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {/* Mobile Reading Pane Drawer */}
+      {isMobileDetailOpen && activeJob ? (
+        <div className="fixed inset-0 z-[180] lg:hidden">
+          <button
+            type="button"
+            aria-label="Close job details"
+            onClick={() => setIsMobileDetailOpen(false)}
+            className="absolute inset-0 bg-[var(--backdrop-overlay)] backdrop-blur-[2px]"
+          />
+          <aside className="absolute inset-x-0 bottom-0 top-10 flex animate-[fade-up_180ms_ease] flex-col overflow-hidden rounded-t-2xl border-t border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] shadow-[var(--shadow-elevated)]">
+            {renderJobDetail(activeJob, {
+              onClose: () => setIsMobileDetailOpen(false),
+            })}
+          </aside>
+        </div>
       ) : null}
 
-      {!isLoading && jobs.length > 0 ? (
-        <Card className="bg-white/80">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm font-medium text-slate-700">
-                Showing {visibleJobs.length} of {jobs.length} jobs
-              </p>
-              <p className="text-xs text-slate-400">
-                Load more results when you want to scan deeper into the current list.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="primary"
-                disabled={isRefreshing || visibleCount >= jobs.length}
-                onClick={() =>
-                  setVisibleCount((current) => Math.min(current + pageSize, jobs.length))
-                }
-              >
-                {visibleCount >= jobs.length ? "All jobs loaded" : "Load More"}
-              </Button>
-            </div>
-          </div>
-        </Card>
-      ) : null}
-
+      {/* Quick-Apply Profile Modal */}
       {isProfileOpen ? (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[220] flex items-center justify-center p-4">
           <button
             type="button"
             aria-label="Close profile modal"
             onClick={() => setIsProfileOpen(false)}
-            className="absolute inset-0 bg-slate-950/35 backdrop-blur-md"
+            className="absolute inset-0 bg-[var(--backdrop-overlay)] backdrop-blur-sm"
           />
-          <div className="relative z-[201] w-full max-w-2xl rounded-[30px] border border-white/70 bg-white/95 p-7 shadow-2xl shadow-slate-900/15 backdrop-blur">
-            <button
-              type="button"
-              onClick={() => setIsProfileOpen(false)}
-              className="absolute right-4 top-4 rounded-full p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-              aria-label="Close"
-            >
-              ×
-            </button>
-            <p className="text-xs font-medium uppercase tracking-[0.22em] text-blue-500">
-              Quick-apply profile
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold text-slate-950">
-              One profile for every application
-            </h2>
-            <p className="mt-2 text-sm text-slate-500">
-              Your default cover letter is attached to every application note so
-              you never retype it. Resume text powers follow-up emails.
-            </p>
-
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <label htmlFor="profile-name" className="text-sm font-medium text-slate-700">
-                  Full name
-                </label>
-                <Input
-                  id="profile-name"
-                  value={profile.name}
-                  onChange={(event) =>
-                    setProfile((current) => ({ ...current, name: event.target.value }))
-                  }
-                  placeholder="Your name"
-                />
-              </div>
-              <div className="space-y-2">
-                <label htmlFor="profile-email" className="text-sm font-medium text-slate-700">
-                  Email
-                </label>
-                <Input
-                  id="profile-email"
-                  type="email"
-                  value={profile.email}
-                  onChange={(event) =>
-                    setProfile((current) => ({ ...current, email: event.target.value }))
-                  }
-                  placeholder="you@example.com"
-                />
-              </div>
-              <div className="space-y-2">
-                <label htmlFor="profile-phone" className="text-sm font-medium text-slate-700">
-                  Phone
-                </label>
-                <Input
-                  id="profile-phone"
-                  value={profile.phone}
-                  onChange={(event) =>
-                    setProfile((current) => ({ ...current, phone: event.target.value }))
-                  }
-                  placeholder="Optional"
-                />
-              </div>
-              <div className="space-y-2">
-                <label htmlFor="profile-cover" className="text-sm font-medium text-slate-700">
-                  Default cover letter
-                </label>
-                <textarea
-                  id="profile-cover"
-                  value={profile.coverLetter}
-                  onChange={(event) =>
-                    setProfile((current) => ({
-                      ...current,
-                      coverLetter: event.target.value,
-                    }))
-                  }
-                  rows={4}
-                  placeholder="Short intro used in application notes..."
-                  className="w-full rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-sm text-slate-900 shadow-sm shadow-slate-200/50 outline-none transition focus:border-blue-300 focus:ring-4 focus:ring-blue-100"
-                />
-              </div>
-              <div className="space-y-2 sm:col-span-2">
-                <label htmlFor="profile-resume" className="text-sm font-medium text-slate-700">
-                  Resume summary (used in follow-up emails)
-                </label>
-                <textarea
-                  id="profile-resume"
-                  value={profile.resume}
-                  onChange={(event) =>
-                    setProfile((current) => ({
-                      ...current,
-                      resume: event.target.value,
-                    }))
-                  }
-                  rows={4}
-                  placeholder="2-3 lines: current role, key skills, notable projects..."
-                  className="w-full rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-sm text-slate-900 shadow-sm shadow-slate-200/50 outline-none transition focus:border-blue-300 focus:ring-4 focus:ring-blue-100"
-                />
-              </div>
-
-              <div className="space-y-2 sm:col-span-2">
-                <label className="text-sm font-medium text-slate-700">
-                  Resume file (attached to follow-up emails)
-                </label>
-                {resumeInfo ? (
-                  <div className="flex flex-col gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-slate-900">
-                        📄 {resumeInfo.resumeFileName}
-                      </p>
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        Updated{" "}
-                        {new Intl.DateTimeFormat("en", {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        }).format(new Date(resumeInfo.updatedAt))}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void handleAutoFillFromResume()}
-                        disabled={isParsingResume || isUploadingResume}
-                        className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {isParsingResume ? "Parsing..." : "✨ Auto-fill profile"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleResumeDownload()}
-                        className="rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100"
-                      >
-                        Download
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleResumeRemove()}
-                        disabled={isUploadingResume}
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {isUploadingResume ? "Removing..." : "Remove"}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 p-4 text-center">
-                    <label
-                      htmlFor="profile-resume-file"
-                      className={`inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-100 ${
-                        isUploadingResume ? "pointer-events-none opacity-60" : "border border-slate-200"
-                      }`}
-                    >
-                      {isUploadingResume ? "Uploading..." : "Choose PDF / DOC / DOCX / TXT"}
-                    </label>
-                    <input
-                      id="profile-resume-file"
-                      type="file"
-                      accept=".pdf,.doc,.docx,.txt"
-                      className="sr-only"
-                      disabled={isUploadingResume}
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        if (file) {
-                          void handleResumeUpload(file);
-                        }
-                        event.target.value = "";
-                      }}
-                    />
-                    <p className="mt-2 text-xs text-slate-400">
-                      Max 5 MB — stored on your profile and attached to follow-up
-                      emails.
-                    </p>
-                  </div>
-                )}
-                {resumeError ? (
-                  <p className="text-xs font-medium text-rose-600">{resumeError}</p>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="mt-7 flex justify-end gap-3">
+          <div className="relative z-[221] flex max-h-[90vh] w-full max-w-2xl animate-[fade-up_160ms_ease] flex-col overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] shadow-[var(--shadow-elevated)]">
+            <div className="shrink-0 border-b border-[var(--border-subtle)] px-6 py-4 pr-12">
               <button
                 type="button"
                 onClick={() => setIsProfileOpen(false)}
-                className="rounded-2xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+                className="absolute right-4 top-4 rounded-lg p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                aria-label="Close"
               >
-                Cancel
+                <CloseIcon className="h-4 w-4" />
               </button>
-              <Button variant="primary" onClick={() => void handleProfileSave()} disabled={isSavingProfile}>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)]">
+                Quick-apply profile
+              </p>
+              <h2 className="mt-0.5 text-lg font-semibold text-[var(--text-primary)]">
+                One profile for every application
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                Default cover letter attaches to application notes; resume summary powers follow-up emails.
+              </p>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-6 py-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 sm:col-span-2 sm:grid-cols-3">
+                  <div className="space-y-1.5">
+                    <label htmlFor="profile-name" className="text-xs font-medium text-[var(--text-secondary)]">
+                      Full name
+                    </label>
+                    <Input
+                      id="profile-name"
+                      value={profile.name}
+                      onChange={(event) =>
+                        setProfile((current) => ({ ...current, name: event.target.value }))
+                      }
+                      placeholder="Your name"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="profile-email" className="text-xs font-medium text-[var(--text-secondary)]">
+                      Email
+                    </label>
+                    <Input
+                      id="profile-email"
+                      type="email"
+                      value={profile.email}
+                      onChange={(event) =>
+                        setProfile((current) => ({ ...current, email: event.target.value }))
+                      }
+                      placeholder="you@example.com"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="profile-phone" className="text-xs font-medium text-[var(--text-secondary)]">
+                      Phone
+                    </label>
+                    <Input
+                      id="profile-phone"
+                      value={profile.phone}
+                      onChange={(event) =>
+                        setProfile((current) => ({ ...current, phone: event.target.value }))
+                      }
+                      placeholder="Optional"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="profile-cover" className="text-xs font-medium text-[var(--text-secondary)]">
+                    Default cover letter
+                  </label>
+                  <textarea
+                    id="profile-cover"
+                    value={profile.coverLetter}
+                    onChange={(event) =>
+                      setProfile((current) => ({
+                        ...current,
+                        coverLetter: event.target.value,
+                      }))
+                    }
+                    rows={3}
+                    placeholder="Short intro used in application notes..."
+                    className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="profile-resume" className="text-xs font-medium text-[var(--text-secondary)]">
+                    Resume summary
+                  </label>
+                  <textarea
+                    id="profile-resume"
+                    value={profile.resume}
+                    onChange={(event) =>
+                      setProfile((current) => ({
+                        ...current,
+                        resume: event.target.value,
+                      }))
+                    }
+                    rows={3}
+                    placeholder="2–3 lines: role, key skills, notable projects..."
+                    className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]"
+                  />
+                </div>
+
+                <div className="space-y-2 sm:col-span-2">
+                  <label className="text-xs font-medium text-[var(--text-secondary)]">
+                    Resume file
+                  </label>
+                  {resumeInfo ? (
+                    <div className="flex flex-col gap-3 rounded-xl border border-[var(--emerald-border)] bg-[var(--emerald-soft)] p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <FileTextIcon className="h-4 w-4 text-[var(--emerald)]" />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                            {resumeInfo.resumeFileName}
+                          </p>
+                          <p className="text-[11px] text-[var(--text-secondary)]">
+                            Updated{" "}
+                            {new Intl.DateTimeFormat("en", {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
+                            }).format(new Date(resumeInfo.updatedAt))}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap gap-1.5">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => void handleAutoFillFromResume()}
+                          disabled={isParsingResume || isUploadingResume}
+                        >
+                          <SparklesIcon className="h-3.5 w-3.5 text-[var(--accent)]" />
+                          {isParsingResume ? "Parsing..." : "Auto-fill"}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => void handleResumeDownload()}
+                        >
+                          <DownloadIcon className="h-3.5 w-3.5" />
+                          Download
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={() => void handleResumeRemove()}
+                          disabled={isUploadingResume}
+                        >
+                          <TrashIcon className="h-3.5 w-3.5" />
+                          {isUploadingResume ? "Removing..." : "Remove"}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-2)] p-4 text-center">
+                      <label
+                        htmlFor="profile-resume-file"
+                        className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] ${
+                          isUploadingResume ? "pointer-events-none opacity-60" : ""
+                        }`}
+                      >
+                        <UploadIcon className="h-3.5 w-3.5" />
+                        {isUploadingResume ? "Uploading..." : "Choose PDF / DOC / DOCX / TXT"}
+                      </label>
+                      <input
+                        id="profile-resume-file"
+                        type="file"
+                        accept=".pdf,.doc,.docx,.txt"
+                        className="sr-only"
+                        disabled={isUploadingResume}
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (file) {
+                            void handleResumeUpload(file);
+                          }
+                          event.target.value = "";
+                        }}
+                      />
+                      <p className="mt-2 text-[11px] text-[var(--text-muted)]">
+                        Max 5 MB — stored on your profile and used to auto-fill details.
+                      </p>
+                    </div>
+                  )}
+                  {resumeError ? (
+                    <p className="text-xs font-medium text-[var(--rose)]">{resumeError}</p>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 justify-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-6 py-3.5">
+              <Button variant="secondary" size="sm" onClick={() => setIsProfileOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => void handleProfileSave()}
+                disabled={isSavingProfile}
+              >
                 {isSavingProfile ? "Saving..." : "Save profile"}
               </Button>
             </div>

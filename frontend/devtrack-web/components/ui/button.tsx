@@ -2,27 +2,39 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   children: ReactNode;
-  variant?: "primary" | "secondary" | "danger";
+  variant?: "primary" | "accent" | "secondary" | "danger" | "ghost";
+  size?: "sm" | "md" | "lg";
 };
 
 const variantClasses = {
   primary:
-    "border-transparent bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-200 transition hover:-translate-y-0.5 hover:from-blue-500 hover:to-indigo-500 active:translate-y-0 disabled:from-slate-300 disabled:to-slate-300 disabled:text-slate-500",
+    "border-transparent bg-[var(--cta-bg)] text-[var(--cta-fg)] hover:bg-[var(--cta-hover)] disabled:opacity-40",
+  accent:
+    "border-transparent bg-[var(--accent)] text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-40",
   secondary:
-    "border-slate-200 bg-white/90 text-slate-700 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-slate-50 active:translate-y-0 disabled:bg-slate-100 disabled:text-slate-400",
+    "border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] disabled:opacity-40",
   danger:
-    "border-red-200 bg-red-50 text-red-700 hover:-translate-y-0.5 hover:border-red-300 hover:bg-red-100 active:translate-y-0 disabled:bg-red-50 disabled:text-red-300",
+    "border-[var(--rose-border)] bg-[var(--rose-soft)] text-[var(--rose)] hover:opacity-90 disabled:opacity-40",
+  ghost:
+    "border-transparent bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40",
+} as const;
+
+const sizeClasses = {
+  sm: "min-h-8 px-3.5 py-1.5 text-xs gap-1.5 rounded-full",
+  md: "min-h-10 px-4 py-2 text-sm gap-2 rounded-full",
+  lg: "min-h-11 px-5 py-2.5 text-sm gap-2 rounded-full",
 } as const;
 
 export function Button({
   children,
   className = "",
   variant = "secondary",
+  size = "md",
   ...props
 }: ButtonProps) {
   return (
     <button
-      className={`inline-flex min-h-9 items-center justify-center rounded-xl border px-3 py-2 text-sm font-medium transition duration-200 disabled:cursor-not-allowed ${variantClasses[variant]} ${className}`}
+      className={`inline-flex items-center justify-center border font-semibold transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)] disabled:cursor-not-allowed ${sizeClasses[size]} ${variantClasses[variant]} ${className}`}
       {...props}
     >
       {children}

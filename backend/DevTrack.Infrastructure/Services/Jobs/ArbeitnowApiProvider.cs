@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using DevTrack.Application.DTOs.Jobs;
 using DevTrack.Application.Interfaces;
@@ -129,9 +130,63 @@ public class ArbeitnowApiProvider : IJobProvider
         public string? Location { get; set; }
 
         [JsonPropertyName("created_at")]
+        [JsonConverter(typeof(UnixOrIsoDateTimeConverter))]
         public DateTime? CreatedAt { get; set; }
 
         [JsonPropertyName("salary")]
         public string? Salary { get; set; }
+    }
+
+    private sealed class UnixOrIsoDateTimeConverter : JsonConverter<DateTime?>
+    {
+        public override DateTime? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            if (reader.TokenType == JsonTokenType.Null)
+            {
+                return null;
+            }
+
+            if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt64(out var epoch))
+            {
+                return epoch > 1_000_000_000_000
+                    ? DateTimeOffset.FromUnixTimeMilliseconds(epoch).UtcDateTime
+                    : DateTimeOffset.FromUnixTimeSeconds(epoch).UtcDateTime;
+            }
+
+            if (reader.TokenType == JsonTokenType.String)
+            {
+                var raw = reader.GetString();
+                if (string.IsNullOrWhiteSpace(raw))
+                {
+                    return null;
+                }
+
+                if (long.TryParse(raw, out var numericEpoch))
+                {
+                    return numericEpoch > 1_000_000_000_000
+                        ? DateTimeOffset.FromUnixTimeMilliseconds(numericEpoch).UtcDateTime
+                        : DateTimeOffset.FromUnixTimeSeconds(numericEpoch).UtcDateTime;
+                }
+
+                if (DateTimeOffset.TryParse(raw, out var parsed))
+                {
+                    return parsed.UtcDateTime;
+                }
+            }
+
+            return null;
+        }
+
+        public override void Write(Utf8JsonWriter writer, DateTime? value, JsonSerializerOptions options)
+        {
+            if (value.HasValue)
+            {
+                writer.WriteStringValue(value.Value.ToUniversalTime());
+            }
+            else
+            {
+                writer.WriteNullValue();
+            }
+        }
     }
 }

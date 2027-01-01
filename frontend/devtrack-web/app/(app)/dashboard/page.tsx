@@ -6,105 +6,71 @@ import { useEffect, useMemo, useState } from "react";
 import { useApplications } from "@/components/applications-provider";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { UpcomingActions } from "@/components/dashboard/UpcomingActions";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  ArrowRightIcon,
+  AwardIcon,
+  BookmarkIcon,
+  CalendarIcon,
+  SendIcon,
+  SparklesIcon,
+  TrendingUpIcon,
+} from "@/components/ui/icons";
+import { useAuth } from "@/hooks/useAuth";
 import { getApplicationStatusMeta } from "@/services/applicationService";
 import { getSavedJobs, type SavedJob } from "@/services/jobService";
-import { compareDateOnly, formatDateOnly, parseDateOnly } from "@/utils/date";
-
-const statStyles = [
-  {
-    label: "Jobs Applied",
-    icon: "A",
-    tint: "from-blue-50 to-white",
-    badgeClassName: "bg-blue-50 text-blue-600",
-  },
-  {
-    label: "Interviews Scheduled",
-    icon: "I",
-    tint: "from-amber-50 to-white",
-    badgeClassName: "bg-amber-50 text-amber-600",
-  },
-  {
-    label: "Offers Received",
-    icon: "O",
-    tint: "from-emerald-50 to-white",
-    badgeClassName: "bg-emerald-50 text-emerald-600",
-  },
-  {
-    label: "Saved Jobs",
-    icon: "S",
-    tint: "from-indigo-50 to-white",
-    badgeClassName: "bg-indigo-50 text-indigo-600",
-  },
-];
-
-const weekdayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-function formatAppliedAt(appliedAt: string) {
-  return new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-  }).format(new Date(appliedAt));
-}
-
-function formatInterviewDate(interviewDate: string) {
-  return formatDateOnly(interviewDate);
-}
 
 function startOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-function getDaysInMonth(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+function getGreetingPrefix() {
+  const hour = new Date().getHours();
+  if (hour < 12) {
+    return "Good morning";
+  }
+  if (hour < 18) {
+    return "Good afternoon";
+  }
+  return "Good evening";
 }
 
-function getWeekdayOffset(date: Date) {
-  return (new Date(date.getFullYear(), date.getMonth(), 1).getDay() + 6) % 7;
-}
-
-function DashboardListSkeleton({ count = 4 }: { count?: number }) {
+function DashboardListSkeleton({ count = 3 }: { count?: number }) {
   return (
-    <div className="mt-5 space-y-3">
+    <div className="space-y-2.5">
       {Array.from({ length: count }).map((_, index) => (
         <div
           key={index}
-          className="flex items-center justify-between rounded-2xl bg-slate-50/80 px-3 py-3"
+          className="flex items-center justify-between rounded-xl bg-[var(--bg-surface-2)] px-3.5 py-3"
         >
-          <div className="space-y-2">
-            <div className="h-4 w-32 animate-pulse rounded-full bg-slate-200" />
-            <div className="h-3 w-24 animate-pulse rounded-full bg-slate-200" />
+          <div className="space-y-1.5">
+            <div className="h-3.5 w-32 animate-pulse rounded bg-[var(--bg-hover)]" />
+            <div className="h-3 w-24 animate-pulse rounded bg-[var(--bg-hover)]" />
           </div>
-          <div className="h-6 w-20 animate-pulse rounded-full bg-slate-200" />
+          <div className="h-5 w-16 animate-pulse rounded-full bg-[var(--bg-hover)]" />
         </div>
       ))}
     </div>
   );
 }
 
-function DashboardMetricSkeleton() {
-  return (
-    <div className="space-y-2">
-      <div className="h-3 w-24 animate-pulse rounded-full bg-slate-200" />
-      <div className="h-10 w-16 animate-pulse rounded-full bg-slate-200" />
-    </div>
-  );
-}
-
-function buildStatusBreakdownSkeleton() {
-  return [
-    getApplicationStatusMeta(0),
-    getApplicationStatusMeta(1),
-    getApplicationStatusMeta(3),
-    getApplicationStatusMeta(2),
-  ].map((meta, index) => ({
-    meta,
-    count: 0,
-    width: `${58 - index * 10}%`,
-  }));
-}
-
 export default function DashboardPage() {
+  const { getUser } = useAuth();
+  const user = getUser();
+  const firstName = useMemo(() => {
+    const raw = user?.name?.trim();
+    if (!raw) {
+      return "there";
+    }
+    return raw.split(/\s+/)[0];
+  }, [user?.name]);
+
+  const [greeting, setGreeting] = useState("Welcome back");
+  useEffect(() => {
+    setGreeting(getGreetingPrefix());
+  }, []);
+
   const {
     applications,
     appliedJobIds,
@@ -140,44 +106,51 @@ export default function DashboardPage() {
     void loadDashboardData();
   }, []);
 
-  const applicationStats = useMemo(() => {
-    const appliedCount = applications.length;
-    const interviewCount = applications.filter((item) => item.status === 1).length;
-    const offerCount = applications.filter((item) => item.status === 3).length;
-
-    return [
-      {
-        ...statStyles[0],
-        value: appliedCount,
-        note: `${Math.min(appliedCount, 7)} this week`,
-      },
-      {
-        ...statStyles[1],
-        value: interviewCount,
-        note: `${interviewCount} active`,
-      },
-      {
-        ...statStyles[2],
-        value: offerCount,
-        note: `${offerCount} in pipeline`,
-      },
-      {
-        ...statStyles[3],
-        value: savedJobs.length,
-        note: `${savedJobs.length} shortlisted`,
-      },
-    ];
-  }, [applications, savedJobs.length]);
-
-  const recentApplications = useMemo(
-    () =>
-      [...applications]
-        .sort(
-          (left, right) =>
-            new Date(right.appliedAt).getTime() - new Date(left.appliedAt).getTime(),
-        )
-        .slice(0, 5),
+  const interviewCount = useMemo(
+    () => applications.filter((item) => item.status === 1).length,
     [applications],
+  );
+  const offerCount = useMemo(
+    () => applications.filter((item) => item.status === 3).length,
+    [applications],
+  );
+
+  const applicationStats = useMemo(
+    () => [
+      {
+        label: "Applied",
+        value: applications.length,
+        note: "tracked roles",
+        Icon: SendIcon,
+        cardBg: "bg-[var(--tint-blue)] border-[var(--blue-border)]/70",
+        iconBg: "bg-[var(--blue)] text-white",
+      },
+      {
+        label: "Interviews",
+        value: interviewCount,
+        note: interviewCount === 1 ? "active stage" : "active stages",
+        Icon: CalendarIcon,
+        cardBg: "bg-[var(--tint-amber)] border-[var(--amber-border)]/80",
+        iconBg: "bg-[var(--amber-solid)] text-[#111111]",
+      },
+      {
+        label: "Offers",
+        value: offerCount,
+        note: offerCount === 1 ? "received" : "in pipeline",
+        Icon: AwardIcon,
+        cardBg: "bg-[var(--tint-emerald)] border-[var(--emerald-border)]/80",
+        iconBg: "bg-[var(--emerald-solid)] text-[#052e1e]",
+      },
+      {
+        label: "Saved",
+        value: savedJobs.length,
+        note: "shortlisted",
+        Icon: BookmarkIcon,
+        cardBg: "bg-[var(--tint-coral)] border-[var(--accent-border)]/80",
+        iconBg: "bg-[var(--accent)] text-white",
+      },
+    ],
+    [applications.length, interviewCount, offerCount, savedJobs.length],
   );
 
   const statusBreakdown = useMemo(() => {
@@ -190,243 +163,235 @@ export default function DashboardPage() {
       { status: 2 as const, count: applications.filter((item) => item.status === 2).length },
     ].map((item) => ({
       ...item,
-      width: `${Math.max((item.count / total) * 100, item.count > 0 ? 18 : 0)}%`,
+      width: `${Math.max((item.count / total) * 100, item.count > 0 ? 14 : 0)}%`,
       meta: getApplicationStatusMeta(item.status),
     }));
   }, [applications]);
 
-  const analyticsPoints = useMemo(() => {
+  const analyticsDays = useMemo(() => {
     const today = startOfDay(new Date());
-    const dailyCounts = Array.from({ length: 7 }, (_, index) => {
+    const weekdayFmt = new Intl.DateTimeFormat("en", { weekday: "short" });
+
+    return Array.from({ length: 7 }, (_, index) => {
       const day = new Date(today);
       day.setDate(today.getDate() - (6 - index));
-
-      return applications.filter((application) => {
+      const count = applications.filter((application) => {
         const appliedAt = startOfDay(new Date(application.appliedAt));
         return appliedAt.getTime() === day.getTime();
       }).length;
-    });
 
-    return dailyCounts;
+      return {
+        label: weekdayFmt.format(day),
+        count,
+        isToday: index === 6,
+      };
+    });
   }, [applications]);
 
-  const upcomingInterviews = useMemo(
-    () =>
-      applications
-        .filter((item) => item.status === 1 && parseDateOnly(item.interviewDate))
-        .sort((left, right) => compareDateOnly(left.interviewDate, right.interviewDate))
-        .slice(0, 3),
-    [applications],
+  const maxDayCount = useMemo(
+    () => Math.max(...analyticsDays.map((d) => d.count), 1),
+    [analyticsDays],
   );
 
-  const interviewDays = useMemo(() => {
-    const today = new Date();
-
-    return new Set(
-      applications
-        .filter((item) => item.status === 1 && item.interviewDate)
-        .map((item) => parseDateOnly(item.interviewDate))
-        .filter(
-          (date): date is Date =>
-            date !== null &&
-            date.getFullYear() === today.getFullYear() &&
-            date.getMonth() === today.getMonth(),
-        )
-        .map((date) => date.getDate()),
-    );
-  }, [applications]);
-
-  const currentMonth = useMemo(() => new Date(), []);
-  const daysInMonth = getDaysInMonth(currentMonth);
-  const weekdayOffset = getWeekdayOffset(currentMonth);
-
   const strongestDay = useMemo(() => {
-    const maxCount = Math.max(...analyticsPoints, 0);
-    const index = analyticsPoints.findIndex((value) => value === maxCount);
-
-    if (index < 0 || maxCount === 0) {
-      return "No standout day yet";
+    const best = analyticsDays.reduce(
+      (acc, cur) => (cur.count > acc.count ? cur : acc),
+      analyticsDays[0],
+    );
+    if (!best || best.count === 0) {
+      return "Ready to build momentum";
     }
-
-    return `${weekdayLabels[index]} led with ${maxCount} update${maxCount === 1 ? "" : "s"}`;
-  }, [analyticsPoints]);
+    return `${best.label} led · ${best.count} ${best.count === 1 ? "update" : "updates"}`;
+  }, [analyticsDays]);
 
   return (
-    <div className="space-y-5">
-      {error ? (
-        <Card className="border-red-100 bg-red-50/80">
-          <h2 className="text-lg font-semibold text-red-700">
-            Unable to load dashboard data
+    <div className="space-y-6">
+      {/* Bold Personalized Greeting Hero */}
+      <section className="flex flex-col gap-5 pt-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-3">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] shadow-[var(--shadow-card)]">
+            <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+              Live
+            </span>
+            <span>
+              {isLoading
+                ? "Syncing your workspace..."
+                : `${applications.length} tracked · ${interviewCount} ${interviewCount === 1 ? "interview" : "interviews"} · ${savedJobs.length} saved`}
+            </span>
+          </div>
+
+          <h2 className="font-display text-4xl font-extrabold leading-[1.03] tracking-[-0.04em] text-[var(--text-primary)] sm:text-5xl">
+            {greeting}, {firstName}
+            <span className="text-[var(--accent)]">.</span>
           </h2>
-          <p className="mt-2 text-sm text-red-600">{error}</p>
+
+          <p className="max-w-xl text-base leading-relaxed text-[var(--text-secondary)]">
+            {isLoading
+              ? "Pulling your latest shortlist, applications, and interview schedule."
+              : interviewCount > 0
+                ? `You have ${interviewCount} active ${interviewCount === 1 ? "interview" : "interviews"} and ${savedJobs.length} shortlisted ${savedJobs.length === 1 ? "role" : "roles"} ready to move forward.`
+                : "Discover fresh remote tech roles, shortlist the best matches, and keep your streak rolling."}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link href="/jobs">
+            <Button variant="primary" size="lg">
+              Discover jobs
+              <ArrowRightIcon className="h-4 w-4" />
+            </Button>
+          </Link>
+          <Link href="/applications">
+            <Button variant="secondary" size="lg">
+              Open board
+            </Button>
+          </Link>
+        </div>
+      </section>
+
+      {error ? (
+        <Card className="border-[var(--rose-border)] bg-[var(--rose-soft)]">
+          <h3 className="text-sm font-semibold text-[var(--rose)]">
+            Unable to load dashboard data
+          </h3>
+          <p className="mt-1 text-xs text-[var(--rose)]">{error}</p>
         </Card>
       ) : null}
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {applicationStats.map((stat) => (
-          <Card
-            key={stat.label}
-            className={`min-h-[148px] bg-gradient-to-br ${stat.tint}`}
-          >
-            <div className="flex h-full flex-col justify-between">
-              <div className="flex items-start justify-between">
-                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-sm font-semibold text-slate-700 shadow-sm">
-                  {stat.icon}
-                </span>
+      {/* Colorful Bento KPI Tiles */}
+      <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4 lg:gap-4">
+        {applicationStats.map((stat) => {
+          const Icon = stat.Icon;
+
+          return (
+            <div
+              key={stat.label}
+              className={`rounded-3xl border p-5 transition-transform duration-150 hover:-translate-y-0.5 ${stat.cardBg}`}
+            >
+              <div className="flex items-center justify-between gap-2">
                 <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-medium ${stat.badgeClassName}`}
+                  className={`flex h-10 w-10 items-center justify-center rounded-2xl shadow-sm ${stat.iconBg}`}
                 >
+                  <Icon className="h-4.5 w-4.5" />
+                </span>
+                <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
                   {stat.note}
                 </span>
               </div>
-              <div className="space-y-1">
-                <p className="text-xs font-medium uppercase tracking-[0.18em] text-slate-400">
+              <div className="mt-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
                   {stat.label}
                 </p>
                 {isLoading ? (
-                  <DashboardMetricSkeleton />
+                  <div className="mt-2 h-10 w-14 animate-pulse rounded-xl bg-[var(--bg-surface)]/70" />
                 ) : (
-                  <p className="text-4xl font-semibold text-slate-950">
+                  <p className="font-display mt-0.5 text-4xl font-extrabold tracking-[-0.04em] tabular-nums text-[var(--text-primary)] sm:text-[42px]">
                     {stat.value}
                   </p>
                 )}
               </div>
             </div>
-          </Card>
-        ))}
+          );
+        })}
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[1.35fr_1fr_0.95fr]">
-        <Card className="min-w-0">
-          <div className="flex items-start justify-between">
+      {/* Momentum Chart + Pipeline Funnel */}
+      <section className="grid gap-4 lg:grid-cols-[1.45fr_1fr]">
+        <Card className="flex flex-col rounded-3xl p-6">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-lg font-semibold text-slate-950">
-                Recent Applications
+              <h2 className="font-display text-xl font-bold tracking-[-0.03em] text-[var(--text-primary)]">
+                Weekly momentum
               </h2>
-              <p className="text-sm text-slate-400">
-                Latest roles you have moved forward.
+              <p className="mt-0.5 text-sm text-[var(--text-muted)]">
+                Applications logged across the last 7 days
               </p>
             </div>
-            <span className="text-xs font-medium text-slate-400">Latest 5</span>
-          </div>
-          <div className="mt-5 space-y-3">
-            {isLoading ? (
-              <DashboardListSkeleton count={4} />
-            ) : recentApplications.length > 0 ? (
-              recentApplications.map((application) => {
-                const statusMeta = getApplicationStatusMeta(application.status);
-
-                return (
-                  <div
-                    key={application.id}
-                    className="flex items-center justify-between rounded-2xl bg-slate-50/80 px-3 py-3"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">
-                        {application.title}
-                      </p>
-                      <p className="text-xs text-slate-400">{application.company}</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${statusMeta.badgeClassName}`}
-                      >
-                        {statusMeta.label}
-                      </span>
-                      <span className="text-xs text-slate-400">
-                        {formatAppliedAt(application.appliedAt)}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })
-            ) : (
-              <div className="flex min-h-[220px] items-center justify-center rounded-2xl bg-slate-50/80 px-4 py-12 text-center text-sm text-slate-500">
-                No applications yet
-              </div>
-            )}
-          </div>
-        </Card>
-
-        <Card className="min-w-0">
-          <div className="flex items-start justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-950">
-                Interview Calendar
-              </h2>
-              <p className="text-sm text-slate-400">Upcoming interview focus</p>
-            </div>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
-              {upcomingInterviews.length} upcoming
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent)]">
+              <TrendingUpIcon className="h-3.5 w-3.5" />
+              {strongestDay}
             </span>
           </div>
-          <div className="mt-5 grid grid-cols-7 gap-2 text-center text-xs text-slate-400">
-            {["M", "T", "W", "T", "F", "S", "S"].map((day) => (
-              <span key={day}>{day}</span>
-            ))}
-            {Array.from({ length: weekdayOffset }).map((_, index) => (
-              <div key={`offset-${index}`} className="h-9" />
-            ))}
-            {Array.from({ length: daysInMonth }, (_, index) => {
-              const day = index + 1;
-              const isHighlighted = interviewDays.has(day);
+
+          <div className="mt-6 flex flex-1 items-end gap-3 rounded-2xl bg-[var(--bg-surface-2)] px-4 pb-4 pt-7">
+            {analyticsDays.map((day) => {
+              const isPeak = day.count > 0 && day.count === maxDayCount;
+              const heightPct =
+                day.count > 0 ? Math.max((day.count / maxDayCount) * 100, 22) : 8;
 
               return (
                 <div
-                  key={day}
-                  className={`flex h-9 items-center justify-center rounded-xl ${
-                    isHighlighted
-                      ? "bg-blue-50 text-blue-700"
-                      : "text-slate-500"
-                  }`}
+                  key={day.label}
+                  className="flex h-40 flex-1 flex-col items-center justify-end gap-2"
                 >
-                  {day}
+                  <span className="text-xs font-bold tabular-nums text-[var(--text-primary)]">
+                    {day.count > 0 ? day.count : ""}
+                  </span>
+                  <div className="flex w-full max-w-[42px] flex-1 items-end">
+                    <div
+                      title={`${day.label}: ${day.count}`}
+                      className={`w-full rounded-xl transition-all duration-300 ${
+                        isPeak
+                          ? "bg-[var(--accent)]"
+                          : day.count > 0
+                            ? "bg-[var(--blue)]"
+                            : "bg-[var(--border-subtle)]"
+                      }`}
+                      style={{ height: `${heightPct}%` }}
+                    />
+                  </div>
+                  <span
+                    className={`text-xs font-semibold ${
+                      day.isToday
+                        ? "text-[var(--text-primary)]"
+                        : "text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {day.label}
+                  </span>
                 </div>
               );
             })}
           </div>
-          <div className="mt-5 space-y-3">
-            {isLoading ? (
-              <DashboardListSkeleton count={3} />
-            ) : upcomingInterviews.length > 0 ? (
-              upcomingInterviews.map((application) => (
-                <div
-                  key={application.id}
-                  className="flex items-center justify-between rounded-2xl bg-slate-50/80 px-3 py-3"
-                >
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
-                      {application.company}
-                    </p>
-                    <p className="text-xs text-slate-400">{application.title}</p>
-                  </div>
-                  <span className="text-xs font-medium text-blue-600">
-                    {formatInterviewDate(application.interviewDate as string)}
-                  </span>
-                </div>
-              ))
-            ) : (
-              <div className="flex min-h-[96px] items-center justify-center rounded-2xl bg-slate-50/80 px-4 py-10 text-center text-sm text-slate-500">
-                No interviews scheduled
-              </div>
-            )}
-          </div>
         </Card>
 
-        <Card className="min-w-0 lg:col-span-2 2xl:col-span-1">
-          <h2 className="text-lg font-semibold text-slate-950">Status Breakdown</h2>
-          <p className="text-sm text-slate-400">How the pipeline is moving.</p>
-          <div className="mt-6 space-y-4">
-            {(isLoading ? buildStatusBreakdownSkeleton() : statusBreakdown).map((item) => (
+        <Card className="flex flex-col rounded-3xl p-6">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="font-display text-xl font-bold tracking-[-0.03em] text-[var(--text-primary)]">
+                Pipeline stages
+              </h2>
+              <p className="mt-0.5 text-sm text-[var(--text-muted)]">
+                Where every tracked role sits
+              </p>
+            </div>
+            <Link
+              href="/applications"
+              className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-surface-2)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
+            >
+              Board
+              <ArrowRightIcon className="h-3 w-3" />
+            </Link>
+          </div>
+
+          <div className="mt-6 space-y-5">
+            {statusBreakdown.map((item) => (
               <div key={item.meta.label}>
                 <div className="mb-2 flex items-center justify-between text-sm">
-                  <span className="font-medium text-slate-700">{item.meta.label}</span>
-                  <span className="text-slate-400">{item.count}</span>
+                  <span className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+                    <span className={`h-2.5 w-2.5 rounded-full ${item.meta.dotColor}`} />
+                    {item.meta.label}
+                  </span>
+                  <span className="font-semibold tabular-nums text-[var(--text-secondary)]">
+                    {isLoading
+                      ? "…"
+                      : `${item.count} ${item.count === 1 ? "role" : "roles"}`}
+                  </span>
                 </div>
-                <div className="h-2.5 rounded-full bg-slate-100">
+                <div className="h-3 overflow-hidden rounded-full bg-[var(--bg-surface-2)]">
                   <div
-                    className={`h-2.5 rounded-full ${item.meta.badgeClassName.split(" ")[0]}`}
-                    style={{ width: item.width }}
+                    className={`h-full rounded-full transition-all duration-300 ${item.meta.barColor}`}
+                    style={{ width: isLoading ? "0%" : item.width }}
                   />
                 </div>
               </div>
@@ -435,199 +400,101 @@ export default function DashboardPage() {
         </Card>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[1.45fr_1.9fr]">
-        <Card className="min-w-0">
-          <div className="flex items-start justify-between">
+      {/* Action Queue + Saved Jobs Quick View + Recent Activity */}
+      <section className="grid gap-4 lg:grid-cols-3">
+        <UpcomingActions
+          applications={applications}
+          savedJobs={savedJobs}
+          appliedJobIds={appliedJobIds}
+          isLoading={isLoading}
+        />
+
+        <Card className="flex h-full flex-col rounded-3xl p-6">
+          <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-lg font-semibold text-slate-950">
-                Applications Analytics
+              <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+                Saved shortlist
               </h2>
-              <p className="text-sm text-slate-400">
-                Jobs applied and momentum across the last 7 days.
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                {savedJobs.length} {savedJobs.length === 1 ? "role" : "roles"} ready to review
               </p>
             </div>
+            <Link
+              href="/saved"
+              className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent)] hover:opacity-90"
+            >
+              View all
+              <ArrowRightIcon className="h-3 w-3" />
+            </Link>
           </div>
 
-          <div className="mt-6 rounded-[22px] bg-slate-50/80 p-4">
-            <div className="relative h-56 overflow-hidden rounded-[18px] bg-[linear-gradient(180deg,rgba(255,255,255,0.95),rgba(241,245,249,0.85))]">
-              <div className="absolute inset-x-0 top-8 border-t border-dashed border-slate-200" />
-              <div className="absolute inset-x-0 top-20 border-t border-dashed border-slate-200" />
-              <div className="absolute inset-x-0 top-32 border-t border-dashed border-slate-200" />
-              <div className="absolute inset-x-0 top-44 border-t border-dashed border-slate-200" />
-              <div className="absolute inset-0 flex items-end gap-4 px-5 pb-5">
-                {analyticsPoints.map((count, index) => (
+          <div className="mt-4 flex-1 space-y-2.5">
+            {isLoading ? (
+              <DashboardListSkeleton count={4} />
+            ) : savedJobs.slice(0, 4).length > 0 ? (
+              savedJobs.slice(0, 4).map((job) => {
+                const application = applicationsByJobId.get(job.jobId);
+                const statusMeta = application
+                  ? getApplicationStatusMeta(application.status)
+                  : null;
+
+                return (
                   <div
-                    key={weekdayLabels[index]}
-                    className="flex h-full flex-1 flex-col justify-end gap-2"
+                    key={job.id}
+                    className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--bg-surface-2)] px-3.5 py-3 transition hover:bg-[var(--bg-hover)]"
                   >
-                    <div
-                      className={`rounded-full ${
-                        index % 2 === 0 ? "bg-blue-500" : "bg-indigo-300"
-                      }`}
-                      style={{ height: `${Math.max(count * 22, count > 0 ? 30 : 12)}px` }}
-                    />
-                    <span className="text-center text-[10px] text-slate-400">
-                      {weekdayLabels[index]}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </Card>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <UpcomingActions
-            applications={applications}
-            savedJobs={savedJobs}
-            appliedJobIds={appliedJobIds}
-            isLoading={isLoading}
-          />
-
-          <RecentActivity
-            applications={applications}
-            savedJobs={savedJobs}
-            isLoading={isLoading}
-          />
-
-          <Card className="min-w-0 h-full">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-semibold text-slate-950">Saved Jobs</h2>
-                <p className="text-sm text-slate-400">Quick view</p>
-              </div>
-              <span className="text-xs font-medium text-blue-600">
-                {savedJobs.length} total
-              </span>
-            </div>
-            <div className="mt-4 space-y-3">
-              {isLoading ? (
-                <DashboardListSkeleton count={3} />
-              ) : savedJobs.slice(0, 3).length > 0 ? (
-                savedJobs.slice(0, 3).map((job) => {
-                  const application = applicationsByJobId.get(job.jobId);
-                  const statusMeta = application
-                    ? getApplicationStatusMeta(application.status)
-                    : null;
-
-                  return (
-                    <div
-                      key={job.id}
-                      className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50/80 px-3 py-3"
-                    >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] shadow-sm">
+                        {job.company.charAt(0)}
+                      </span>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-900">
+                        <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
                           {job.company}
                         </p>
-                        <p className="truncate text-xs text-slate-400">{job.title}</p>
+                        <p className="truncate text-xs text-[var(--text-muted)]">
+                          {job.title}
+                        </p>
                       </div>
-                      {statusMeta ? (
-                        <span
-                          className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${statusMeta.badgeClassName}`}
-                        >
-                          {statusMeta.label}
-                        </span>
-                      ) : (
-                        <Link
-                          href="/saved"
-                          className="shrink-0 text-xs font-medium text-blue-600 transition hover:text-blue-700 hover:underline"
-                        >
-                          Apply
-                        </Link>
-                      )}
                     </div>
-                  );
-                })
-              ) : (
-                <div className="flex min-h-[96px] items-center justify-center rounded-2xl bg-slate-50/80 px-4 py-10 text-center text-sm text-slate-500">
-                  No saved jobs yet
-                </div>
-              )}
-            </div>
-          </Card>
-
-          <Card className="min-w-0 h-full">
-            <h2 className="text-base font-semibold text-slate-950">Weekly Progress</h2>
-            <p className="text-sm text-slate-400">
-              {applications.length} tracked actions this week
-            </p>
-            <div className="mt-5 flex items-end gap-3">
-              {analyticsPoints.map((count, index) => (
-                <div
-                  key={weekdayLabels[index]}
-                  className="flex flex-1 flex-col items-center gap-2"
-                >
-                  <div
-                    className={`w-full rounded-full ${
-                      index % 2 === 0 ? "bg-blue-500" : "bg-indigo-300"
-                    }`}
-                    style={{ height: `${Math.max(count * 18, count > 0 ? 26 : 12)}px` }}
-                  />
-                  <span className="text-[10px] text-slate-400">
-                    {weekdayLabels[index].charAt(0)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-      </section>
-
-      <section className="grid gap-4 lg:grid-cols-[1.15fr_1.85fr]">
-        <Card className="flex items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
-            O
-          </div>
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              {applications.length === 0
-                ? "No applications yet for this week."
-                : `${applications.length} application updates tracked this week.`}
-            </h2>
-            <p className="text-sm text-slate-400">
-              Use saved jobs to build a shortlist and keep momentum visible.
-            </p>
-          </div>
-        </Card>
-
-        <Card>
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Momentum Breakdown
-              </h2>
-              <p className="mt-1 text-sm text-slate-400">
-                A compact snapshot of your weekly pace.
-              </p>
-            </div>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
-              {strongestDay}
-            </span>
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            {isLoading
-              ? Array.from({ length: 6 }).map((_, index) => (
-                  <div
-                    key={index}
-                    className="h-14 animate-pulse rounded-2xl bg-slate-200"
-                  />
-                ))
-              : analyticsPoints.map((count, index) => (
-                  <div
-                    key={weekdayLabels[index]}
-                    className="rounded-2xl bg-slate-50 px-3 py-3 text-center"
-                  >
-                    <p className="text-xs font-medium uppercase tracking-[0.16em] text-slate-400">
-                      {weekdayLabels[index]}
-                    </p>
-                    <p className="mt-2 text-xl font-semibold text-slate-900">{count}</p>
-                    <p className="text-xs text-slate-400">
-                      {count === 1 ? "update" : "updates"}
-                    </p>
+                    {statusMeta ? (
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusMeta.badgeClassName}`}
+                      >
+                        {statusMeta.label}
+                      </span>
+                    ) : (
+                      <Link
+                        href="/saved"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--cta-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--cta-fg)] transition hover:bg-[var(--cta-hover)]"
+                      >
+                        Apply
+                      </Link>
+                    )}
                   </div>
-                ))}
+                );
+              })
+            ) : (
+              <div className="flex h-full min-h-[150px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-2)] px-4 text-center">
+                <SparklesIcon className="h-5 w-5 text-[var(--accent)]" />
+                <p className="text-xs font-medium text-[var(--text-secondary)]">
+                  No saved jobs yet
+                </p>
+                <Link
+                  href="/jobs"
+                  className="text-xs font-semibold text-[var(--accent)] hover:underline"
+                >
+                  Discover roles →
+                </Link>
+              </div>
+            )}
           </div>
         </Card>
+
+        <RecentActivity
+          applications={applications}
+          savedJobs={savedJobs}
+          isLoading={isLoading}
+        />
       </section>
     </div>
   );

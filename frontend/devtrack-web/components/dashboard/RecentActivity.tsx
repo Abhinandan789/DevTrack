@@ -1,16 +1,22 @@
 "use client";
 
 import { Card } from "@/components/ui/card";
+import {
+  AwardIcon,
+  BookmarkIcon,
+  CalendarIcon,
+  SendIcon,
+} from "@/components/ui/icons";
 import type { Application } from "@/services/applicationService";
 import type { SavedJob } from "@/services/jobService";
 
 type RecentActivityItem = {
   id: string;
-  icon: string;
+  Icon: typeof SendIcon;
   title: string;
   subtitle: string;
   date: number;
-  dotClassName: string;
+  iconClassName: string;
 };
 
 type RecentActivityProps = {
@@ -32,11 +38,12 @@ function buildActivity(applications: Application[], savedJobs: SavedJob[]) {
     const items: RecentActivityItem[] = [
       {
         id: `applied-${item.id}`,
-        icon: "A",
+        Icon: SendIcon,
         title: `Applied to ${item.company}`,
         subtitle: `${item.title} · ${formatDateLabel(item.appliedAt)}`,
         date: baseDate,
-        dotClassName: "bg-slate-400",
+        iconClassName:
+          "border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)]",
       },
     ];
 
@@ -44,11 +51,12 @@ function buildActivity(applications: Application[], savedJobs: SavedJob[]) {
       const updatedLabel = item.updatedAt ?? item.appliedAt;
       items.unshift({
         id: `interview-${item.id}`,
-        icon: "I",
-        title: `Status updated to Interview`,
+        Icon: CalendarIcon,
+        title: `Moved to Interview`,
         subtitle: `${item.company} · ${formatDateLabel(updatedLabel)}`,
         date: new Date(updatedLabel).getTime(),
-        dotClassName: "bg-blue-500",
+        iconClassName:
+          "border border-[var(--amber-border)] bg-[var(--amber-soft)] text-[var(--amber)]",
       });
     }
 
@@ -56,11 +64,12 @@ function buildActivity(applications: Application[], savedJobs: SavedJob[]) {
       const updatedLabel = item.updatedAt ?? item.appliedAt;
       items.unshift({
         id: `offer-${item.id}`,
-        icon: "O",
-        title: `Offer in progress`,
+        Icon: AwardIcon,
+        title: `Offer received`,
         subtitle: `${item.company} · ${formatDateLabel(updatedLabel)}`,
         date: new Date(updatedLabel).getTime(),
-        dotClassName: "bg-emerald-500",
+        iconClassName:
+          "border border-[var(--emerald-border)] bg-[var(--emerald-soft)] text-[var(--emerald)]",
       });
     }
 
@@ -69,11 +78,12 @@ function buildActivity(applications: Application[], savedJobs: SavedJob[]) {
 
   const savedItems: RecentActivityItem[] = savedJobs.map((item) => ({
     id: `saved-${item.id}`,
-    icon: "S",
+    Icon: BookmarkIcon,
     title: `Saved ${item.company}`,
     subtitle: `${item.title} · ${formatDateLabel(item.savedAt)}`,
     date: new Date(item.savedAt).getTime(),
-    dotClassName: "bg-amber-500",
+    iconClassName:
+      "border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]",
   }));
 
   return [...applicationItems, ...savedItems]
@@ -85,12 +95,12 @@ function RecentActivitySkeleton() {
   return (
     <div className="flex gap-3">
       <div className="flex flex-col items-center">
-        <div className="h-9 w-9 animate-pulse rounded-2xl bg-slate-200" />
-        <div className="mt-2 h-full w-px bg-slate-200" />
+        <div className="h-8 w-8 animate-pulse rounded-lg bg-[var(--bg-surface-2)]" />
+        <div className="mt-1.5 h-6 w-px bg-[var(--border-subtle)]" />
       </div>
-      <div className="min-w-0 flex-1 space-y-2 pb-3">
-        <div className="h-4 w-2/3 animate-pulse rounded-full bg-slate-200" />
-        <div className="h-3 w-1/2 animate-pulse rounded-full bg-slate-200" />
+      <div className="min-w-0 flex-1 space-y-1.5 pb-3">
+        <div className="h-3.5 w-2/3 animate-pulse rounded bg-[var(--bg-surface-2)]" />
+        <div className="h-3 w-1/2 animate-pulse rounded bg-[var(--bg-surface-2)]" />
       </div>
     </div>
   );
@@ -104,43 +114,55 @@ export function RecentActivity({
   const activity = buildActivity(applications, savedJobs);
 
   return (
-    <Card>
-      <div className="flex items-start justify-between">
+    <Card className="flex h-full flex-col rounded-3xl p-6">
+      <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold text-slate-950">Recent Activity</h2>
-          <p className="text-sm text-slate-400">
-            A quick timeline of saved roles and pipeline changes.
+          <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+            Recent activity
+          </h2>
+          <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+            Saved roles and pipeline updates
           </p>
         </div>
-        <span className="text-xs font-medium text-slate-400">Latest</span>
+        <span className="rounded-full bg-[var(--bg-surface-2)] px-2.5 py-1 text-[11px] font-bold text-[var(--text-secondary)]">
+          Latest
+        </span>
       </div>
 
-      <div className="mt-5 space-y-1">
+      <div className="mt-4 flex-1 space-y-0.5">
         {isLoading ? (
           Array.from({ length: 4 }).map((_, index) => (
             <RecentActivitySkeleton key={index} />
           ))
         ) : activity.length > 0 ? (
-          activity.map((item, index) => (
-            <div key={item.id} className="flex gap-3">
-              <div className="flex flex-col items-center">
-                <div
-                  className={`flex h-9 w-9 items-center justify-center rounded-2xl text-xs font-semibold text-white ${item.dotClassName}`}
-                >
-                  {item.icon}
+          activity.map((item, index) => {
+            const Icon = item.Icon;
+
+            return (
+              <div key={item.id} className="flex gap-3">
+                <div className="flex flex-col items-center">
+                  <div
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${item.iconClassName}`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                  </div>
+                  {index < activity.length - 1 ? (
+                    <div className="my-1 w-px flex-1 bg-[var(--border-subtle)]" />
+                  ) : null}
                 </div>
-                {index < activity.length - 1 ? (
-                  <div className="mt-2 h-full w-px bg-slate-200" />
-                ) : null}
+                <div className="min-w-0 pb-3.5">
+                  <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                    {item.title}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
+                    {item.subtitle}
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0 pb-3">
-                <p className="text-sm font-semibold text-slate-900">{item.title}</p>
-                <p className="mt-1 text-xs text-slate-400">{item.subtitle}</p>
-              </div>
-            </div>
-          ))
+            );
+          })
         ) : (
-          <div className="rounded-2xl bg-slate-50/80 px-4 py-10 text-center text-sm text-slate-500">
+          <div className="flex h-full min-h-[140px] items-center justify-center rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-4 text-center text-xs text-[var(--text-muted)]">
             Activity will appear here once you save roles or update applications.
           </div>
         )}

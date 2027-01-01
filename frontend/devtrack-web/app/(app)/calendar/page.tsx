@@ -1,11 +1,20 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { useApplications } from "@/components/applications-provider";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import {
+  ArrowRightIcon,
+  CalendarIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  DownloadIcon,
+  InfoIcon,
+} from "@/components/ui/icons";
 import {
   getApplicationStatusMeta,
   type Application,
@@ -59,10 +68,8 @@ function buildIcs(applications: Application[]) {
   const events = interviews
     .map((item) => {
       const dateValue = toIcsDateValue(item.interviewDate) as string;
-      const today = new Date()
-        .toISOString()
-        .replace(/[-:]/g, "")
-        .split(".")[0] + "Z";
+      const today =
+        new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
 
       return [
         "BEGIN:VEVENT",
@@ -102,7 +109,9 @@ function downloadIcs(applications: Application[]) {
 export default function CalendarPage() {
   const { applications, isLoading, error } = useApplications();
   const [visibleMonth, setVisibleMonth] = useState(() => startOfDay(new Date()));
-  const [selectedDay, setSelectedDay] = useState<Date | null>(() => startOfDay(new Date()));
+  const [selectedDay, setSelectedDay] = useState<Date | null>(() =>
+    startOfDay(new Date()),
+  );
 
   const interviews = useMemo(
     () =>
@@ -165,43 +174,71 @@ export default function CalendarPage() {
   );
 
   return (
-    <div className="space-y-5">
-      <Card className="bg-gradient-to-br from-white via-white to-blue-50/70">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-[0.22em] text-blue-500">
-              Interview calendar
-            </p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">
-              Every interview, one month at a time.
-            </h2>
-            <p className="mt-2 text-sm text-slate-500">
-              Interviews appear automatically when you mark an application as
-              Interview. Export them to your own calendar with one click.
-            </p>
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="font-display text-3xl font-extrabold tracking-[-0.035em] text-[var(--text-primary)]">
+            {monthLabel}
+            <span className="text-[var(--amber-solid)]">.</span>
+          </h2>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            {isLoading
+              ? "Loading interviews..."
+              : `${interviews.length} scheduled interview${interviews.length === 1 ? "" : "s"}`}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
+            <button
+              type="button"
+              onClick={() => moveMonth(-1)}
+              aria-label="Previous month"
+              className="rounded-md p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            >
+              <ChevronLeftIcon className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={goToToday}
+              className="rounded-md px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={() => moveMonth(1)}
+              aria-label="Next month"
+              className="rounded-md p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            >
+              <ChevronRightIcon className="h-4 w-4" />
+            </button>
           </div>
+
           <Button
             variant="primary"
+            size="sm"
             onClick={() => downloadIcs(applications)}
-            disabled={interviews.length === 0}
+            disabled={isLoading || interviews.length === 0}
           >
-            Export to .ics
+            <DownloadIcon className="h-3.5 w-3.5" />
+            {isLoading ? "Loading..." : "Export .ics (All day)"}
           </Button>
         </div>
-      </Card>
+      </div>
 
       {error ? (
-        <Card className="border-red-100 bg-red-50/80">
-          <h2 className="text-lg font-semibold text-red-700">
+        <Card className="border-[var(--rose-border)] bg-[var(--rose-soft)]">
+          <h2 className="text-sm font-semibold text-[var(--rose)]">
             Unable to load your calendar
           </h2>
-          <p className="mt-2 text-sm text-red-600">{error}</p>
+          <p className="mt-1 text-xs text-[var(--rose)] opacity-90">{error}</p>
         </Card>
       ) : null}
 
       {!isLoading && applications.length === 0 && !error ? (
         <EmptyState
-          icon="C"
+          icon={<CalendarIcon className="h-5 w-5" />}
           title="No interviews scheduled"
           description="Move an application to Interview with a date and it will appear on this calendar."
           ctaHref="/applications"
@@ -210,46 +247,34 @@ export default function CalendarPage() {
       ) : null}
 
       {!isLoading && applications.length > 0 ? (
-        <>
-          <Card>
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="text-lg font-semibold text-slate-950">{monthLabel}</h3>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="secondary"
-                  onClick={() => moveMonth(-1)}
-                  aria-label="Previous month"
-                  title="Previous month"
-                >
-                  ←
-                </Button>
-                <Button variant="secondary" onClick={goToToday}>
-                  Today
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => moveMonth(1)}
-                  aria-label="Next month"
-                  title="Next month"
-                >
-                  →
-                </Button>
-              </div>
-            </div>
-
-            <div className="mt-6 grid grid-cols-7 gap-2 text-center text-xs font-medium uppercase tracking-[0.14em] text-slate-400">
+        <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
+          {/* Month Grid */}
+          <Card padded={false} className="overflow-hidden rounded-3xl">
+            <div className="grid grid-cols-7 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-2)]">
               {weekdayLabels.map((day) => (
-                <span key={day}>{day}</span>
+                <div
+                  key={day}
+                  className="px-2 py-2.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]"
+                >
+                  {day}
+                </div>
               ))}
             </div>
 
-            <div className="mt-3 grid grid-cols-7 gap-2">
+            <div className="grid grid-cols-7 gap-px bg-[var(--border-subtle)]">
               {Array.from({ length: weekdayOffset }).map((_, index) => (
-                <div key={`offset-${index}`} className="min-h-[72px] rounded-2xl bg-slate-50/40" />
+                <div
+                  key={`offset-${index}`}
+                  className="min-h-[82px] bg-[var(--bg-surface-2)]/50 p-1.5 sm:min-h-[104px]"
+                />
               ))}
               {Array.from({ length: daysInMonth }, (_, index) => {
                 const day = index + 1;
-                const date = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), day);
+                const date = new Date(
+                  visibleMonth.getFullYear(),
+                  visibleMonth.getMonth(),
+                  day,
+                );
                 const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
                 const dayInterviews = interviewsByDay.get(key) ?? [];
                 const isSelected =
@@ -261,39 +286,51 @@ export default function CalendarPage() {
                     key={day}
                     type="button"
                     onClick={() => setSelectedDay(date)}
-                    className={`min-h-[72px] rounded-2xl border p-2 text-left transition ${
+                    className={`flex min-h-[82px] flex-col p-1.5 text-left transition sm:min-h-[104px] sm:p-2 ${
                       isSelected
-                        ? "border-blue-300 bg-blue-50 ring-4 ring-blue-100"
-                        : "border-slate-100 bg-white hover:border-blue-200 hover:bg-blue-50/40"
+                        ? "bg-[var(--accent-soft)] ring-1 ring-inset ring-[var(--accent)]"
+                        : "bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)]"
                     }`}
                   >
-                    <span
-                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium ${
-                        isToday
-                          ? "bg-blue-600 text-white"
-                          : dayInterviews.length > 0
-                            ? "bg-blue-100 text-blue-700"
-                            : "text-slate-500"
-                      }`}
-                    >
-                      {day}
-                    </span>
+                    <div className="flex items-center justify-between gap-1">
+                      <span
+                        className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
+                          isToday
+                            ? "bg-[var(--accent)] text-white"
+                            : dayInterviews.length > 0
+                              ? "bg-[var(--amber-solid)] text-[#111111]"
+                              : "text-[var(--text-secondary)]"
+                        }`}
+                      >
+                        {day}
+                      </span>
+                      {isToday ? (
+                        <span className="hidden rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[var(--accent)] sm:inline">
+                          Today
+                        </span>
+                      ) : null}
+                    </div>
+
                     {dayInterviews.length > 0 ? (
-                      <span className="mt-1.5 flex flex-wrap gap-1">
+                      <div className="mt-1.5 flex w-full flex-col gap-1">
                         {dayInterviews.slice(0, 2).map((interview) => (
                           <span
                             key={interview.id}
-                            className="block w-full truncate rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700"
+                            className="block truncate rounded border border-[var(--amber-border)] bg-[var(--amber-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--amber)]"
                           >
                             {interview.company}
+                            <span className="hidden font-normal opacity-80 sm:inline">
+                              {" "}
+                              · All day
+                            </span>
                           </span>
                         ))}
                         {dayInterviews.length > 2 ? (
-                          <span className="text-[10px] font-semibold text-blue-600">
+                          <span className="text-[10px] font-semibold text-[var(--amber)]">
                             +{dayInterviews.length - 2} more
                           </span>
                         ) : null}
-                      </span>
+                      </div>
                     ) : null}
                   </button>
                 );
@@ -301,45 +338,50 @@ export default function CalendarPage() {
             </div>
           </Card>
 
-          <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+          {/* Right Agenda Panel */}
+          <div className="space-y-4">
             <Card>
-              <h3 className="text-lg font-semibold text-slate-950">
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                 {selectedDay
                   ? `${monthNames[selectedDay.getMonth()]} ${selectedDay.getDate()}, ${selectedDay.getFullYear()}`
                   : "Select a day"}
               </h3>
-              <p className="text-sm text-slate-400">
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                 {selectedInterviews.length === 0
-                  ? "No interviews on this day."
-                  : `${selectedInterviews.length} interview${selectedInterviews.length === 1 ? "" : "s"} scheduled.`}
+                  ? "No interviews scheduled on this day."
+                  : `${selectedInterviews.length} interview${selectedInterviews.length === 1 ? "" : "s"}`}
               </p>
 
               {selectedInterviews.length > 0 ? (
-                <div className="mt-5 space-y-3">
+                <div className="mt-4 space-y-2.5">
                   {selectedInterviews.map((interview) => {
                     const statusMeta = getApplicationStatusMeta(interview.status);
 
                     return (
                       <div
                         key={interview.id}
-                        className="rounded-2xl bg-slate-50/80 px-4 py-3"
+                        className="rounded-lg border border-[var(--amber-border)] bg-[var(--amber-soft)] p-3"
                       >
-                        <div className="flex items-center justify-between gap-3">
-                          <p className="text-sm font-semibold text-slate-900">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
                             {interview.company}
                           </p>
                           <span
-                            className={`rounded-full px-2.5 py-1 text-xs font-medium ${statusMeta.badgeClassName}`}
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${statusMeta.badgeClassName}`}
                           >
-                            {statusMeta.label}
+                            All day
                           </span>
                         </div>
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-[var(--text-secondary)]">
                           {interview.title}
                         </p>
-                        <p className="mt-2 text-xs font-medium text-blue-600">
-                          All day
-                        </p>
+                        <Link
+                          href="/applications"
+                          className="mt-2.5 inline-flex items-center gap-1 text-xs font-medium text-[var(--amber)] hover:underline"
+                        >
+                          Open application
+                          <ArrowRightIcon className="h-3 w-3" />
+                        </Link>
                       </div>
                     );
                   })}
@@ -349,43 +391,63 @@ export default function CalendarPage() {
 
             <Card>
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-semibold text-slate-950">Upcoming</h3>
-                <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Upcoming
+                </h3>
+                <span className="rounded-md border border-[var(--amber-border)] bg-[var(--amber-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--amber)]">
                   {upcoming.length} ahead
                 </span>
               </div>
-              <p className="text-sm text-slate-400">Next interviews on the horizon.</p>
 
-              <div className="mt-5 space-y-3">
+              <div className="mt-3 space-y-2">
                 {upcoming.length > 0 ? (
                   upcoming.map((interview) => (
-                    <div
+                    <Link
                       key={interview.id}
-                      className="flex items-center justify-between rounded-2xl bg-slate-50/80 px-4 py-3"
+                      href="/applications"
+                      className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3 py-2.5 transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
                     >
-                      <div>
-                        <p className="text-sm font-semibold text-slate-900">
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
                           {interview.company}
                         </p>
-                        <p className="text-xs text-slate-400">{interview.title}</p>
+                        <p className="truncate text-[11px] text-[var(--text-muted)]">
+                          {interview.title}
+                        </p>
                       </div>
-                      <span className="text-xs font-medium text-blue-600">
+                      <span className="shrink-0 text-[11px] font-semibold text-[var(--amber)]">
                         {formatDateOnly(interview.interviewDate, {
                           month: "short",
                           day: "numeric",
                         })}
                       </span>
-                    </div>
+                    </Link>
                   ))
                 ) : (
-                  <div className="rounded-2xl bg-slate-50/80 px-4 py-10 text-center text-sm text-slate-500">
-                    Nothing scheduled yet — go apply to something great.
-                  </div>
+                  <p className="rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3 py-6 text-center text-xs text-[var(--text-muted)]">
+                    Nothing scheduled yet.
+                  </p>
                 )}
               </div>
             </Card>
+
+            <div className="flex items-start gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 text-xs text-[var(--text-secondary)]">
+              <InfoIcon className="mt-0.5 h-4 w-4 text-[var(--accent)]" />
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]">
+                  Timezone-safe dates
+                </p>
+                <p className="mt-1 leading-5 text-[var(--text-muted)]">
+                  Interview dates are stored and exported as date-only{" "}
+                  <code className="rounded bg-[var(--bg-surface-2)] px-1 py-0.5 text-[10px] text-[var(--text-secondary)]">
+                    VALUE=DATE
+                  </code>{" "}
+                  events so they never shift across timezones.
+                </p>
+              </div>
+            </div>
           </div>
-        </>
+        </div>
       ) : null}
     </div>
   );
