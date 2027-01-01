@@ -1,11 +1,4 @@
-import { apiClient } from "@/utils/apiClient";
-
-type ApiResponse<T> = {
-  success: boolean;
-  message: string;
-  data: T | null;
-  errors?: unknown;
-};
+import { apiClient, type ApiResponse } from "@/utils/apiClient";
 
 export type SavedSearch = {
   id: string;

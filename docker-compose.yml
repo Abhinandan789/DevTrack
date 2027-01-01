@@ -27,7 +27,6 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       Adzuna__AppId: ${ADZUNA_APP_ID:-}
       Adzuna__AppKey: ${ADZUNA_APP_KEY:-}
-      JobSync__IntervalMinutes: ${JOB_SYNC_INTERVAL_MINUTES:-60}
       Reminders__IntervalMinutes: ${REMINDERS_INTERVAL_MINUTES:-60}
       AllowedOrigins: ${ALLOWED_ORIGINS:-}
     ports:

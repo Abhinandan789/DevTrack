@@ -5,7 +5,7 @@ using DevTrack.Domain.Entities;
 namespace DevTrack.Application.Services.Profile;
 
 /// <summary>
-/// Handles resume storage, validation, download and parsing for a user.
+/// Handles quick-apply profile fields as well as resume storage, validation, download and parsing.
 /// </summary>
 public class ProfileService : IProfileService
 {
@@ -33,6 +33,44 @@ public class ProfileService : IProfileService
         _resumeParser = resumeParser;
     }
 
+    public async Task<ProfileDetailsResponse> GetProfileDetailsAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException("userId must be provided.", nameof(userId));
+        }
+
+        var profile = await _userRepository.GetProfileAsync(userId, cancellationToken);
+        return profile is null ? new ProfileDetailsResponse() : MapDetailsResponse(profile);
+    }
+
+    public async Task<ProfileDetailsResponse> UpdateProfileDetailsAsync(Guid userId, UpdateProfileRequest request, CancellationToken cancellationToken = default)
+    {
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException("userId must be provided.", nameof(userId));
+        }
+
+        ArgumentNullException.ThrowIfNull(request);
+
+        var profile = new UserProfile
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            FullName = request.Name.Trim(),
+            ContactEmail = request.Email.Trim(),
+            Phone = request.Phone.Trim(),
+            ResumeSummary = request.Resume.Trim(),
+            CoverLetter = request.CoverLetter.Trim(),
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        await _userRepository.UpsertProfileDetailsAsync(profile, cancellationToken);
+
+        var saved = await _userRepository.GetProfileAsync(userId, cancellationToken);
+        return saved is null ? MapDetailsResponse(profile) : MapDetailsResponse(saved);
+    }
+
     public async Task<UserProfileResponse?> GetResumeAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         if (userId == Guid.Empty)
@@ -41,7 +79,12 @@ public class ProfileService : IProfileService
         }
 
         var profile = await _userRepository.GetProfileMetaAsync(userId, cancellationToken);
-        return profile is null ? null : MapResponse(profile);
+        if (profile is null || string.IsNullOrEmpty(profile.ResumeFileName))
+        {
+            return null;
+        }
+
+        return MapResponse(profile);
     }
 
     public async Task<(UserProfileResponse Meta, byte[] Data)?> DownloadResumeAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -145,6 +188,20 @@ public class ProfileService : IProfileService
             ResumeFileName = profile.ResumeFileName,
             ResumeContentType = profile.ResumeContentType,
             UpdatedAt = profile.UpdatedAt
+        };
+    }
+
+    private static ProfileDetailsResponse MapDetailsResponse(UserProfile profile)
+    {
+        return new ProfileDetailsResponse
+        {
+            Name = profile.FullName,
+            Email = profile.ContactEmail,
+            Phone = profile.Phone,
+            Resume = profile.ResumeSummary,
+            CoverLetter = profile.CoverLetter,
+            ResumeFileName = string.IsNullOrEmpty(profile.ResumeFileName) ? null : profile.ResumeFileName,
+            UpdatedAt = profile.UpdatedAt == default ? null : profile.UpdatedAt
         };
     }
 }

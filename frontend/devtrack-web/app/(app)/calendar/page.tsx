@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
+import { useApplications } from "@/components/applications-provider";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
-  getApplications,
   getApplicationStatusMeta,
   type Application,
 } from "@/services/applicationService";
@@ -111,32 +111,9 @@ function downloadIcs(applications: Application[]) {
 }
 
 export default function CalendarPage() {
-  const [applications, setApplications] = useState<Application[]>([]);
+  const { applications, isLoading, error } = useApplications();
   const [visibleMonth, setVisibleMonth] = useState(() => startOfDay(new Date()));
   const [selectedDay, setSelectedDay] = useState<Date | null>(() => startOfDay(new Date()));
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    async function loadCalendar() {
-      setError("");
-
-      try {
-        const nextApplications = await getApplications();
-        setApplications(nextApplications);
-      } catch (loadError) {
-        setError(
-          loadError instanceof Error
-            ? loadError.message
-            : "Unable to load your interview calendar.",
-        );
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    void loadCalendar();
-  }, []);
 
   const interviews = useMemo(
     () =>

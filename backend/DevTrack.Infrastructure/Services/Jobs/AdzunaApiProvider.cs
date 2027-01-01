@@ -41,13 +41,6 @@ public class AdzunaApiProvider : IJobProvider
             return [];
         }
 
-        // Adzuna's free tier is a monthly request budget; never spend it on
-        // background cache refreshes where the live sources are sufficient.
-        if (jobsearch.IsBackgroundSync)
-        {
-            return [];
-        }
-
         var normalizedKeyword = (jobsearch.Keyword ?? string.Empty).Trim();
         var keyword = Uri.EscapeDataString(normalizedKeyword);
         var query = $"v1/api/jobs/{_country}/search/1?app_id={_appId}&app_key={_appKey}&results_per_page=50&content-type=application/json";

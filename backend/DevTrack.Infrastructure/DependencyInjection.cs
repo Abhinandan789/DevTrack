@@ -57,7 +57,6 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
         });
         services.AddScoped<IJobProvider, CompositeJobProvider>();
-        services.AddScoped<IJobSyncService, JobSyncService>();
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IApplicationRepository, ApplicationRepository>();

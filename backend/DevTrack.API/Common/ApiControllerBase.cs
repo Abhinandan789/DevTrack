@@ -1,7 +1,11 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DevTrack.API.Common;
 
+/// <summary>
+/// Base controller providing consistent API response envelopes and authenticated user ID lookup.
+/// </summary>
 public abstract class ApiControllerBase : ControllerBase
 {
     private readonly IWebHostEnvironment _environment;
@@ -9,6 +13,17 @@ public abstract class ApiControllerBase : ControllerBase
     protected ApiControllerBase(IWebHostEnvironment environment)
     {
         _environment = environment;
+    }
+
+    protected Guid GetUserId()
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId))
+        {
+            throw new InvalidOperationException("User identifier claim is missing.");
+        }
+
+        return Guid.Parse(userId);
     }
 
     protected IActionResult OkResponse<T>(T data, string message)
@@ -39,6 +54,16 @@ public abstract class ApiControllerBase : ControllerBase
     protected IActionResult NotFoundResponse(string message)
     {
         return NotFound(ApiResponse<object?>.CreateFailure(message));
+    }
+
+    protected IActionResult UnauthorizedResponse(string message)
+    {
+        return StatusCode(StatusCodes.Status401Unauthorized, ApiResponse<object?>.CreateFailure(message));
+    }
+
+    protected IActionResult ForbiddenResponse(string message)
+    {
+        return StatusCode(StatusCodes.Status403Forbidden, ApiResponse<object?>.CreateFailure(message));
     }
 
     protected IActionResult ErrorResponse(Exception exception)

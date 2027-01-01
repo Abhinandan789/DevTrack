@@ -77,20 +77,6 @@ public class AdzunaApiProviderTests
     }
 
     [Fact]
-    public async Task SearchJobsAsync_BackgroundSync_ReturnsEmptyToPreserveQuota()
-    {
-        var provider = BuildProvider();
-        var results = await provider.SearchJobsAsync(new JobSearchRequest
-        {
-            Keyword = "",
-            Page = "1",
-            IsBackgroundSync = true
-        });
-
-        Assert.Empty(results);
-    }
-
-    [Fact]
     public async Task SearchJobsAsync_ApiFailure_Throws()
     {
         var provider = BuildProvider(statusCode: HttpStatusCode.InternalServerError);

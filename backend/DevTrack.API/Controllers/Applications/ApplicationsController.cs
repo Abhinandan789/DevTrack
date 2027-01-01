@@ -3,13 +3,15 @@ using DevTrack.Application.DTOs.Applications;
 using DevTrack.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 
 namespace DevTrack.API.Controllers.Applications;
 
 [Authorize]
 [ApiController]
 [Route("api/v1/applications")]
+/// <summary>
+/// Endpoints for creating, listing, updating, and deleting job applications.
+/// </summary>
 public class ApplicationsController : ApiControllerBase
 {
     private readonly IApplicationService _applicationService;
@@ -19,17 +21,6 @@ public class ApplicationsController : ApiControllerBase
     {
         _applicationService = applicationService;
         _logger = logger;
-    }
-
-    private Guid GetUserId()
-    {
-        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(userId))
-        {
-            throw new InvalidOperationException("User identifier claim is missing.");
-        }
-
-        return Guid.Parse(userId);
     }
 
     [HttpPost("apply")]
@@ -60,7 +51,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (UnauthorizedAccessException ex)
         {
-            return BadRequestResponse(ex.Message);
+            return ForbiddenResponse(ex.Message);
         }
         catch (Exception ex)
         {
@@ -84,7 +75,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequestResponse(ex.Message);
+            return NotFoundResponse(ex.Message);
         }
         catch (KeyNotFoundException ex)
         {
@@ -92,7 +83,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (UnauthorizedAccessException ex)
         {
-            return BadRequestResponse(ex.Message);
+            return ForbiddenResponse(ex.Message);
         }
         catch (Exception ex)
         {
@@ -124,7 +115,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (UnauthorizedAccessException ex)
         {
-            return BadRequestResponse(ex.Message);
+            return ForbiddenResponse(ex.Message);
         }
         catch (Exception ex)
         {
@@ -153,7 +144,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequestResponse(ex.Message);
+            return NotFoundResponse(ex.Message);
         }
         catch (KeyNotFoundException ex)
         {
@@ -161,7 +152,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (UnauthorizedAccessException ex)
         {
-            return BadRequestResponse(ex.Message);
+            return ForbiddenResponse(ex.Message);
         }
         catch (Exception ex)
         {
@@ -185,7 +176,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequestResponse(ex.Message);
+            return NotFoundResponse(ex.Message);
         }
         catch (KeyNotFoundException ex)
         {
@@ -193,7 +184,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (UnauthorizedAccessException ex)
         {
-            return BadRequestResponse(ex.Message);
+            return ForbiddenResponse(ex.Message);
         }
         catch (Exception ex)
         {

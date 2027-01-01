@@ -1,15 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
+import { useApplications } from "@/components/applications-provider";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast-provider";
-import {
-  createApplication,
-  getApplications,
-} from "@/services/applicationService";
+import { createApplication } from "@/services/applicationService";
 import {
   getJobs,
   getSavedJobs,
@@ -24,9 +24,10 @@ import {
   type SavedSearch,
 } from "@/services/searchService";
 import {
+  fetchProfile,
   hasProfile,
   loadProfile,
-  saveProfile,
+  saveProfileToServer,
   type JobSeekerProfile,
 } from "@/services/profileService";
 import {
@@ -96,13 +97,22 @@ function JobSkeletonCard() {
   );
 }
 
-export default function JobsPage() {
+function JobsPageContent() {
+  const searchParams = useSearchParams();
+  const urlKeyword = searchParams.get("keyword")?.trim() || defaultKeyword;
+  const hasLoadedMetaRef = useRef(false);
+  const searchRequestIdRef = useRef(0);
+  const { user } = useAuth();
   const { showToast } = useToast();
-  const [keyword, setKeyword] = useState(defaultKeyword);
+  const [keyword, setKeyword] = useState(urlKeyword);
   const [techOnly, setTechOnly] = useState(true);
   const [jobs, setJobs] = useState<Job[]>([]);
+  const { applications, setApplications, refreshApplications } = useApplications();
   const [savedIds, setSavedIds] = useState<string[]>([]);
-  const [appliedIds, setAppliedIds] = useState<string[]>([]);
+  const appliedIds = useMemo(
+    () => applications.map((item) => item.jobId),
+    [applications],
+  );
   const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
   const [visibleCount, setVisibleCount] = useState(pageSize);
   const [isLoading, setIsLoading] = useState(true);
@@ -114,7 +124,8 @@ export default function JobsPage() {
   const [isSaveSearchOpen, setIsSaveSearchOpen] = useState(false);
   const [searchName, setSearchName] = useState("");
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [profile, setProfile] = useState<JobSeekerProfile>(() => loadProfile());
+  const [profile, setProfile] = useState<JobSeekerProfile>(() => loadProfile(user?.id));
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [resumeInfo, setResumeInfo] = useState<ResumeInfo | null>(null);
   const [isUploadingResume, setIsUploadingResume] = useState(false);
   const [isParsingResume, setIsParsingResume] = useState(false);
@@ -129,7 +140,7 @@ export default function JobsPage() {
   );
 
   const applyNote = useCallback((job: Job) => {
-    const profileData = loadProfile();
+    const profileData = profile;
     const resumeLine = profileData.resumeFileName
       ? `\n\nResume attached: ${profileData.resumeFileName}`
       : "";
@@ -142,7 +153,7 @@ export default function JobsPage() {
     }
 
     return `Applied externally to ${job.company}.${resumeLine}`;
-  }, []);
+  }, [profile]);
 
   async function loadJobs(
     nextKeyword: string,
@@ -150,6 +161,7 @@ export default function JobsPage() {
     options: { isInitialLoad?: boolean; includeMeta?: boolean } = {},
   ) {
     const { isInitialLoad = false, includeMeta = false } = options;
+    const requestId = ++searchRequestIdRef.current;
 
     setError("");
     if (isInitialLoad) {
@@ -158,43 +170,58 @@ export default function JobsPage() {
       setIsRefreshing(true);
     }
 
-    try {
-      const jobResults = await getJobs(nextKeyword, "1", nextTechOnly);
-      setJobs(jobResults);
-      setVisibleCount(pageSize);
-      setSelectedIds([]);
-
-      if (includeMeta) {
-        const [savedJobs, applications, searches, resume] = await Promise.all([
+    const metaPromise = includeMeta
+      ? Promise.all([
           getSavedJobs(),
-          getApplications(),
           getSavedSearches(),
           getResumeInfo(),
-        ]);
+          fetchProfile(user?.id).catch(() => loadProfile(user?.id)),
+        ])
+      : null;
+
+    try {
+      const jobResults = await getJobs(nextKeyword, "1", nextTechOnly);
+
+      if (requestId === searchRequestIdRef.current) {
+        setJobs(jobResults);
+        setVisibleCount(pageSize);
+        setSelectedIds([]);
+      }
+
+      if (metaPromise) {
+        const [savedJobs, searches, resume, remoteProfile] = await metaPromise;
         setSavedIds(savedJobs.map((item) => item.jobId));
-        setAppliedIds(applications.map((item) => item.jobId));
         setSavedSearches(searches);
         setResumeInfo(resume);
+        setProfile(remoteProfile);
       }
     } catch (loadError) {
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "Unable to load jobs right now.",
-      );
+      if (requestId === searchRequestIdRef.current) {
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : "Unable to load jobs right now.",
+        );
+      }
     } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      if (requestId === searchRequestIdRef.current) {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
     }
   }
 
   useEffect(() => {
-    void loadJobs(defaultKeyword, techOnly, {
-      isInitialLoad: true,
-      includeMeta: true,
+    const isInitialLoad = !hasLoadedMetaRef.current;
+    hasLoadedMetaRef.current = true;
+    setKeyword(urlKeyword);
+
+    void loadJobs(urlKeyword, techOnly, {
+      isInitialLoad,
+      includeMeta: isInitialLoad,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [urlKeyword]);
 
   async function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -248,7 +275,7 @@ export default function JobsPage() {
     setApplyingIds((current) => [...current, job.id]);
 
     try {
-      await createApplication({
+      const created = await createApplication({
         jobId: job.id,
         title: job.title,
         company: job.company,
@@ -257,8 +284,10 @@ export default function JobsPage() {
         source: job.source,
         notes: applyNote(job),
       });
-      setAppliedIds((current) =>
-        current.includes(job.id) ? current : [...current, job.id],
+      setApplications((current) =>
+        current.some((item) => item.id === created.id || item.jobId === created.jobId)
+          ? current
+          : [...current, created],
       );
       window.open(job.url, "_blank", "noopener,noreferrer");
       showToast({
@@ -283,9 +312,9 @@ export default function JobsPage() {
         variant: "error",
       });
       if (nextError.includes("already applied")) {
-        setAppliedIds((current) =>
-          current.includes(job.id) ? current : [...current, job.id],
-        );
+        void refreshApplications().catch(() => {
+          // Keep existing state if background refresh fails.
+        });
       }
     } finally {
       setApplyingIds((current) => current.filter((id) => id !== job.id));
@@ -345,7 +374,7 @@ export default function JobsPage() {
 
       for (const job of fresh) {
         try {
-          await createApplication({
+          const application = await createApplication({
             jobId: job.id,
             title: job.title,
             company: job.company,
@@ -354,14 +383,17 @@ export default function JobsPage() {
             source: job.source,
             notes: applyNote(job),
           });
+          setApplications((current) =>
+            current.some(
+              (item) => item.id === application.id || item.jobId === application.jobId,
+            )
+              ? current
+              : [...current, application],
+          );
           created.push(job.id);
         } catch {
           // Skip jobs that were already applied or failed individually.
         }
-      }
-
-      if (created.length > 0) {
-        setAppliedIds((current) => [...new Set([...current, ...created])]);
       }
 
       // Only open tabs for jobs that were actually tracked this round.
@@ -425,14 +457,27 @@ export default function JobsPage() {
     }
   }
 
-  function handleProfileSave() {
-    saveProfile(profile);
-    setIsProfileOpen(false);
-    showToast({
-      title: "Profile saved",
-      description: "Your details will be used for one-click applications and follow-ups.",
-      variant: "success",
-    });
+  async function handleProfileSave() {
+    setIsSavingProfile(true);
+    try {
+      const saved = await saveProfileToServer(profile, user?.id);
+      setProfile(saved);
+      setIsProfileOpen(false);
+      showToast({
+        title: "Profile saved",
+        description: "Your details are synced and ready for one-click applications and follow-ups.",
+        variant: "success",
+      });
+    } catch (saveError) {
+      showToast({
+        title: "Profile save failed",
+        description:
+          saveError instanceof Error ? saveError.message : "Unable to save profile.",
+        variant: "error",
+      });
+    } finally {
+      setIsSavingProfile(false);
+    }
   }
 
   /**
@@ -1196,13 +1241,21 @@ export default function JobsPage() {
               >
                 Cancel
               </button>
-              <Button variant="primary" onClick={handleProfileSave}>
-                Save profile
+              <Button variant="primary" onClick={() => void handleProfileSave()} disabled={isSavingProfile}>
+                {isSavingProfile ? "Saving..." : "Save profile"}
               </Button>
             </div>
           </div>
         </div>
       ) : null}
     </div>
+  );
+}
+
+export default function JobsPage() {
+  return (
+    <Suspense fallback={null}>
+      <JobsPageContent />
+    </Suspense>
   );
 }

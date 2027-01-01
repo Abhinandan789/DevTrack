@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import { useAuth } from "@/hooks/useAuth";
 
@@ -23,6 +23,7 @@ type ProfileModalProps = {
   name: string;
   email: string;
   initials: string;
+  createdAt?: string | null;
   onClose: () => void;
   onLogout: () => void;
 };
@@ -32,19 +33,27 @@ function ProfileModal({
   name,
   email,
   initials,
+  createdAt,
   onClose,
   onLogout,
 }: ProfileModalProps) {
   const [mounted, setMounted] = useState(false);
 
-  const memberSince = useMemo(
-    () =>
-      new Intl.DateTimeFormat("en", {
-        month: "short",
-        year: "numeric",
-      }).format(new Date()),
-    [],
-  );
+  const memberSince = useMemo(() => {
+    if (!createdAt) {
+      return "—";
+    }
+
+    const parsed = new Date(createdAt);
+    if (Number.isNaN(parsed.getTime())) {
+      return "—";
+    }
+
+    return new Intl.DateTimeFormat("en", {
+      month: "short",
+      year: "numeric",
+    }).format(parsed);
+  }, [createdAt]);
 
   useEffect(() => {
     setMounted(true);
@@ -149,10 +158,18 @@ function ProfileModal({
 
 export function Navbar({ onMenuToggle }: NavbarProps) {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const { getUser, logout } = useAuth();
+  const [searchQuery, setSearchQuery] = useState("");
+  const { user: currentUser, getUser, logout } = useAuth();
   const pathname = usePathname();
+  const router = useRouter();
   const title = titles[pathname] ?? "DevTrack";
   const user = getUser();
+
+  function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = searchQuery.trim();
+    router.push(trimmed ? `/jobs?keyword=${encodeURIComponent(trimmed)}` : "/jobs");
+  }
 
   return (
     <>
@@ -183,10 +200,20 @@ export function Navbar({ onMenuToggle }: NavbarProps) {
           </div>
 
           <div className="hidden min-w-[220px] flex-1 items-center justify-center lg:flex">
-            <div className="flex w-full max-w-md items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/90 px-4 py-2.5 text-sm text-slate-400">
-              <span className="text-slate-300">O</span>
-              <span>Search jobs, companies, activity</span>
-            </div>
+            <form
+              onSubmit={handleSearchSubmit}
+              className="flex w-full max-w-md items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/90 px-4 py-2.5 text-sm text-slate-600 focus-within:border-blue-300 focus-within:ring-4 focus-within:ring-blue-100"
+            >
+              <span className="text-slate-300" aria-hidden="true">O</span>
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search jobs, companies..."
+                aria-label="Search jobs"
+                className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none"
+              />
+            </form>
           </div>
 
           <button
@@ -214,6 +241,7 @@ export function Navbar({ onMenuToggle }: NavbarProps) {
         name={user?.name ?? "DevTrack user"}
         email={user?.email || "No email available"}
         initials={user?.initials ?? "D"}
+        createdAt={currentUser?.createdAt ?? null}
         onClose={() => setIsProfileOpen(false)}
         onLogout={logout}
       />

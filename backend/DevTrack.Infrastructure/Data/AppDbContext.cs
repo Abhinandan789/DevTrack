@@ -28,6 +28,7 @@ public class AppDbContext : DbContext
         {
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Email).IsRequired();
+            entity.HasIndex(x => x.Email).IsUnique();
             entity.Property(x => x.PasswordHash).IsRequired();
             entity.Property(x => x.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
         });
@@ -48,6 +49,7 @@ public class AppDbContext : DbContext
         {
             entity.HasKey(x => x.Id);
             entity.Property(x => x.SavedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasIndex(x => new { x.UserId, x.JobId }).IsUnique();
 
             entity.HasOne(x => x.User)
                 .WithMany(x => x.SavedJobs)
@@ -63,6 +65,11 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<UserProfile>(entity =>
         {
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.FullName).HasMaxLength(200).HasDefaultValue(string.Empty).IsRequired();
+            entity.Property(x => x.ContactEmail).HasMaxLength(320).HasDefaultValue(string.Empty).IsRequired();
+            entity.Property(x => x.Phone).HasMaxLength(50).HasDefaultValue(string.Empty).IsRequired();
+            entity.Property(x => x.ResumeSummary).HasMaxLength(4000).HasDefaultValue(string.Empty).IsRequired();
+            entity.Property(x => x.CoverLetter).HasMaxLength(10000).HasDefaultValue(string.Empty).IsRequired();
             entity.Property(x => x.ResumeFileName).IsRequired();
             entity.Property(x => x.ResumeContentType).IsRequired();
             entity.Property(x => x.ResumeData).IsRequired();
@@ -92,6 +99,8 @@ public class AppDbContext : DbContext
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Status).HasConversion<string>().IsRequired();
             entity.Property(x => x.AppliedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(x => x.UpdatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasIndex(x => new { x.UserId, x.JobId }).IsUnique();
 
             entity.HasOne(x => x.User)
                 .WithMany(x => x.Applications)

@@ -24,3 +24,14 @@ Thumbs.db
 
 # API test artifacts
 api-test-results*.json
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Frontend / Node build artifacts
+node_modules/
+.next/
+"backend/DevTrack.API/.env" 
+.neon

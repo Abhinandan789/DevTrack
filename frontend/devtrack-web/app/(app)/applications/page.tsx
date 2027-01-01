@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { useApplications } from "@/components/applications-provider";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -9,13 +11,16 @@ import { useToast } from "@/components/ui/toast-provider";
 import {
   applicationStatusOptions,
   deleteApplication,
-  getApplications,
   getApplicationStatusMeta,
   type Application,
   type ApplicationStatus,
   updateStatus,
 } from "@/services/applicationService";
-import { loadProfile } from "@/services/profileService";
+import {
+  fetchProfile,
+  loadProfile,
+  type JobSeekerProfile,
+} from "@/services/profileService";
 import { sendTestEmail } from "@/services/notificationService";
 import { downloadResume, getResumeInfo, type ResumeInfo } from "@/services/resumeService";
 
@@ -56,8 +61,7 @@ function daysSince(dateValue: string) {
   return Math.floor(diff / 86_400_000);
 }
 
-function buildFollowUpMailto(application: Application) {
-  const profile = loadProfile();
+function buildFollowUpMailto(application: Application, profile: JobSeekerProfile) {
   const subject = encodeURIComponent(
     `Following up on my application for ${application.title} at ${application.company}`,
   );
@@ -90,17 +94,26 @@ function ApplicationSkeletonCard() {
 }
 
 export default function ApplicationsPage() {
+  const { user } = useAuth();
   const { showToast } = useToast();
-  const [applications, setApplications] = useState<Application[]>([]);
+  const {
+    applications,
+    setApplications,
+    isLoading: isApplicationsLoading,
+    error: applicationsError,
+    refreshApplications,
+  } = useApplications();
   const [visibleCount, setVisibleCount] = useState(pageSize);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [localError, setError] = useState("");
+  const isLoading = isApplicationsLoading;
+  const error = localError || applicationsError;
   const [updatingIds, setUpdatingIds] = useState<string[]>([]);
   const [deletingIds, setDeletingIds] = useState<string[]>([]);
   const [draftStatuses, setDraftStatuses] = useState<Record<string, ApplicationStatus>>({});
   const [interviewDates, setInterviewDates] = useState<Record<string, string>>({});
   const [isSendingTest, setIsSendingTest] = useState(false);
   const [resumeInfo, setResumeInfo] = useState<ResumeInfo | null>(null);
+  const [profile, setProfile] = useState<JobSeekerProfile>(() => loadProfile(user?.id));
 
   const pipelineStats = useMemo(
     () =>
@@ -127,14 +140,12 @@ export default function ApplicationsPage() {
 
   async function loadApplications() {
     setError("");
-    setIsLoading(true);
 
     try {
       const [nextApplications, resume] = await Promise.all([
-        getApplications(),
+        refreshApplications(),
         getResumeInfo(),
       ]);
-      setApplications(nextApplications);
       setResumeInfo(resume);
       setDraftStatuses(
         Object.fromEntries(
@@ -156,14 +167,37 @@ export default function ApplicationsPage() {
           ? loadError.message
           : "Unable to load applications right now.",
       );
-    } finally {
-      setIsLoading(false);
     }
   }
 
   useEffect(() => {
-    void loadApplications();
-  }, []);
+    void getResumeInfo()
+      .then(setResumeInfo)
+      .catch(() => {
+        // Non-blocking: resume metadata is optional on the applications page.
+      });
+    void fetchProfile(user?.id)
+      .then(setProfile)
+      .catch(() => {
+        // Non-blocking: fall back to cached profile for follow-up drafts.
+      });
+  }, [user?.id]);
+
+  useEffect(() => {
+    setDraftStatuses(
+      Object.fromEntries(
+        applications.map((application) => [application.id, application.status]),
+      ),
+    );
+    setInterviewDates(
+      Object.fromEntries(
+        applications.map((application) => [
+          application.id,
+          toDateInputValue(application.interviewDate),
+        ]),
+      ),
+    );
+  }, [applications]);
 
   async function handleStatusChange(
     application: Application,
@@ -505,7 +539,7 @@ export default function ApplicationsPage() {
                     <div className="mt-5 space-y-3">
                       {needsFollowUp ? (
                         <a
-                          href={buildFollowUpMailto(application)}
+                          href={buildFollowUpMailto(application, profile)}
                           className="flex w-full items-center justify-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-700 transition hover:bg-amber-100"
                         >
                           ✉ Follow up now

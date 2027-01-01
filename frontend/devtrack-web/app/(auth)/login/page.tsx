@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast-provider";
 import { login } from "@/services/authService";
+import { sanitizeRedirectPath } from "@/utils/auth";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -24,19 +25,19 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      const response = await login(email, password);
+      await login(email, password);
       const redirectTarget =
         typeof window !== "undefined"
           ? new URLSearchParams(window.location.search).get("redirect")
           : null;
+      const safeRedirect = sanitizeRedirectPath(redirectTarget);
 
-      window.localStorage.setItem("token", response.token);
       showToast({
         title: "Login successful",
         description: "Welcome back to DevTrack.",
         variant: "success",
       });
-      router.push(redirectTarget || "/dashboard");
+      router.push(safeRedirect);
     } catch (submitError) {
       const nextError =
         submitError instanceof Error

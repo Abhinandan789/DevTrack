@@ -1,11 +1,4 @@
-import { apiClient } from "@/utils/apiClient";
-
-type ApiResponse<T> = {
-  success: boolean;
-  message: string;
-  data: T | null;
-  errors?: unknown;
-};
+import { apiClient, type ApiResponse } from "@/utils/apiClient";
 
 type AuthResponse = {
   token: string;
@@ -15,6 +8,13 @@ type RegisterPayload = {
   name: string;
   email: string;
   password: string;
+};
+
+export type CurrentUser = {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
 };
 
 export async function login(email: string, password: string) {
@@ -41,4 +41,18 @@ export async function register(payload: RegisterPayload) {
   }
 
   return response;
+}
+
+export async function getCurrentUser() {
+  const response = await apiClient.get<ApiResponse<CurrentUser>>("/auth/me");
+
+  if (!response.success || !response.data) {
+    throw new Error(response.message || "Unable to load profile.");
+  }
+
+  return response.data;
+}
+
+export async function logoutRequest() {
+  await apiClient.post<ApiResponse<null>>("/auth/logout");
 }

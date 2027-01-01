@@ -2,6 +2,7 @@ using DevTrack.Application;
 using DevTrack.API.Common;
 using DevTrack.Infrastructure;
 using DevTrack.Infrastructure.Data;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -47,37 +48,36 @@ builder.Services.AddControllers()
         };
     });
 builder.Services.AddEndpointsApiExplorer();
+var allowedOrigins = builder.Configuration["AllowedOrigins"]
+    ?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+    ?? Array.Empty<string>();
+
+if (!builder.Environment.IsDevelopment() && allowedOrigins.Length == 0)
+{
+    throw new InvalidOperationException(
+        "AllowedOrigins is not configured. Set AllowedOrigins (or ALLOWED_ORIGINS in .env/docker-compose) to a comma-separated list of explicit frontend origins in non-Development environments.");
+}
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy =>
     {
         if (builder.Environment.IsDevelopment())
-
         {
-            policy.AllowAnyOrigin()
+            policy.SetIsOriginAllowed(origin =>
+                    Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
+                    (uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+                     uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)))
                 .AllowAnyHeader()
-                .AllowAnyMethod();
+                .AllowAnyMethod()
+                .AllowCredentials();
             return;
         }
 
-        var allowedOrigins = builder.Configuration["AllowedOrigins"]
-            ?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            ?? Array.Empty<string>();
-
-        if (allowedOrigins.Length > 0)
-        {
-            policy.WithOrigins(allowedOrigins)
-                .AllowAnyHeader()
-                .AllowAnyMethod();
-            return;
-        }
-
-        policy.SetIsOriginAllowed(origin =>
-                Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
-                (uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
-                 uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)))
+        policy.WithOrigins(allowedOrigins)
             .AllowAnyHeader()
-            .AllowAnyMethod();
+            .AllowAnyMethod()
+            .AllowCredentials();
     });
 });
 
@@ -106,8 +106,7 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// Background workers: cache job listings and send email reminders periodically.
-builder.Services.AddHostedService<DevTrack.API.Workers.JobSyncWorker>();
+// Background worker: send email reminders periodically.
 builder.Services.AddHostedService<DevTrack.API.Workers.ReminderWorker>();
 
 builder.Services.AddSwaggerGen(options =>
@@ -162,6 +161,24 @@ builder.Services.AddAuthentication("Bearer")
             ValidAudience = builder.Configuration["Jwt:Audience"],
 
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key))
+        };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                // Prefer Authorization: Bearer header for API/Swagger clients;
+                // fall back to the HttpOnly cookie for browser sessions.
+                var authHeader = context.Request.Headers.Authorization.FirstOrDefault();
+                if (string.IsNullOrWhiteSpace(authHeader) &&
+                    context.Request.Cookies.TryGetValue(AuthCookies.CookieName, out var cookieToken) &&
+                    !string.IsNullOrWhiteSpace(cookieToken))
+                {
+                    context.Token = cookieToken;
+                }
+
+                return Task.CompletedTask;
+            }
         };
     });
 

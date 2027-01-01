@@ -1,11 +1,4 @@
-import { apiClient } from "@/utils/apiClient";
-
-type ApiResponse<T> = {
-  success: boolean;
-  message: string;
-  data: T | null;
-  errors?: unknown;
-};
+import { apiClient, type ApiResponse } from "@/utils/apiClient";
 
 export type ApplicationStatus = 0 | 1 | 2 | 3;
 
@@ -16,6 +9,7 @@ export type Application = {
   company: string;
   status: ApplicationStatus;
   appliedAt: string;
+  updatedAt?: string;
   interviewDate?: string | null;
   notes?: string | null;
 };

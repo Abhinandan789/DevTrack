@@ -5,6 +5,9 @@ using DevTrack.Domain.Enums;
 
 namespace DevTrack.Application.Services.Application;
 
+/// <summary>
+/// Manages creating, retrieving, updating, and deleting job applications.
+/// </summary>
 public class ApplicationService : IApplicationService
 {
     private readonly IApplicationRepository _applicationRepository;
@@ -35,9 +38,11 @@ public class ApplicationService : IApplicationService
             throw new ArgumentException("Job ID cannot be empty.", nameof(request.JobId));
         }
 
+        var jobId = await EnsureJobExistsAsync(request, cancellationToken);
+
         var existingApplication = await _applicationRepository.GetByUserIdAndJobIdAsync(
             userId,
-            request.JobId,
+            jobId,
             cancellationToken);
 
         if (existingApplication is not null)
@@ -45,15 +50,15 @@ public class ApplicationService : IApplicationService
             throw new InvalidOperationException("You have already applied for this job.");
         }
 
-        await EnsureJobExistsAsync(request, cancellationToken);
-
+        var now = DateTime.UtcNow;
         var applicationEntity = new DevTrack.Domain.Entities.Application
         {
             Id = Guid.NewGuid(),
             UserId = userId,
-            JobId = request.JobId,
+            JobId = jobId,
             Notes = request.Notes,
-            AppliedAt = DateTime.UtcNow,
+            AppliedAt = now,
+            UpdatedAt = now,
             Status = ApplicationStatus.Applied
         };
 
@@ -67,6 +72,7 @@ public class ApplicationService : IApplicationService
             Company = application.Job?.Company ?? request.Company ?? string.Empty,
             Status = application.Status,
             AppliedAt = application.AppliedAt,
+            UpdatedAt = application.UpdatedAt,
             InterviewDate = application.InterviewDate,
             Notes = application.Notes
         };
@@ -159,11 +165,19 @@ public class ApplicationService : IApplicationService
             throw new UnauthorizedAccessException("You do not own this application.");
         }
 
-        existingApplication.Status = request.Status;
-        existingApplication.InterviewDate = request.Status == ApplicationStatus.Interview
+        var nextInterviewDate = request.Status == ApplicationStatus.Interview
             ? NormalizeInterviewDate(request.InterviewDate)
             : null;
+
+        if (nextInterviewDate != existingApplication.InterviewDate)
+        {
+            existingApplication.LastInterviewReminderSentAt = null;
+        }
+
+        existingApplication.Status = request.Status;
+        existingApplication.InterviewDate = nextInterviewDate;
         existingApplication.Notes = request.Notes;
+        existingApplication.UpdatedAt = DateTime.UtcNow;
 
         var updated = await _applicationRepository.UpdateAsync(existingApplication, cancellationToken);
 
@@ -180,19 +194,20 @@ public class ApplicationService : IApplicationService
             Company = application.Job?.Company ?? string.Empty,
             Status = application.Status,
             AppliedAt = application.AppliedAt,
+            UpdatedAt = application.UpdatedAt,
             InterviewDate = application.InterviewDate,
             Notes = application.Notes
         };
     }
 
-    private async Task EnsureJobExistsAsync(CreateApplicationRequest request, CancellationToken cancellationToken)
+    private async Task<Guid> EnsureJobExistsAsync(CreateApplicationRequest request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Title) ||
             string.IsNullOrWhiteSpace(request.Company) ||
             string.IsNullOrWhiteSpace(request.Location) ||
             string.IsNullOrWhiteSpace(request.Url))
         {
-            return;
+            return request.JobId;
         }
 
         var job = new Job
@@ -208,6 +223,7 @@ public class ApplicationService : IApplicationService
         };
 
         await _userRepository.UpsertJobAsync(job, cancellationToken);
+        return job.Id;
     }
 
     private static DateTime? NormalizeInterviewDate(DateTime? interviewDate)
