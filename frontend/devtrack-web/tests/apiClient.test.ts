@@ -112,8 +112,10 @@ describe("apiClient", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const blob = await apiClient.getBlob("/profile/resume");
-    expect(blob).toBeInstanceOf(Blob);
+    // Use cross-realm check: Node's Response.blob() and jsdom's global Blob can be different constructors.
+    expect(Object.prototype.toString.call(blob)).toBe("[object Blob]");
     expect(blob.size).toBe("resume-bytes".length);
+    expect(blob.type).toBe("text/plain");
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(init.credentials).toBe("include");
   });
