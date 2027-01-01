@@ -54,6 +54,7 @@ import {
   type ResumeParseResult,
 } from "@/services/resumeService";
 import {
+  buildSavedSearchHref,
   createSavedSearch,
   deleteSavedSearch,
   getSavedSearches,
@@ -103,16 +104,17 @@ function JobsPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlKeyword = searchParams.get("keyword")?.trim() || defaultKeyword;
+  const urlTechOnly = searchParams.get("techOnly") !== "false";
   const shouldOpenProfile = searchParams.get("profile") === "1";
   const hasLoadedMetaRef = useRef(false);
-  const lastSubmittedKeywordRef = useRef<string | null>(null);
+  const lastSubmittedFilterRef = useRef<string | null>(null);
   const searchRequestIdRef = useRef(0);
   const parseInFlightRef = useRef(false);
   const uploadInFlightRef = useRef(false);
   const { user } = useAuth();
   const { showToast } = useToast();
   const [keyword, setKeyword] = useState(urlKeyword);
-  const [techOnly, setTechOnly] = useState(true);
+  const [techOnly, setTechOnly] = useState(urlTechOnly);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [isMobileDetailOpen, setIsMobileDetailOpen] = useState(false);
@@ -229,13 +231,14 @@ function JobsPageContent() {
     }
   }
 
-  const syncKeywordUrl = useCallback(
-    (nextKeyword: string) => {
+  const syncSearchUrl = useCallback(
+    (nextKeyword: string, nextTechOnly: boolean) => {
       const trimmed = nextKeyword.trim();
-      lastSubmittedKeywordRef.current = trimmed;
-      const target = trimmed
-        ? `/jobs?keyword=${encodeURIComponent(trimmed)}`
-        : "/jobs";
+      lastSubmittedFilterRef.current = `${trimmed}|${nextTechOnly}`;
+      const target = buildSavedSearchHref({
+        keyword: trimmed,
+        techOnly: nextTechOnly,
+      });
       router.replace(target, { scroll: false });
     },
     [router],
@@ -250,30 +253,33 @@ function JobsPageContent() {
   useEffect(() => {
     const isInitialLoad = !hasLoadedMetaRef.current;
     hasLoadedMetaRef.current = true;
+    const filterKey = `${urlKeyword}|${urlTechOnly}`;
 
-    if (!isInitialLoad && lastSubmittedKeywordRef.current === urlKeyword) {
-      lastSubmittedKeywordRef.current = null;
+    if (!isInitialLoad && lastSubmittedFilterRef.current === filterKey) {
+      lastSubmittedFilterRef.current = null;
       return;
     }
 
-    lastSubmittedKeywordRef.current = null;
+    lastSubmittedFilterRef.current = null;
     setKeyword(urlKeyword);
+    setTechOnly(urlTechOnly);
 
-    void loadJobs(urlKeyword, techOnly, {
+    void loadJobs(urlKeyword, urlTechOnly, {
       isInitialLoad,
       includeMeta: isInitialLoad,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlKeyword]);
+  }, [urlKeyword, urlTechOnly]);
 
   async function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    syncKeywordUrl(keyword);
+    syncSearchUrl(keyword, techOnly);
     await loadJobs(keyword, techOnly);
   }
 
   function handleTechToggle(next: boolean) {
     setTechOnly(next);
+    syncSearchUrl(keyword, next);
     void loadJobs(keyword, next);
   }
 
@@ -480,7 +486,7 @@ function JobsPageContent() {
   async function handleRunSavedSearch(search: SavedSearch) {
     setKeyword(search.keyword);
     setTechOnly(search.techOnly);
-    syncKeywordUrl(search.keyword);
+    syncSearchUrl(search.keyword, search.techOnly);
     await loadJobs(search.keyword, search.techOnly);
   }
 
@@ -1012,7 +1018,7 @@ function JobsPageContent() {
                 onClick={() => {
                   const next = isChipActive ? "" : chip.toLowerCase();
                   setKeyword(next);
-                  syncKeywordUrl(next);
+                  syncSearchUrl(next, techOnly);
                   void loadJobs(next, techOnly);
                 }}
                 className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${

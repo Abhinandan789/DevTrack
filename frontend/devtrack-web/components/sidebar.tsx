@@ -20,7 +20,11 @@ import {
 } from "@/components/ui/icons";
 import { useAuth } from "@/hooks/useAuth";
 import { getResumeInfo, type ResumeInfo } from "@/services/resumeService";
-import { getSavedSearches, type SavedSearch } from "@/services/searchService";
+import {
+  buildSavedSearchHref,
+  getSavedSearches,
+  type SavedSearch,
+} from "@/services/searchService";
 import { compareDateOnly, formatDateOnly, parseDateOnly } from "@/utils/date";
 
 const navItems = [
@@ -201,11 +205,7 @@ function SidebarContent({
             {savedSearches.map((search) => (
               <Link
                 key={search.id}
-                href={
-                  search.keyword
-                    ? `/jobs?keyword=${encodeURIComponent(search.keyword)}`
-                    : "/jobs"
-                }
+                href={buildSavedSearchHref(search)}
                 onClick={onClose}
                 className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
               >

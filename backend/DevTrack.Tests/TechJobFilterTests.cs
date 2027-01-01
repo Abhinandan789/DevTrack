@@ -14,6 +14,10 @@ public class TechJobFilterTests
     [InlineData("Machine Learning Engineer")]
     [InlineData("React Developer")]
     [InlineData("Backend Engineer")]
+    [InlineData("IT Support Specialist")]
+    [InlineData("IT Helpdesk Technician")]
+    [InlineData("Security Engineer")]
+    [InlineData("Security Analyst")]
     public void IsTechJob_TechTitle_ReturnsTrue(string title)
     {
         var job = new JobResponse
@@ -55,6 +59,8 @@ public class TechJobFilterTests
     [InlineData("Head of Product and Technology Finance")]
     [InlineData("Content Orchestrator")]
     [InlineData("Director, Account Management - Digital Partnerships & Fintech")]
+    [InlineData("Security Account Executive")]
+    [InlineData("Cybersecurity Sales Director")]
     public void IsTechJob_NonTechTitleWithMisleadingTags_ReturnsFalse(string title)
     {
         var job = new JobResponse

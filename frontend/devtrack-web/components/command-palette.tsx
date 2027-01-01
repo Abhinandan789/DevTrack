@@ -17,7 +17,11 @@ import {
   SearchIcon,
   SunIcon,
 } from "@/components/ui/icons";
-import { getSavedSearches, type SavedSearch } from "@/services/searchService";
+import {
+  buildSavedSearchHref,
+  getSavedSearches,
+  type SavedSearch,
+} from "@/services/searchService";
 
 type CommandPaletteProps = {
   isOpen: boolean;
@@ -127,15 +131,14 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
     const searchItems: CommandItem[] = savedSearches.map((search) => ({
       id: `saved-${search.id}`,
       label: search.name,
-      hint: search.keyword ? `"${search.keyword}"` : "All roles",
+      hint: search.keyword
+        ? `"${search.keyword}"${search.techOnly ? "" : " · All roles"}`
+        : search.techOnly
+          ? "Tech only"
+          : "All roles",
       group: "Saved searches",
       icon: SearchIcon,
-      onSelect: () =>
-        router.push(
-          search.keyword
-            ? `/jobs?keyword=${encodeURIComponent(search.keyword)}`
-            : "/jobs",
-        ),
+      onSelect: () => router.push(buildSavedSearchHref(search)),
     }));
 
     const all = [...base, ...searchItems];

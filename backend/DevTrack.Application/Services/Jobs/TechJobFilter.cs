@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DevTrack.Application.DTOs.Jobs;
 
 namespace DevTrack.Application.Services.Jobs;
@@ -8,13 +9,19 @@ namespace DevTrack.Application.Services.Jobs;
 /// </summary>
 public static class TechJobFilter
 {
-    private static readonly string[] CoreTechTitleKeywords =
+    private static readonly Regex ItRolePattern = new(
+        @"\bit\s+(support|help\s*desk|helpdesk|specialist|technician|admin|administrator|engineer|systems?|analyst|ops|operations|infrastructure|security|network|manager|director|lead|coordinator)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly string[] CoreTechRoleKeywords =
     [
         "software", "developer", "engineer", "engineering", "frontend", "front-end",
         "backend", "back-end", "fullstack", "full-stack", "full stack", "devops", "sre",
         "architect", "programmer", "coding", "data scientist", "data science",
         "data engineer", "machine learning", "sysadmin", "system administrator",
-        "cybersecurity", "security", "qa ", "test automation", "tech lead",
+        "security engineer", "security analyst", "cybersecurity engineer",
+        "information security", "help desk", "helpdesk", "network administrator",
+        "database administrator", "qa ", "test automation", "tech lead",
     ];
 
     private static readonly string[] NonTechTitleKeywords =
@@ -53,14 +60,21 @@ public static class TechJobFilter
         }
 
         var title = job.Title ?? string.Empty;
-        var hasCoreTechTitle = CoreTechTitleKeywords.Any(keyword =>
+        var hasItRoleTitle = ItRolePattern.IsMatch(title);
+        var hasCoreTechRole = hasItRoleTitle || CoreTechRoleKeywords.Any(keyword =>
             title.Contains(keyword, StringComparison.OrdinalIgnoreCase));
 
-        // Reject clearly non-engineering business roles even if a feed tags them "devops" or "tech".
-        if (!hasCoreTechTitle && NonTechTitleKeywords.Any(keyword =>
+        // Reject clearly non-engineering business roles (including titles combining
+        // a domain word like "Security" with "Account Executive") even if a feed tags them "tech".
+        if (!hasCoreTechRole && NonTechTitleKeywords.Any(keyword =>
                 title.Contains(keyword, StringComparison.OrdinalIgnoreCase)))
         {
             return false;
+        }
+
+        if (hasItRoleTitle)
+        {
+            return true;
         }
 
         var haystack = $"{title} {job.Category} {string.Join(" ", job.Tags)}";

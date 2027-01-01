@@ -8,6 +8,27 @@ export type SavedSearch = {
   createdAt: string;
 };
 
+/**
+ * Builds the `/jobs` route URL for a saved search, preserving both keyword
+ * and `techOnly=false` so shortcut launches match the saved filter exactly.
+ */
+export function buildSavedSearchHref(
+  search: Pick<SavedSearch, "keyword" | "techOnly">,
+) {
+  const params = new URLSearchParams();
+  const trimmedKeyword = search.keyword.trim();
+
+  if (trimmedKeyword) {
+    params.set("keyword", trimmedKeyword);
+  }
+  if (!search.techOnly) {
+    params.set("techOnly", "false");
+  }
+
+  const query = params.toString();
+  return query ? `/jobs?${query}` : "/jobs";
+}
+
 export async function getSavedSearches() {
   const response = await apiClient.get<ApiResponse<SavedSearch[]>>("/searches");
 
