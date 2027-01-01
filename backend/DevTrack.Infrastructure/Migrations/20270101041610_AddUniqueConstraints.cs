@@ -10,6 +10,25 @@ namespace DevTrack.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // Remove pre-existing duplicate join rows before creating unique indexes
+            // (duplicate Users.Email rows are intentionally left to fail loudly so
+            // accounts with associated data are never silently deleted).
+            migrationBuilder.Sql("""
+                DELETE FROM "SavedJobs" a
+                USING "SavedJobs" b
+                WHERE a."UserId" = b."UserId"
+                  AND a."JobId" = b."JobId"
+                  AND (a."SavedAt" > b."SavedAt" OR (a."SavedAt" = b."SavedAt" AND a."Id" > b."Id"));
+                """);
+
+            migrationBuilder.Sql("""
+                DELETE FROM "Applications" a
+                USING "Applications" b
+                WHERE a."UserId" = b."UserId"
+                  AND a."JobId" = b."JobId"
+                  AND (a."AppliedAt" > b."AppliedAt" OR (a."AppliedAt" = b."AppliedAt" AND a."Id" > b."Id"));
+                """);
+
             migrationBuilder.DropIndex(
                 name: "IX_SavedJobs_UserId",
                 table: "SavedJobs");

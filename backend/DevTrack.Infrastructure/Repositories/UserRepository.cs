@@ -2,6 +2,7 @@ using DevTrack.Application.Interfaces;
 using DevTrack.Domain.Entities;
 using DevTrack.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace DevTrack.Infrastructure.Repositories;
 
@@ -20,7 +21,14 @@ public class UserRepository : IUserRepository
     public async Task AddAsync(User user, CancellationToken cancellationToken)
     {
         await _context.Users.AddAsync(user, cancellationToken);
-        await _context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            throw new InvalidOperationException("User already exists.", ex);
+        }
     }
 
     public async Task<User?> GetByEmailAsync(string email)
@@ -150,6 +158,22 @@ public class UserRepository : IUserRepository
             job.UserId = userId;
             await _context.SavedJobs.AddAsync(job, cancellationToken);
         }
-        await _context.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Concurrent save for the same (UserId, JobId): treat as idempotent.
+            _context.Entry(job).State = EntityState.Detached;
+            var winner = await _context.SavedJobs
+                .FirstOrDefaultAsync(sj => sj.UserId == userId && sj.JobId == job.JobId, cancellationToken);
+            if (winner is not null)
+            {
+                winner.SavedAt = job.SavedAt;
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+        }
     }
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -96,9 +97,12 @@ function JobSkeletonCard() {
   );
 }
 
-export default function JobsPage() {
+function JobsPageContent() {
+  const searchParams = useSearchParams();
+  const urlKeyword = searchParams.get("keyword")?.trim() || defaultKeyword;
+  const hasLoadedMetaRef = useRef(false);
   const { showToast } = useToast();
-  const [keyword, setKeyword] = useState(defaultKeyword);
+  const [keyword, setKeyword] = useState(urlKeyword);
   const [techOnly, setTechOnly] = useState(true);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
@@ -189,20 +193,16 @@ export default function JobsPage() {
   }
 
   useEffect(() => {
-    const initialKeyword =
-      new URLSearchParams(window.location.search).get("keyword")?.trim() ||
-      defaultKeyword;
+    const isInitialLoad = !hasLoadedMetaRef.current;
+    hasLoadedMetaRef.current = true;
+    setKeyword(urlKeyword);
 
-    if (initialKeyword) {
-      setKeyword(initialKeyword);
-    }
-
-    void loadJobs(initialKeyword, techOnly, {
-      isInitialLoad: true,
-      includeMeta: true,
+    void loadJobs(urlKeyword, techOnly, {
+      isInitialLoad,
+      includeMeta: isInitialLoad,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [urlKeyword]);
 
   async function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1212,5 +1212,13 @@ export default function JobsPage() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+export default function JobsPage() {
+  return (
+    <Suspense fallback={null}>
+      <JobsPageContent />
+    </Suspense>
   );
 }

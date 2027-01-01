@@ -1,6 +1,7 @@
 using DevTrack.Application.Interfaces;
 using DevTrack.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using ApplicationEntity = DevTrack.Domain.Entities.Application;
 
 namespace DevTrack.Infrastructure.Repositories;
@@ -20,7 +21,14 @@ public class ApplicationRepository : IApplicationRepository
     public async Task<ApplicationEntity> CreateAsync(ApplicationEntity application, CancellationToken cancellationToken)
     {
         await _context.Applications.AddAsync(application, cancellationToken);
-        await _context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            throw new InvalidOperationException("You have already applied for this job.", ex);
+        }
 
         return application;
     }
