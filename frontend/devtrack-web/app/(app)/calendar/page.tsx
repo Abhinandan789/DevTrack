@@ -183,9 +183,9 @@ export default function CalendarPage() {
           <Button
             variant="primary"
             onClick={() => downloadIcs(applications)}
-            disabled={interviews.length === 0}
+            disabled={isLoading || interviews.length === 0}
           >
-            Export to .ics
+            {isLoading ? "Loading..." : "Export to .ics"}
           </Button>
         </div>
       </Card>

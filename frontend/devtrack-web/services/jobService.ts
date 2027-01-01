@@ -9,6 +9,7 @@ export type Job = {
   source?: string;
   salary?: string;
   tags?: string[];
+  postedDate?: string | null;
   postedAt?: string | null;
   description?: string;
   category?: string;
@@ -24,6 +25,7 @@ export type SavedJob = {
   source?: string;
   salary?: string;
   tags?: string[];
+  postedDate?: string | null;
   postedAt?: string | null;
   savedAt: string;
 };
@@ -69,7 +71,7 @@ export async function saveJob(job: Job) {
     source: job.source,
     salary: job.salary,
     tags: job.tags,
-    postedAt: job.postedAt,
+    postedDate: job.postedDate ?? job.postedAt,
     description: job.description,
     category: job.category,
   });

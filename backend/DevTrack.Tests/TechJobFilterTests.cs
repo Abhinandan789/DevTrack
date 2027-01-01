@@ -50,6 +50,26 @@ public class TechJobFilterTests
         Assert.False(TechJobFilter.IsTechJob(job));
     }
 
+    [Theory]
+    [InlineData("Enterprise Account Director, Department of Defense")]
+    [InlineData("Head of Product and Technology Finance")]
+    [InlineData("Content Orchestrator")]
+    [InlineData("Director, Account Management - Digital Partnerships & Fintech")]
+    public void IsTechJob_NonTechTitleWithMisleadingTags_ReturnsFalse(string title)
+    {
+        var job = new JobResponse
+        {
+            Id = Guid.NewGuid(),
+            Title = title,
+            Company = "Acme",
+            Location = "Remote",
+            Url = "https://example.com/job",
+            Tags = ["devops", "tech"]
+        };
+
+        Assert.False(TechJobFilter.IsTechJob(job));
+    }
+
     [Fact]
     public void IsTechJob_MatchesOnTags_WhenTitleIsGeneric()
     {

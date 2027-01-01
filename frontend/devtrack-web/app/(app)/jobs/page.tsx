@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { useApplications } from "@/components/applications-provider";
 import { useAuth } from "@/hooks/useAuth";
@@ -98,9 +98,12 @@ function JobSkeletonCard() {
 }
 
 function JobsPageContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const urlKeyword = searchParams.get("keyword")?.trim() || defaultKeyword;
+  const shouldOpenProfile = searchParams.get("profile") === "1";
   const hasLoadedMetaRef = useRef(false);
+  const lastSubmittedKeywordRef = useRef<string | null>(null);
   const searchRequestIdRef = useRef(0);
   const parseInFlightRef = useRef(false);
   const uploadInFlightRef = useRef(false);
@@ -212,9 +215,35 @@ function JobsPageContent() {
     }
   }
 
+  const syncKeywordUrl = useCallback(
+    (nextKeyword: string) => {
+      const trimmed = nextKeyword.trim();
+      lastSubmittedKeywordRef.current = trimmed;
+      const target = trimmed
+        ? `/jobs?keyword=${encodeURIComponent(trimmed)}`
+        : "/jobs";
+      router.replace(target, { scroll: false });
+    },
+    [router],
+  );
+
+  useEffect(() => {
+    if (shouldOpenProfile) {
+      setIsProfileOpen(true);
+    }
+  }, [shouldOpenProfile]);
+
   useEffect(() => {
     const isInitialLoad = !hasLoadedMetaRef.current;
     hasLoadedMetaRef.current = true;
+
+    // Avoid firing a duplicate request when this URL change came from our own page search.
+    if (!isInitialLoad && lastSubmittedKeywordRef.current === urlKeyword) {
+      lastSubmittedKeywordRef.current = null;
+      return;
+    }
+
+    lastSubmittedKeywordRef.current = null;
     setKeyword(urlKeyword);
 
     void loadJobs(urlKeyword, techOnly, {
@@ -226,6 +255,7 @@ function JobsPageContent() {
 
   async function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    syncKeywordUrl(keyword);
     await loadJobs(keyword, techOnly);
   }
 
@@ -442,6 +472,7 @@ function JobsPageContent() {
   async function handleRunSavedSearch(search: SavedSearch) {
     setKeyword(search.keyword);
     setTechOnly(search.techOnly);
+    syncKeywordUrl(search.keyword);
     await loadJobs(search.keyword, search.techOnly);
   }
 
@@ -711,8 +742,9 @@ function JobsPageContent() {
               Search remote-friendly roles and save the best ones fast.
             </h2>
             <p className="mt-2 text-sm text-slate-500">
-              Live roles from Arbeitnow, Remote OK, Adzuna and Remotive — with
-              salary, tags and posting dates. Tech filter is on by default.
+              Aggregates live roles from Remote OK, Remotive, Arbeitnow, and
+              Adzuna — showing tags, posting dates, and salary when provided.
+              Tech filter is on by default.
             </p>
           </div>
 
@@ -769,8 +801,10 @@ function JobsPageContent() {
                 key={chip}
                 type="button"
                 onClick={() => {
-                  setKeyword(chip.toLowerCase());
-                  void loadJobs(chip.toLowerCase(), techOnly);
+                  const next = chip.toLowerCase();
+                  setKeyword(next);
+                  syncKeywordUrl(next);
+                  void loadJobs(next, techOnly);
                 }}
                 className="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-500 transition hover:border-slate-300 hover:text-slate-700"
               >
@@ -778,7 +812,7 @@ function JobsPageContent() {
               </button>
             ))}
           </div>
-          <Button type="submit" variant="primary" className="xl:ml-auto">
+          <Button type="submit" variant="primary" className="shrink-0 whitespace-nowrap xl:ml-auto">
             {isRefreshing ? "Searching..." : "Search Jobs"}
           </Button>
         </form>
@@ -926,9 +960,9 @@ function JobsPageContent() {
                             {job.salary}
                           </span>
                         ) : null}
-                        {formatPostedDate(job.postedAt) ? (
+                        {formatPostedDate(job.postedDate ?? job.postedAt) ? (
                           <span className="inline-flex rounded-full bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-400">
-                            {formatPostedDate(job.postedAt)}
+                            {formatPostedDate(job.postedDate ?? job.postedAt)}
                           </span>
                         ) : null}
                       </div>
@@ -1087,103 +1121,107 @@ function JobsPageContent() {
             onClick={() => setIsProfileOpen(false)}
             className="absolute inset-0 bg-slate-950/35 backdrop-blur-md"
           />
-          <div className="relative z-[201] w-full max-w-2xl rounded-[30px] border border-white/70 bg-white/95 p-7 shadow-2xl shadow-slate-900/15 backdrop-blur">
-            <button
-              type="button"
-              onClick={() => setIsProfileOpen(false)}
-              className="absolute right-4 top-4 rounded-full p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-              aria-label="Close"
-            >
-              ×
-            </button>
-            <p className="text-xs font-medium uppercase tracking-[0.22em] text-blue-500">
-              Quick-apply profile
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold text-slate-950">
-              One profile for every application
-            </h2>
-            <p className="mt-2 text-sm text-slate-500">
-              Your default cover letter is attached to every application note so
-              you never retype it. Resume text powers follow-up emails.
-            </p>
+          <div className="relative z-[201] flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[28px] border border-white/70 bg-white/95 shadow-2xl shadow-slate-900/15 backdrop-blur">
+            <div className="shrink-0 border-b border-slate-100 px-6 py-4 pr-12">
+              <button
+                type="button"
+                onClick={() => setIsProfileOpen(false)}
+                className="absolute right-4 top-4 rounded-full p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+                aria-label="Close"
+              >
+                ×
+              </button>
+              <p className="text-xs font-medium uppercase tracking-[0.22em] text-blue-500">
+                Quick-apply profile
+              </p>
+              <h2 className="mt-1 text-xl font-semibold text-slate-950">
+                One profile for every application
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Default cover letter attaches to application notes; resume summary powers follow-up emails.
+              </p>
+            </div>
 
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <label htmlFor="profile-name" className="text-sm font-medium text-slate-700">
-                  Full name
-                </label>
-                <Input
-                  id="profile-name"
-                  value={profile.name}
-                  onChange={(event) =>
-                    setProfile((current) => ({ ...current, name: event.target.value }))
-                  }
-                  placeholder="Your name"
-                />
-              </div>
-              <div className="space-y-2">
-                <label htmlFor="profile-email" className="text-sm font-medium text-slate-700">
-                  Email
-                </label>
-                <Input
-                  id="profile-email"
-                  type="email"
-                  value={profile.email}
-                  onChange={(event) =>
-                    setProfile((current) => ({ ...current, email: event.target.value }))
-                  }
-                  placeholder="you@example.com"
-                />
-              </div>
-              <div className="space-y-2">
-                <label htmlFor="profile-phone" className="text-sm font-medium text-slate-700">
-                  Phone
-                </label>
-                <Input
-                  id="profile-phone"
-                  value={profile.phone}
-                  onChange={(event) =>
-                    setProfile((current) => ({ ...current, phone: event.target.value }))
-                  }
-                  placeholder="Optional"
-                />
-              </div>
-              <div className="space-y-2">
-                <label htmlFor="profile-cover" className="text-sm font-medium text-slate-700">
-                  Default cover letter
-                </label>
-                <textarea
-                  id="profile-cover"
-                  value={profile.coverLetter}
-                  onChange={(event) =>
-                    setProfile((current) => ({
-                      ...current,
-                      coverLetter: event.target.value,
-                    }))
-                  }
-                  rows={4}
-                  placeholder="Short intro used in application notes..."
-                  className="w-full rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-sm text-slate-900 shadow-sm shadow-slate-200/50 outline-none transition focus:border-blue-300 focus:ring-4 focus:ring-blue-100"
-                />
-              </div>
-              <div className="space-y-2 sm:col-span-2">
-                <label htmlFor="profile-resume" className="text-sm font-medium text-slate-700">
-                  Resume summary (used in follow-up emails)
-                </label>
-                <textarea
-                  id="profile-resume"
-                  value={profile.resume}
-                  onChange={(event) =>
-                    setProfile((current) => ({
-                      ...current,
-                      resume: event.target.value,
-                    }))
-                  }
-                  rows={4}
-                  placeholder="2-3 lines: current role, key skills, notable projects..."
-                  className="w-full rounded-xl border border-slate-200 bg-white/90 px-4 py-3 text-sm text-slate-900 shadow-sm shadow-slate-200/50 outline-none transition focus:border-blue-300 focus:ring-4 focus:ring-blue-100"
-                />
-              </div>
+            <div className="flex-1 overflow-y-auto px-6 py-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 sm:col-span-2 sm:grid-cols-3">
+                  <div className="space-y-1.5">
+                    <label htmlFor="profile-name" className="text-sm font-medium text-slate-700">
+                      Full name
+                    </label>
+                    <Input
+                      id="profile-name"
+                      value={profile.name}
+                      onChange={(event) =>
+                        setProfile((current) => ({ ...current, name: event.target.value }))
+                      }
+                      placeholder="Your name"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="profile-email" className="text-sm font-medium text-slate-700">
+                      Email
+                    </label>
+                    <Input
+                      id="profile-email"
+                      type="email"
+                      value={profile.email}
+                      onChange={(event) =>
+                        setProfile((current) => ({ ...current, email: event.target.value }))
+                      }
+                      placeholder="you@example.com"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="profile-phone" className="text-sm font-medium text-slate-700">
+                      Phone
+                    </label>
+                    <Input
+                      id="profile-phone"
+                      value={profile.phone}
+                      onChange={(event) =>
+                        setProfile((current) => ({ ...current, phone: event.target.value }))
+                      }
+                      placeholder="Optional"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="profile-cover" className="text-sm font-medium text-slate-700">
+                    Default cover letter
+                  </label>
+                  <textarea
+                    id="profile-cover"
+                    value={profile.coverLetter}
+                    onChange={(event) =>
+                      setProfile((current) => ({
+                        ...current,
+                        coverLetter: event.target.value,
+                      }))
+                    }
+                    rows={3}
+                    placeholder="Short intro used in application notes..."
+                    className="w-full rounded-xl border border-slate-200 bg-white/90 px-3 py-2 text-sm text-slate-900 shadow-sm shadow-slate-200/50 outline-none transition focus:border-blue-300 focus:ring-4 focus:ring-blue-100"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="profile-resume" className="text-sm font-medium text-slate-700">
+                    Resume summary
+                  </label>
+                  <textarea
+                    id="profile-resume"
+                    value={profile.resume}
+                    onChange={(event) =>
+                      setProfile((current) => ({
+                        ...current,
+                        resume: event.target.value,
+                      }))
+                    }
+                    rows={3}
+                    placeholder="2-3 lines: role, key skills, notable projects..."
+                    className="w-full rounded-xl border border-slate-200 bg-white/90 px-3 py-2 text-sm text-slate-900 shadow-sm shadow-slate-200/50 outline-none transition focus:border-blue-300 focus:ring-4 focus:ring-blue-100"
+                  />
+                </div>
 
               <div className="space-y-2 sm:col-span-2">
                 <label className="text-sm font-medium text-slate-700">
@@ -1264,9 +1302,10 @@ function JobsPageContent() {
                   <p className="text-xs font-medium text-rose-600">{resumeError}</p>
                 ) : null}
               </div>
+              </div>
             </div>
 
-            <div className="mt-7 flex justify-end gap-3">
+            <div className="flex shrink-0 justify-end gap-3 border-t border-slate-100 bg-white/95 px-6 py-4">
               <button
                 type="button"
                 onClick={() => setIsProfileOpen(false)}

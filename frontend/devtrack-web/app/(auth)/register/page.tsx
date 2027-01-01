@@ -18,6 +18,9 @@ type FormErrors = {
   form?: string;
 };
 
+const invalidInputClassName =
+  "border-red-400 focus:border-red-400 focus:ring-red-100";
+
 export default function RegisterPage() {
   const router = useRouter();
   const { showToast } = useToast();
@@ -25,6 +28,8 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isLoading, setIsLoading] = useState(false);
 
@@ -119,6 +124,8 @@ export default function RegisterPage() {
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Your name"
+                aria-invalid={Boolean(errors.name)}
+                className={errors.name ? invalidInputClassName : ""}
               />
               {errors.name ? (
                 <p className="text-sm text-red-600">{errors.name}</p>
@@ -135,6 +142,8 @@ export default function RegisterPage() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="you@example.com"
+                aria-invalid={Boolean(errors.email)}
+                className={errors.email ? invalidInputClassName : ""}
               />
               {errors.email ? (
                 <p className="text-sm text-red-600">{errors.email}</p>
@@ -148,13 +157,25 @@ export default function RegisterPage() {
               >
                 Password
               </label>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="Create a password"
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Create a password"
+                  aria-invalid={Boolean(errors.password)}
+                  className={`pr-16 ${errors.password ? invalidInputClassName : ""}`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((current) => !current)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
               {errors.password ? (
                 <p className="text-sm text-red-600">{errors.password}</p>
               ) : null}
@@ -167,13 +188,25 @@ export default function RegisterPage() {
               >
                 Confirm Password
               </label>
-              <Input
-                id="confirmPassword"
-                type="password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                placeholder="Repeat your password"
-              />
+              <div className="relative">
+                <Input
+                  id="confirmPassword"
+                  type={showConfirmPassword ? "text" : "password"}
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  placeholder="Repeat your password"
+                  aria-invalid={Boolean(errors.confirmPassword)}
+                  className={`pr-16 ${errors.confirmPassword ? invalidInputClassName : ""}`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((current) => !current)}
+                  aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+                >
+                  {showConfirmPassword ? "Hide" : "Show"}
+                </button>
+              </div>
               {errors.confirmPassword ? (
                 <p className="text-sm text-red-600">{errors.confirmPassword}</p>
               ) : null}

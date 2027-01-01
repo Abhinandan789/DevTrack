@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { useAuth } from "@/hooks/useAuth";
 
@@ -134,21 +135,30 @@ function ProfileModal({
           </div>
         </div>
 
-        <div className="mt-7 flex justify-end gap-3">
-          <button
-            type="button"
+        <div className="mt-7 flex flex-wrap justify-between gap-3">
+          <Link
+            href="/jobs?profile=1"
             onClick={onClose}
-            className="rounded-2xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+            className="rounded-2xl border border-blue-100 bg-blue-50/80 px-4 py-2 text-sm font-medium text-blue-700 transition hover:bg-blue-100"
           >
-            Close
-          </button>
-          <button
-            type="button"
-            onClick={onLogout}
-            className="rounded-2xl bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
-          >
-            Logout
-          </button>
+            Edit quick-apply profile
+          </Link>
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-2xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="rounded-2xl bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
+            >
+              Logout
+            </button>
+          </div>
         </div>
       </div>
     </div>,
@@ -156,20 +166,48 @@ function ProfileModal({
   );
 }
 
-export function Navbar({ onMenuToggle }: NavbarProps) {
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const { user: currentUser, getUser, logout } = useAuth();
+function NavbarSearchForm() {
   const pathname = usePathname();
   const router = useRouter();
-  const title = titles[pathname] ?? "DevTrack";
-  const user = getUser();
+  const searchParams = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    if (pathname === "/jobs") {
+      setSearchQuery(searchParams.get("keyword") ?? "");
+    }
+  }, [pathname, searchParams]);
 
   function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = searchQuery.trim();
     router.push(trimmed ? `/jobs?keyword=${encodeURIComponent(trimmed)}` : "/jobs");
   }
+
+  return (
+    <form
+      onSubmit={handleSearchSubmit}
+      className="flex w-full max-w-md items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/90 px-4 py-2.5 text-sm text-slate-600 focus-within:border-blue-300 focus-within:ring-4 focus-within:ring-blue-100"
+    >
+      <span className="text-slate-300" aria-hidden="true">O</span>
+      <input
+        type="search"
+        value={searchQuery}
+        onChange={(event) => setSearchQuery(event.target.value)}
+        placeholder="Search jobs, companies..."
+        aria-label="Search jobs"
+        className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none"
+      />
+    </form>
+  );
+}
+
+export function Navbar({ onMenuToggle }: NavbarProps) {
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const { user: currentUser, getUser, logout } = useAuth();
+  const pathname = usePathname();
+  const title = titles[pathname] ?? "DevTrack";
+  const user = getUser();
 
   return (
     <>
@@ -200,20 +238,9 @@ export function Navbar({ onMenuToggle }: NavbarProps) {
           </div>
 
           <div className="hidden min-w-[220px] flex-1 items-center justify-center lg:flex">
-            <form
-              onSubmit={handleSearchSubmit}
-              className="flex w-full max-w-md items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/90 px-4 py-2.5 text-sm text-slate-600 focus-within:border-blue-300 focus-within:ring-4 focus-within:ring-blue-100"
-            >
-              <span className="text-slate-300" aria-hidden="true">O</span>
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Search jobs, companies..."
-                aria-label="Search jobs"
-                className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none"
-              />
-            </form>
+            <Suspense fallback={null}>
+              <NavbarSearchForm />
+            </Suspense>
           </div>
 
           <button

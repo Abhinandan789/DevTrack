@@ -274,8 +274,9 @@ export default function ApplicationsPage() {
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-sm text-slate-500">
-            {applications.length} tracked application
-            {applications.length === 1 ? "" : "s"}
+            {isLoading
+              ? "Loading applications..."
+              : `${applications.length} tracked application${applications.length === 1 ? "" : "s"}`}
           </div>
         </div>
       </Card>
@@ -436,7 +437,9 @@ export default function ApplicationsPage() {
                   {item.label}
                 </span>
                 <div className="flex items-center gap-3">
-                  <span className="text-sm text-slate-400">{item.count}</span>
+                  <span className="text-sm text-slate-400">
+                    {isLoading ? "—" : item.count}
+                  </span>
                   <span
                     className={`rounded-full px-2.5 py-1 text-xs font-medium ${item.badgeClassName}`}
                   >

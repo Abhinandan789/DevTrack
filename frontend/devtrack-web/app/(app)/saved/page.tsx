@@ -181,7 +181,9 @@ export default function SavedPage() {
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-sm text-slate-500">
-            {savedJobs.length} saved role{savedJobs.length === 1 ? "" : "s"}
+            {isLoading
+              ? "Loading saved jobs..."
+              : `${savedJobs.length} saved role${savedJobs.length === 1 ? "" : "s"}`}
           </div>
         </div>
       </Card>
