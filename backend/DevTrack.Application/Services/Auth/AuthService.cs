@@ -18,12 +18,14 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(request.Email))
+        var normalizedEmail = NormalizeEmail(request.Email);
+
+        if (string.IsNullOrWhiteSpace(normalizedEmail))
         {
             throw new InvalidOperationException("Email is required.");
         }
 
-        var existingUser = await _userRepository.GetByEmailAsync(request.Email);
+        var existingUser = await _userRepository.GetByEmailAsync(normalizedEmail);
         if (existingUser is not null)
         {
             throw new InvalidOperationException("User already exists.");
@@ -36,12 +38,13 @@ public class AuthService : IAuthService
         var user = new User
         {
             Id = Guid.NewGuid(),
-            Email = request.Email ?? string.Empty,
+            Email = normalizedEmail,
             PasswordHash = hashedPassword,
+            Name = string.IsNullOrWhiteSpace(request.Name) ? string.Empty : request.Name.Trim(),
             CreatedAt = DateTime.UtcNow
         };
 
-        await _userRepository.AddAsync(user);
+        await _userRepository.AddAsync(user, cancellationToken);
 
         var token = await _tokenService.GenerateTokenAsync(user);
 
@@ -53,12 +56,14 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(request.Email))
+        var normalizedEmail = NormalizeEmail(request.Email);
+
+        if (string.IsNullOrWhiteSpace(normalizedEmail))
         {
             throw new InvalidOperationException("Email is required.");
         }
 
-        var user = await _userRepository.GetByEmailAsync(request.Email);
+        var user = await _userRepository.GetByEmailAsync(normalizedEmail);
         if (user is null)
         {
             throw new InvalidOperationException("Invalid credentials.");
@@ -80,5 +85,9 @@ public class AuthService : IAuthService
         {
             Token = token
         };
+    }
+    private static string NormalizeEmail(string? email)
+    {
+        return (email ?? string.Empty).Trim().ToLowerInvariant();
     }
 }

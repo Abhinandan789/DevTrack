@@ -1,0 +1,56 @@
+name: devtrack
+
+# Production-style stack: API + web frontend.
+# The database is expected to be managed externally (e.g. Neon serverless
+# Postgres) and supplied through DATABASE_URL — copy .env.example to .env and
+# fill in your values first.
+#
+#   cp .env.example .env
+#   docker compose up --build -d
+#
+# For a fully local stack (bundled Postgres container) see
+# docker-compose.local.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up --build -d
+
+services:
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      # Program.cs applies EF migrations on startup when this is a real URL.
+      DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in .env (your Neon or Postgres connection string)}"
+      JWT__SecretKey: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env (at least 32 characters)}"
+      ASPNETCORE_ENVIRONMENT: Production
+      # Optional integrations
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      Adzuna__AppId: ${ADZUNA_APP_ID:-}
+      Adzuna__AppKey: ${ADZUNA_APP_KEY:-}
+      Reminders__IntervalMinutes: ${REMINDERS_INTERVAL_MINUTES:-60}
+      AllowedOrigins: ${ALLOWED_ORIGINS:-}
+    ports:
+      - "${API_PORT:-5165}:80"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  web:
+    build:
+      context: ./frontend/devtrack-web
+      dockerfile: Dockerfile
+      args:
+        # Inlined at build time — must be reachable from the browser.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:5165/api/v1}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        # Wait for the API to be ready (healthcheck passes) so the frontend
+        # doesn't boot into immediate connection failures on cold starts.
+        condition: service_healthy
+    restart: unless-stopped

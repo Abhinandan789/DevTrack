@@ -23,10 +23,15 @@ public class JwtTokenService : ITokenService
         var claims = new List<Claim>
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new Claim(ClaimTypes.Email, user.Email)
+            new Claim(ClaimTypes.Email, user.Email),
+            new Claim(ClaimTypes.Name, user.Name),
+            new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString())
         };
 
-        var secret = _config["Jwt:SecretKey"] ?? throw new InvalidOperationException("Jwt:SecretKey is not configured.");
+        var secret = _config["Jwt:SecretKey"]
+            ?? Environment.GetEnvironmentVariable("JWT_SECRET_KEY")
+            ?? throw new InvalidOperationException(
+                "Jwt:SecretKey is not configured. Set Jwt__SecretKey (or JWT_SECRET_KEY) in the environment.");
         if (secret.Length < 32)
         {
             throw new InvalidOperationException("Jwt:SecretKey must be at least 32 characters.");
