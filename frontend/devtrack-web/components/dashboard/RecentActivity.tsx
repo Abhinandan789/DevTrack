@@ -114,7 +114,7 @@ export function RecentActivity({
   const activity = buildActivity(applications, savedJobs);
 
   return (
-    <Card className="flex h-full flex-col rounded-3xl p-6">
+    <Card className="flex h-full flex-col rounded-2xl p-4 sm:rounded-3xl sm:p-6">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-[var(--text-primary)]">
