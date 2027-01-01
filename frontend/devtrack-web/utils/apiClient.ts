@@ -29,7 +29,9 @@ async function request<T>(
   options: RequestOptions = {},
 ) {
   const headers = new Headers(options.headers);
-  headers.set("Content-Type", "application/json");
+  if (options.body !== undefined) {
+    headers.set("Content-Type", "application/json");
+  }
 
   const token = getToken();
   if (token) {
@@ -42,7 +44,7 @@ async function request<T>(
     response = await fetch(`${getBaseUrl()}${path}`, {
       method,
       headers,
-      body: options.body ? JSON.stringify(options.body) : undefined,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
   } catch {
     throw new Error("Unable to reach the API right now.");

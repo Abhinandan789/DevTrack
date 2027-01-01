@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
+import { clearProfile } from "@/services/profileService";
 import { getUserFromToken, isTokenExpired } from "@/utils/auth";
 
 export function useAuth() {
@@ -26,6 +27,7 @@ export function useAuth() {
 
   function logout() {
     if (typeof window !== "undefined") {
+      clearProfile();
       window.localStorage.removeItem("token");
     }
 

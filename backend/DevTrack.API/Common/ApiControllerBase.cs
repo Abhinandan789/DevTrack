@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DevTrack.API.Common;
@@ -9,6 +10,17 @@ public abstract class ApiControllerBase : ControllerBase
     protected ApiControllerBase(IWebHostEnvironment environment)
     {
         _environment = environment;
+    }
+
+    protected Guid GetUserId()
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId))
+        {
+            throw new InvalidOperationException("User identifier claim is missing.");
+        }
+
+        return Guid.Parse(userId);
     }
 
     protected IActionResult OkResponse<T>(T data, string message)

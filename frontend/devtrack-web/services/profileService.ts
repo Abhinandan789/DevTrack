@@ -1,3 +1,5 @@
+import { getUserIdFromToken } from "@/utils/auth";
+
 export type JobSeekerProfile = {
   name: string;
   email: string;
@@ -7,7 +9,7 @@ export type JobSeekerProfile = {
   resumeFileName?: string;
 };
 
-const PROFILE_KEY = "devtrack-profile";
+const PROFILE_KEY_PREFIX = "devtrack-profile";
 
 const emptyProfile: JobSeekerProfile = {
   name: "",
@@ -17,13 +19,28 @@ const emptyProfile: JobSeekerProfile = {
   coverLetter: "",
 };
 
-export function loadProfile(): JobSeekerProfile {
+function getProfileKey(userId?: string | null): string | null {
   if (typeof window === "undefined") {
+    return null;
+  }
+
+  const resolvedUserId =
+    userId ?? getUserIdFromToken(window.localStorage.getItem("token"));
+  if (!resolvedUserId) {
+    return null;
+  }
+
+  return `${PROFILE_KEY_PREFIX}:${resolvedUserId}`;
+}
+
+export function loadProfile(userId?: string | null): JobSeekerProfile {
+  const key = getProfileKey(userId);
+  if (!key) {
     return emptyProfile;
   }
 
   try {
-    const raw = window.localStorage.getItem(PROFILE_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) {
       return emptyProfile;
     }
@@ -35,12 +52,22 @@ export function loadProfile(): JobSeekerProfile {
   }
 }
 
-export function saveProfile(profile: JobSeekerProfile) {
-  if (typeof window === "undefined") {
+export function saveProfile(profile: JobSeekerProfile, userId?: string | null) {
+  const key = getProfileKey(userId);
+  if (!key) {
     return;
   }
 
-  window.localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+  window.localStorage.setItem(key, JSON.stringify(profile));
+}
+
+export function clearProfile(userId?: string | null) {
+  const key = getProfileKey(userId);
+  if (!key) {
+    return;
+  }
+
+  window.localStorage.removeItem(key);
 }
 
 export function hasProfile(profile: JobSeekerProfile) {

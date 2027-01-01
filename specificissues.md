@@ -26,10 +26,9 @@ Full list of the **26 findings** currently shown in [architecture.html](architec
   - **Detail:** A development-only signing key is committed in `appsettings.Development.json`. *(Note: the `.gitignore` part of the diagram note is already fixed via Bug #5.)*
   - **Action:** Confirm production always overrides via `JWT_SECRET_KEY`/`Jwt__SecretKey`; optionally move local dev key to `dotnet user-secrets`.
 
-- [ ] **3. Profile data not scoped per user**
+- [x] **3. Profile data not scoped per user**
   - **Module:** `profileService.ts` (`frontend/devtrack-web/services/profileService.ts`)
-  - **Detail:** Job-seeker profile text (`name`, `email`, `phone`, `resume` notes, `coverLetter`) is stored globally under `localStorage["devtrack-profile"]` — switching accounts on the same browser leaks the previous user's data.
-  - **Action:** Key `devtrack-profile` by user ID (or clear on logout, or persist to backend DB).
+  - **Detail:** Fixed — `localStorage` key is now scoped as `devtrack-profile:{userId}` via JWT `sub`/`nameidentifier` and cleared on logout.
 
 - [ ] **4. JWT in `localStorage` — future `HttpOnly` cookie upgrade** *(node: `ProtectedLayout & useAuth`)*
   - **Module:** `frontend/devtrack-web/components/protected-layout.tsx`, `hooks/useAuth.ts`, `utils/auth.ts`
@@ -44,25 +43,21 @@ Full list of the **26 findings** currently shown in [architecture.html](architec
 
 ## Bugs (`BUG` — 7)
 
-- [ ] **6. Inaccurate status change timestamps (#4.4)**
-  - **Module:** Dashboard Page / `RecentActivity.tsx` (`frontend/devtrack-web/components/dashboard/RecentActivity.tsx`)
-  - **Detail:** Reuses `item.appliedAt` for `"Status updated to Interview"` and `"Offer in progress"` because the backend `Application` entity has no `UpdatedAt` column.
-  - **Action:** Add `UpdatedAt` to `Application` + migration + DTO, then use it in `RecentActivity.tsx`.
+- [x] **6. Inaccurate status change timestamps (#4.4)**
+  - **Module:** `Application` entity, `20270101054621_AddApplicationUpdatedAt` (applied to `DevTrack_2`), `ApplicationResponse`, `RecentActivity.tsx`
+  - **Detail:** Fixed — `UpdatedAt` is persisted on create/update and used by `RecentActivity.tsx` (falling back to `appliedAt`).
 
-- [ ] **7. Fake `"Member Since"` date in `ProfileModal` (#4.2)**
-  - **Module:** Navbar (`frontend/devtrack-web/components/navbar.tsx`)
-  - **Detail:** `ProfileModal` displays the current month/year (`new Date()`) instead of the user's real `CreatedAt` date.
-  - **Action:** Include `CreatedAt` in a `/me` endpoint or JWT claim and display it in `ProfileModal`.
+- [x] **7. Fake `"Member Since"` date in `ProfileModal` (#4.2)**
+  - **Module:** `AuthController` (`GET /api/v1/auth/me`, `[DisableRateLimiting]`), `authService.ts`, `navbar.tsx`
+  - **Detail:** Fixed — `ProfileModal` now fetches real `user.createdAt` from `/auth/me`.
 
-- [ ] **8. Past interviews shown as `"Interview focus"`**
+- [x] **8. Past interviews shown as `"Interview focus"`**
   - **Module:** Sidebar (`frontend/devtrack-web/components/sidebar.tsx`)
-  - **Detail:** Filters `status === 1 && interviewDate` without checking `interviewDate >= now`, so past interviews remain pinned as upcoming focus.
-  - **Action:** Filter to future (or today+) interview dates when picking the focus card.
+  - **Detail:** Fixed — filters interviews to `interviewDate >= startOfToday`.
 
-- [ ] **9. `Content-Type` always set to `application/json`**
+- [x] **9. `Content-Type` always set to `application/json`**
   - **Module:** `apiClient.ts` (`frontend/devtrack-web/utils/apiClient.ts`)
-  - **Detail:** Sends `Content-Type: application/json` even on `GET`/`DELETE` requests with no body, and skips falsy bodies (`options.body ? ...`).
-  - **Action:** Only set `Content-Type` when `options.body !== undefined`.
+  - **Detail:** Fixed — sets `Content-Type` and serializes `body` only when `options.body !== undefined`.
 
 - [ ] **10. Resume upload/download bypasses `apiClient` 401 handler**
   - **Module:** `resumeService.ts` (`frontend/devtrack-web/services/resumeService.ts`)
@@ -74,10 +69,9 @@ Full list of the **26 findings** currently shown in [architecture.html](architec
   - **Detail:** Explicitly documented single-instance assumption — reminder timestamps are updated *after* emails are sent, so horizontal scaling can double-send digest emails.
   - **Action:** Keep API at 1 replica, or claim rows atomically in Postgres before sending.
 
-- [ ] **12. Rescheduling an interview does not re-arm the reminder**
+- [x] **12. Rescheduling an interview does not re-arm the reminder**
   - **Module:** `ApplicationService` (`backend/DevTrack.Application/Services/Application/ApplicationService.cs`)
-  - **Detail:** `UpdateStatusAsync()` updates `InterviewDate` without clearing `LastInterviewReminderSentAt`, so rescheduled interviews may never trigger a new reminder.
-  - **Action:** Clear `LastInterviewReminderSentAt = null` when `InterviewDate` changes.
+  - **Detail:** Fixed — clears `LastInterviewReminderSentAt = null` whenever normalized `InterviewDate` changes.
 
 ---
 
@@ -112,10 +106,9 @@ Full list of the **26 findings** currently shown in [architecture.html](architec
 
 ## Performance (`PERF` — 1)
 
-- [ ] **18. Duplicate `/applications` fetches (#4.3)**
-  - **Module:** Sidebar (`frontend/devtrack-web/components/sidebar.tsx`)
-  - **Detail:** Sidebar fetches `getApplications()` independently of Dashboard/Applications/Calendar pages, and the mobile drawer mounts a second `SidebarContent` instance triggering another fetch.
-  - **Action:** Share applications state via context/hook or only fetch once at layout level.
+- [x] **18. Duplicate `/applications` fetches (#4.3)**
+  - **Module:** `ApplicationsProvider` (`components/applications-provider.tsx`), `app/(app)/layout.tsx`, `Sidebar`, `Dashboard`, `Applications`, `Calendar`, `Jobs`, `Saved`
+  - **Detail:** Fixed (Option A) — single shared context fetches `/applications` once per authenticated layout and keeps all pages/sidebars in sync.
 
 ---
 
@@ -144,10 +137,9 @@ Full list of the **26 findings** currently shown in [architecture.html](architec
   - **Detail:** Only the uploaded resume binary is saved in PostgreSQL; profile text fields live strictly in browser `localStorage`.
   - **Action:** Add profile columns/endpoints on the backend if cross-device sync is desired.
 
-- [ ] **24. `GetUserId()` duplicated across 5 controllers**
-  - **Module:** `Jobs`, `Applications`, `SavedSearches`, `Profile`, and `Notifications` controllers
-  - **Detail:** Each authorized controller copy-pastes the same `ClaimTypes.NameIdentifier` extraction method.
-  - **Action:** Move `protected Guid GetUserId()` into `ApiControllerBase.cs`.
+- [x] **24. `GetUserId()` duplicated across 5 controllers**
+  - **Module:** `ApiControllerBase.cs` + `Jobs`, `Applications`, `SavedSearches`, `Profile`, and `Notifications` controllers
+  - **Detail:** Fixed — moved `protected Guid GetUserId()` into `ApiControllerBase.cs` and removed all 5 duplicate copies.
 
 - [ ] **25. `MD5.HashData` used for deterministic job GUIDs**
   - **Module:** `backend/DevTrack.Infrastructure/Services/Jobs/RemoteJobsApiProvider.cs`

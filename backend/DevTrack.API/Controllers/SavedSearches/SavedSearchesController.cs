@@ -3,7 +3,6 @@ using DevTrack.Application.DTOs.SavedSearches;
 using DevTrack.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 
 namespace DevTrack.API.Controllers.SavedSearches;
 
@@ -22,17 +21,6 @@ public class SavedSearchesController : ApiControllerBase
     {
         _savedSearchService = savedSearchService;
         _logger = logger;
-    }
-
-    private Guid GetUserId()
-    {
-        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(userId))
-        {
-            throw new InvalidOperationException("User identifier claim is missing.");
-        }
-
-        return Guid.Parse(userId);
     }
 
     [HttpGet]

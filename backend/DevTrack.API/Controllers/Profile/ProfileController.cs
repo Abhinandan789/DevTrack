@@ -2,7 +2,6 @@ using DevTrack.API.Common;
 using DevTrack.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 
 namespace DevTrack.API.Controllers.Profile;
 
@@ -21,17 +20,6 @@ public class ProfileController : ApiControllerBase
     {
         _profileService = profileService;
         _logger = logger;
-    }
-
-    private Guid GetUserId()
-    {
-        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(userId))
-        {
-            throw new InvalidOperationException("User identifier claim is missing.");
-        }
-
-        return Guid.Parse(userId);
     }
 
     [HttpGet("resume")]

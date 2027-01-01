@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 
-import { getApplications, type Application } from "@/services/applicationService";
+import { useApplications } from "@/components/applications-provider";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard" },
@@ -21,32 +21,27 @@ type SidebarProps = {
 
 function SidebarContent({ onClose }: { onClose?: () => void }) {
   const pathname = usePathname();
-  const [applications, setApplications] = useState<Application[]>([]);
+  const { applications } = useApplications();
 
-  useEffect(() => {
-    async function loadApplications() {
-      try {
-        const nextApplications = await getApplications();
-        setApplications(nextApplications);
-      } catch {
-        setApplications([]);
-      }
-    }
+  const interviewApplication = useMemo(() => {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
 
-    void loadApplications();
-  }, []);
-
-  const interviewApplication = useMemo(
-    () =>
+    return (
       applications
-        .filter((item) => item.status === 1 && item.interviewDate)
+        .filter(
+          (item) =>
+            item.status === 1 &&
+            item.interviewDate &&
+            new Date(item.interviewDate).getTime() >= startOfToday.getTime(),
+        )
         .sort(
           (left, right) =>
             new Date(left.interviewDate ?? 0).getTime() -
             new Date(right.interviewDate ?? 0).getTime(),
-        )[0] ?? null,
-    [applications],
-  );
+        )[0] ?? null
+    );
+  }, [applications]);
 
   const interviewDateLabel = interviewApplication?.interviewDate
     ? new Intl.DateTimeFormat("en", {

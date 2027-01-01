@@ -2,14 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { useApplications } from "@/components/applications-provider";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { UpcomingActions } from "@/components/dashboard/UpcomingActions";
 import { Card } from "@/components/ui/card";
-import {
-  getApplications,
-  getApplicationStatusMeta,
-  type Application,
-} from "@/services/applicationService";
+import { getApplicationStatusMeta } from "@/services/applicationService";
 import { getSavedJobs, type SavedJob } from "@/services/jobService";
 
 const statStyles = [
@@ -110,32 +107,33 @@ function buildStatusBreakdownSkeleton() {
 }
 
 export default function DashboardPage() {
-  const [applications, setApplications] = useState<Application[]>([]);
+  const {
+    applications,
+    isLoading: isApplicationsLoading,
+    error: applicationsError,
+  } = useApplications();
   const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [isSavedLoading, setIsSavedLoading] = useState(true);
+  const [savedError, setSavedError] = useState("");
+  const isLoading = isApplicationsLoading || isSavedLoading;
+  const error = applicationsError || savedError;
 
   useEffect(() => {
     async function loadDashboardData() {
-      setError("");
-      setIsLoading(true);
+      setSavedError("");
+      setIsSavedLoading(true);
 
       try {
-        const [nextApplications, nextSavedJobs] = await Promise.all([
-          getApplications(),
-          getSavedJobs(),
-        ]);
-
-        setApplications(nextApplications);
+        const nextSavedJobs = await getSavedJobs();
         setSavedJobs(nextSavedJobs);
       } catch (loadError) {
-        setError(
+        setSavedError(
           loadError instanceof Error
             ? loadError.message
             : "Unable to load dashboard data.",
         );
       } finally {
-        setIsLoading(false);
+        setIsSavedLoading(false);
       }
     }
 

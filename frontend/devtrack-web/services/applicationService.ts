@@ -16,6 +16,7 @@ export type Application = {
   company: string;
   status: ApplicationStatus;
   appliedAt: string;
+  updatedAt?: string;
   interviewDate?: string | null;
   notes?: string | null;
 };

@@ -94,6 +94,7 @@ public class AppDbContext : DbContext
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Status).HasConversion<string>().IsRequired();
             entity.Property(x => x.AppliedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(x => x.UpdatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.HasIndex(x => new { x.UserId, x.JobId }).IsUnique();
 
             entity.HasOne(x => x.User)

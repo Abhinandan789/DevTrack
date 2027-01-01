@@ -47,13 +47,15 @@ public class ApplicationService : IApplicationService
 
         await EnsureJobExistsAsync(request, cancellationToken);
 
+        var now = DateTime.UtcNow;
         var applicationEntity = new DevTrack.Domain.Entities.Application
         {
             Id = Guid.NewGuid(),
             UserId = userId,
             JobId = request.JobId,
             Notes = request.Notes,
-            AppliedAt = DateTime.UtcNow,
+            AppliedAt = now,
+            UpdatedAt = now,
             Status = ApplicationStatus.Applied
         };
 
@@ -67,6 +69,7 @@ public class ApplicationService : IApplicationService
             Company = application.Job?.Company ?? request.Company ?? string.Empty,
             Status = application.Status,
             AppliedAt = application.AppliedAt,
+            UpdatedAt = application.UpdatedAt,
             InterviewDate = application.InterviewDate,
             Notes = application.Notes
         };
@@ -159,11 +162,19 @@ public class ApplicationService : IApplicationService
             throw new UnauthorizedAccessException("You do not own this application.");
         }
 
-        existingApplication.Status = request.Status;
-        existingApplication.InterviewDate = request.Status == ApplicationStatus.Interview
+        var nextInterviewDate = request.Status == ApplicationStatus.Interview
             ? NormalizeInterviewDate(request.InterviewDate)
             : null;
+
+        if (nextInterviewDate != existingApplication.InterviewDate)
+        {
+            existingApplication.LastInterviewReminderSentAt = null;
+        }
+
+        existingApplication.Status = request.Status;
+        existingApplication.InterviewDate = nextInterviewDate;
         existingApplication.Notes = request.Notes;
+        existingApplication.UpdatedAt = DateTime.UtcNow;
 
         var updated = await _applicationRepository.UpdateAsync(existingApplication, cancellationToken);
 
@@ -180,6 +191,7 @@ public class ApplicationService : IApplicationService
             Company = application.Job?.Company ?? string.Empty,
             Status = application.Status,
             AppliedAt = application.AppliedAt,
+            UpdatedAt = application.UpdatedAt,
             InterviewDate = application.InterviewDate,
             Notes = application.Notes
         };

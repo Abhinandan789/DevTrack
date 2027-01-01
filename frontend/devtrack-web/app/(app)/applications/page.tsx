@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { useApplications } from "@/components/applications-provider";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -9,7 +10,6 @@ import { useToast } from "@/components/ui/toast-provider";
 import {
   applicationStatusOptions,
   deleteApplication,
-  getApplications,
   getApplicationStatusMeta,
   type Application,
   type ApplicationStatus,
@@ -91,10 +91,17 @@ function ApplicationSkeletonCard() {
 
 export default function ApplicationsPage() {
   const { showToast } = useToast();
-  const [applications, setApplications] = useState<Application[]>([]);
+  const {
+    applications,
+    setApplications,
+    isLoading: isApplicationsLoading,
+    error: applicationsError,
+    refreshApplications,
+  } = useApplications();
   const [visibleCount, setVisibleCount] = useState(pageSize);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [localError, setError] = useState("");
+  const isLoading = isApplicationsLoading;
+  const error = localError || applicationsError;
   const [updatingIds, setUpdatingIds] = useState<string[]>([]);
   const [deletingIds, setDeletingIds] = useState<string[]>([]);
   const [draftStatuses, setDraftStatuses] = useState<Record<string, ApplicationStatus>>({});
@@ -127,14 +134,12 @@ export default function ApplicationsPage() {
 
   async function loadApplications() {
     setError("");
-    setIsLoading(true);
 
     try {
       const [nextApplications, resume] = await Promise.all([
-        getApplications(),
+        refreshApplications(),
         getResumeInfo(),
       ]);
-      setApplications(nextApplications);
       setResumeInfo(resume);
       setDraftStatuses(
         Object.fromEntries(
@@ -156,14 +161,32 @@ export default function ApplicationsPage() {
           ? loadError.message
           : "Unable to load applications right now.",
       );
-    } finally {
-      setIsLoading(false);
     }
   }
 
   useEffect(() => {
-    void loadApplications();
+    void getResumeInfo()
+      .then(setResumeInfo)
+      .catch(() => {
+        // Non-blocking: resume metadata is optional on the applications page.
+      });
   }, []);
+
+  useEffect(() => {
+    setDraftStatuses(
+      Object.fromEntries(
+        applications.map((application) => [application.id, application.status]),
+      ),
+    );
+    setInterviewDates(
+      Object.fromEntries(
+        applications.map((application) => [
+          application.id,
+          toDateInputValue(application.interviewDate),
+        ]),
+      ),
+    );
+  }, [applications]);
 
   async function handleStatusChange(
     application: Application,

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 
 import { useAuth } from "@/hooks/useAuth";
+import { getCurrentUser } from "@/services/authService";
 
 const titles: Record<string, string> = {
   "/dashboard": "Dashboard",
@@ -36,15 +37,46 @@ function ProfileModal({
   onLogout,
 }: ProfileModalProps) {
   const [mounted, setMounted] = useState(false);
+  const [createdAt, setCreatedAt] = useState<string | null>(null);
 
-  const memberSince = useMemo(
-    () =>
-      new Intl.DateTimeFormat("en", {
-        month: "short",
-        year: "numeric",
-      }).format(new Date()),
-    [],
-  );
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    let cancelled = false;
+    getCurrentUser()
+      .then((user) => {
+        if (!cancelled) {
+          setCreatedAt(user.createdAt);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCreatedAt(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
+  const memberSince = useMemo(() => {
+    if (!createdAt) {
+      return "—";
+    }
+
+    const parsed = new Date(createdAt);
+    if (Number.isNaN(parsed.getTime())) {
+      return "—";
+    }
+
+    return new Intl.DateTimeFormat("en", {
+      month: "short",
+      year: "numeric",
+    }).format(parsed);
+  }, [createdAt]);
 
   useEffect(() => {
     setMounted(true);

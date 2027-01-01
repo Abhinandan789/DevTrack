@@ -3,7 +3,6 @@ using DevTrack.Application.DTOs.Applications;
 using DevTrack.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 
 namespace DevTrack.API.Controllers.Applications;
 
@@ -19,17 +18,6 @@ public class ApplicationsController : ApiControllerBase
     {
         _applicationService = applicationService;
         _logger = logger;
-    }
-
-    private Guid GetUserId()
-    {
-        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(userId))
-        {
-            throw new InvalidOperationException("User identifier claim is missing.");
-        }
-
-        return Guid.Parse(userId);
     }
 
     [HttpPost("apply")]

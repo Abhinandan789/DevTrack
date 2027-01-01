@@ -17,6 +17,13 @@ type RegisterPayload = {
   password: string;
 };
 
+export type CurrentUser = {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
+};
+
 export async function login(email: string, password: string) {
   const response = await apiClient.post<ApiResponse<AuthResponse>>("/auth/login", {
     email,
@@ -41,4 +48,14 @@ export async function register(payload: RegisterPayload) {
   }
 
   return response;
+}
+
+export async function getCurrentUser() {
+  const response = await apiClient.get<ApiResponse<CurrentUser>>("/auth/me");
+
+  if (!response.success || !response.data) {
+    throw new Error(response.message || "Unable to load profile.");
+  }
+
+  return response.data;
 }

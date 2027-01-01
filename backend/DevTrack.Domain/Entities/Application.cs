@@ -12,6 +12,7 @@ public class Application
     public Guid JobId { get; set; }
     public ApplicationStatus Status { get; set; }
     public DateTime AppliedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
     public DateTime? InterviewDate { get; set; }
     public string? Notes { get; set; }
 

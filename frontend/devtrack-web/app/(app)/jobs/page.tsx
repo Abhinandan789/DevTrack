@@ -3,14 +3,12 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
+import { useApplications } from "@/components/applications-provider";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast-provider";
-import {
-  createApplication,
-  getApplications,
-} from "@/services/applicationService";
+import { createApplication } from "@/services/applicationService";
 import {
   getJobs,
   getSavedJobs,
@@ -105,8 +103,12 @@ function JobsPageContent() {
   const [keyword, setKeyword] = useState(urlKeyword);
   const [techOnly, setTechOnly] = useState(true);
   const [jobs, setJobs] = useState<Job[]>([]);
+  const { applications, setApplications, refreshApplications } = useApplications();
   const [savedIds, setSavedIds] = useState<string[]>([]);
-  const [appliedIds, setAppliedIds] = useState<string[]>([]);
+  const appliedIds = useMemo(
+    () => applications.map((item) => item.jobId),
+    [applications],
+  );
   const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
   const [visibleCount, setVisibleCount] = useState(pageSize);
   const [isLoading, setIsLoading] = useState(true);
@@ -169,14 +171,12 @@ function JobsPageContent() {
       setSelectedIds([]);
 
       if (includeMeta) {
-        const [savedJobs, applications, searches, resume] = await Promise.all([
+        const [savedJobs, searches, resume] = await Promise.all([
           getSavedJobs(),
-          getApplications(),
           getSavedSearches(),
           getResumeInfo(),
         ]);
         setSavedIds(savedJobs.map((item) => item.jobId));
-        setAppliedIds(applications.map((item) => item.jobId));
         setSavedSearches(searches);
         setResumeInfo(resume);
       }
@@ -256,7 +256,7 @@ function JobsPageContent() {
     setApplyingIds((current) => [...current, job.id]);
 
     try {
-      await createApplication({
+      const created = await createApplication({
         jobId: job.id,
         title: job.title,
         company: job.company,
@@ -265,8 +265,10 @@ function JobsPageContent() {
         source: job.source,
         notes: applyNote(job),
       });
-      setAppliedIds((current) =>
-        current.includes(job.id) ? current : [...current, job.id],
+      setApplications((current) =>
+        current.some((item) => item.id === created.id || item.jobId === created.jobId)
+          ? current
+          : [...current, created],
       );
       window.open(job.url, "_blank", "noopener,noreferrer");
       showToast({
@@ -291,9 +293,9 @@ function JobsPageContent() {
         variant: "error",
       });
       if (nextError.includes("already applied")) {
-        setAppliedIds((current) =>
-          current.includes(job.id) ? current : [...current, job.id],
-        );
+        void refreshApplications().catch(() => {
+          // Keep existing state if background refresh fails.
+        });
       }
     } finally {
       setApplyingIds((current) => current.filter((id) => id !== job.id));
@@ -353,7 +355,7 @@ function JobsPageContent() {
 
       for (const job of fresh) {
         try {
-          await createApplication({
+          const application = await createApplication({
             jobId: job.id,
             title: job.title,
             company: job.company,
@@ -362,14 +364,17 @@ function JobsPageContent() {
             source: job.source,
             notes: applyNote(job),
           });
+          setApplications((current) =>
+            current.some(
+              (item) => item.id === application.id || item.jobId === application.jobId,
+            )
+              ? current
+              : [...current, application],
+          );
           created.push(job.id);
         } catch {
           // Skip jobs that were already applied or failed individually.
         }
-      }
-
-      if (created.length > 0) {
-        setAppliedIds((current) => [...new Set([...current, ...created])]);
       }
 
       // Only open tabs for jobs that were actually tracked this round.

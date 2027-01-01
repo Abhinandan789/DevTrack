@@ -1,6 +1,7 @@
 using DevTrack.API.Common;
 using DevTrack.Application.DTOs.Auth;
 using DevTrack.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -12,11 +13,17 @@ namespace DevTrack.API.Controllers.Auth;
 public class AuthController : ApiControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly IUserRepository _userRepository;
     private readonly ILogger<AuthController> _logger;
 
-    public AuthController(IAuthService authService, IWebHostEnvironment environment, ILogger<AuthController> logger) : base(environment)
+    public AuthController(
+        IAuthService authService,
+        IUserRepository userRepository,
+        IWebHostEnvironment environment,
+        ILogger<AuthController> logger) : base(environment)
     {
         _authService = authService;
+        _userRepository = userRepository;
         _logger = logger;
     }
 
@@ -72,6 +79,35 @@ public class AuthController : ApiControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Unhandled error processing authentication request.");
+            return ErrorResponse(ex);
+        }
+    }
+
+    [Authorize]
+    [DisableRateLimiting]
+    [HttpGet("me")]
+    public async Task<IActionResult> Me(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var userId = GetUserId();
+            var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
+            if (user is null)
+            {
+                return NotFoundResponse("User not found.");
+            }
+
+            return OkResponse(new
+            {
+                user.Id,
+                user.Name,
+                user.Email,
+                user.CreatedAt
+            }, "User retrieved successfully");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unhandled error retrieving current user.");
             return ErrorResponse(ex);
         }
     }

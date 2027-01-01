@@ -41,23 +41,25 @@ function buildActivity(applications: Application[], savedJobs: SavedJob[]) {
     ];
 
     if (item.status === 1) {
+      const updatedLabel = item.updatedAt ?? item.appliedAt;
       items.unshift({
         id: `interview-${item.id}`,
         icon: "I",
         title: `Status updated to Interview`,
-        subtitle: `${item.company} · ${formatDateLabel(item.appliedAt)}`,
-        date: baseDate + 1,
+        subtitle: `${item.company} · ${formatDateLabel(updatedLabel)}`,
+        date: new Date(updatedLabel).getTime(),
         dotClassName: "bg-blue-500",
       });
     }
 
     if (item.status === 3) {
+      const updatedLabel = item.updatedAt ?? item.appliedAt;
       items.unshift({
         id: `offer-${item.id}`,
         icon: "O",
         title: `Offer in progress`,
-        subtitle: `${item.company} · ${formatDateLabel(item.appliedAt)}`,
-        date: baseDate + 2,
+        subtitle: `${item.company} · ${formatDateLabel(updatedLabel)}`,
+        date: new Date(updatedLabel).getTime(),
         dotClassName: "bg-emerald-500",
       });
     }

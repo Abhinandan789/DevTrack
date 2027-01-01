@@ -1,8 +1,10 @@
 type JwtPayload = {
+  sub?: string;
   exp?: number;
   email?: string;
   name?: string;
   unique_name?: string;
+  "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier"?: string;
   "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress"?: string;
   "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name"?: string;
 };
@@ -37,6 +39,19 @@ function decodeJwtPayload(token: string | null): JwtPayload | null {
   } catch {
     return null;
   }
+}
+
+export function getUserIdFromToken(token: string | null): string | null {
+  const payload = decodeJwtPayload(token);
+  if (!payload) {
+    return null;
+  }
+
+  return (
+    payload.sub ??
+    payload["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier"] ??
+    null
+  );
 }
 
 export function isTokenExpired(token: string | null): boolean {
