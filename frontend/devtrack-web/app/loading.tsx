@@ -1,44 +1,32 @@
-function LoadingCard() {
-  return (
-    <div className="rounded-[22px] border border-white/70 bg-white/90 p-4 shadow-md shadow-slate-200/70 backdrop-blur-sm">
-      <div className="space-y-3 animate-pulse">
-        <div className="h-4 w-24 rounded-full bg-slate-200" />
-        <div className="h-8 w-2/3 rounded-full bg-slate-200" />
-        <div className="h-20 rounded-[18px] bg-slate-100" />
-      </div>
-    </div>
-  );
-}
-
 export default function Loading() {
   return (
-    <div className="flex min-h-screen items-center justify-center px-4 py-8">
-      <div className="w-full max-w-6xl rounded-[28px] border border-white/70 bg-white/60 p-4 shadow-[0_24px_80px_-32px_rgba(15,23,42,0.3)] backdrop-blur-xl sm:p-5">
-        <div className="rounded-[22px] border border-white/70 bg-white/90 px-4 py-4 shadow-md shadow-slate-200/70">
-          <div className="flex items-center justify-between gap-4 animate-pulse">
-            <div className="space-y-2">
-              <div className="h-3 w-20 rounded-full bg-slate-200" />
-              <div className="h-7 w-40 rounded-full bg-slate-200" />
-            </div>
-            <div className="h-11 w-28 rounded-full bg-slate-200" />
-          </div>
-        </div>
-
-        <div className="mt-4 grid gap-4 lg:grid-cols-[240px_1fr]">
-          <div className="hidden rounded-[24px] border border-white/70 bg-white/90 p-4 shadow-md shadow-slate-200/70 lg:block">
-            <div className="space-y-3 animate-pulse">
-              <div className="h-16 rounded-[18px] bg-slate-100" />
-              <div className="h-11 rounded-[18px] bg-slate-100" />
-              <div className="h-11 rounded-[18px] bg-slate-100" />
-              <div className="h-11 rounded-[18px] bg-slate-100" />
-            </div>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, index) => (
-              <LoadingCard key={index} />
+    <div className="flex min-h-screen bg-[var(--bg-canvas)]">
+      <aside className="hidden w-[248px] shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] p-3 lg:block">
+        <div className="animate-pulse space-y-3">
+          <div className="h-9 w-36 rounded-lg bg-[var(--bg-surface-2)]" />
+          <div className="h-9 rounded-lg bg-[var(--bg-surface-2)]" />
+          <div className="mt-6 space-y-2">
+            {Array.from({ length: 5 }).map((_, index) => (
+              <div key={index} className="h-9 rounded-lg bg-[var(--bg-surface-2)]" />
             ))}
           </div>
+        </div>
+      </aside>
+
+      <div className="flex-1">
+        <div className="h-14 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-6 py-3">
+          <div className="flex animate-pulse items-center justify-between">
+            <div className="h-5 w-28 rounded bg-[var(--bg-surface-2)]" />
+            <div className="h-8 w-24 rounded-lg bg-[var(--bg-surface-2)]" />
+          </div>
+        </div>
+        <div className="mx-auto grid max-w-[1440px] gap-4 p-6 md:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={index}
+              className="h-28 animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+            />
+          ))}
         </div>
       </div>
     </div>

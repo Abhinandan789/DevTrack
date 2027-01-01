@@ -1,10 +1,11 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 type EmptyStateProps = {
-  icon: string;
+  icon: ReactNode;
   title: string;
   description: string;
   ctaHref?: string;
@@ -19,14 +20,14 @@ export function EmptyState({
   ctaLabel,
 }: EmptyStateProps) {
   return (
-    <Card className="flex min-h-[320px] flex-col items-center justify-center text-center">
-      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+    <Card className="flex min-h-[280px] flex-col items-center justify-center text-center">
+      <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]">
         {icon}
       </div>
-      <h3 className="mt-5 text-xl font-semibold text-slate-950">{title}</h3>
-      <p className="mt-2 max-w-md text-sm text-slate-500">{description}</p>
+      <h3 className="mt-4 text-base font-semibold text-[var(--text-primary)]">{title}</h3>
+      <p className="mt-1.5 max-w-sm text-sm text-[var(--text-secondary)]">{description}</p>
       {ctaHref && ctaLabel ? (
-        <Link href={ctaHref} className="mt-6">
+        <Link href={ctaHref} className="mt-5">
           <Button variant="primary">{ctaLabel}</Button>
         </Link>
       ) : null}

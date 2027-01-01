@@ -9,6 +9,13 @@ import {
   type ReactNode,
 } from "react";
 
+import {
+  AlertCircleIcon,
+  CheckCircleIcon,
+  CloseIcon,
+  InfoIcon,
+} from "@/components/ui/icons";
+
 type ToastVariant = "success" | "error" | "info";
 
 type ToastInput = {
@@ -27,22 +34,22 @@ type ToastContextValue = {
 
 const toastStyles: Record<
   ToastVariant,
-  { accent: string; icon: string; iconClassName: string }
+  { border: string; iconWrap: string; Icon: typeof InfoIcon }
 > = {
   success: {
-    accent: "border-emerald-100",
-    icon: "S",
-    iconClassName: "bg-emerald-50 text-emerald-600",
+    border: "border-[var(--emerald-border)]",
+    iconWrap: "bg-[var(--emerald-soft)] text-[var(--emerald)]",
+    Icon: CheckCircleIcon,
   },
   error: {
-    accent: "border-red-100",
-    icon: "E",
-    iconClassName: "bg-red-50 text-red-600",
+    border: "border-[var(--rose-border)]",
+    iconWrap: "bg-[var(--rose-soft)] text-[var(--rose)]",
+    Icon: AlertCircleIcon,
   },
   info: {
-    accent: "border-blue-100",
-    icon: "I",
-    iconClassName: "bg-blue-50 text-blue-600",
+    border: "border-[var(--accent-border)]",
+    iconWrap: "bg-[var(--accent-soft)] text-[var(--accent)]",
+    Icon: InfoIcon,
   },
 };
 
@@ -61,15 +68,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
       setToasts((current) => [
         ...current,
-        {
-          id,
-          title,
-          description,
-          variant,
-        },
+        { id, title, description, variant },
       ]);
 
-      window.setTimeout(() => removeToast(id), 3200);
+      window.setTimeout(() => removeToast(id), 3500);
     },
     [removeToast],
   );
@@ -79,27 +81,29 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed right-4 top-4 z-[100] flex w-full max-w-sm flex-col gap-3">
+      <div className="pointer-events-none fixed bottom-20 right-4 z-[300] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2.5 lg:bottom-4 lg:top-auto">
         {toasts.map((toast) => {
           const style = toastStyles[toast.variant ?? "info"];
+          const Icon = style.Icon;
 
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto rounded-[22px] border bg-white/95 p-4 shadow-xl shadow-slate-200/70 backdrop-blur ${style.accent}`}
+              role="status"
+              className={`pointer-events-auto animate-[fade-up_180ms_ease] rounded-xl border bg-[var(--bg-surface-elevated)] p-3.5 shadow-[var(--shadow-elevated)] ${style.border}`}
             >
               <div className="flex items-start gap-3">
                 <div
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-xs font-semibold ${style.iconClassName}`}
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${style.iconWrap}`}
                 >
-                  {style.icon}
+                  <Icon className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-slate-900">
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">
                     {toast.title}
                   </p>
                   {toast.description ? (
-                    <p className="mt-1 text-sm text-slate-500">
+                    <p className="mt-0.5 text-xs leading-5 text-[var(--text-secondary)]">
                       {toast.description}
                     </p>
                   ) : null}
@@ -107,10 +111,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   onClick={() => removeToast(toast.id)}
-                  className="rounded-full p-1 text-slate-300 transition hover:bg-slate-50 hover:text-slate-500"
+                  className="rounded-md p-1 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                   aria-label="Dismiss notification"
                 >
-                  x
+                  <CloseIcon className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>

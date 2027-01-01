@@ -4,8 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { ThemeToggle } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import {
+  BrandMark,
+  BriefcaseIcon,
+  CalendarIcon,
+  EyeIcon,
+  EyeOffIcon,
+  LayersIcon,
+} from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast-provider";
 import { login } from "@/services/authService";
@@ -40,8 +48,8 @@ export default function LoginPage() {
       const safeRedirect = sanitizeRedirectPath(redirectTarget);
 
       showToast({
-        title: "Login successful",
-        description: "Welcome back to DevTrack.",
+        title: "Welcome back",
+        description: "Signed in to DevTrack.",
         variant: "success",
       });
       router.push(safeRedirect);
@@ -63,22 +71,102 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <Card className="w-full max-w-md rounded-2xl p-8">
-        <div className="space-y-6">
+    <div className="grid min-h-screen bg-[var(--bg-canvas)] lg:grid-cols-[1.05fr_1fr]">
+      {/* Brand showcase panel */}
+      <div className="relative hidden flex-col justify-between overflow-hidden border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] p-10 lg:flex">
+        <div className="flex items-center gap-2.5 text-[var(--text-primary)]">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent)] text-white">
+            <BrandMark className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-sm font-semibold">DevTrack</p>
+            <p className="text-[11px] text-[var(--text-muted)]">Job Search Workspace</p>
+          </div>
+        </div>
+
+        <div className="max-w-md space-y-6">
+          <h2 className="text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
+            Every role, application, and interview in one calm workspace.
+          </h2>
+          <p className="text-sm leading-6 text-[var(--text-secondary)]">
+            Triage live tech listings in split view, move candidates through your
+            Kanban pipeline, and export timezone-safe interviews.
+          </p>
+
+          <div className="space-y-3 pt-2">
+            {[
+              {
+                Icon: BriefcaseIcon,
+                title: "Split-pane job triage",
+                desc: "Remote OK, Remotive, Arbeitnow & Adzuna in one queue.",
+              },
+              {
+                Icon: LayersIcon,
+                title: "Table + Kanban board",
+                desc: "Drag roles across Applied, Interview, Offer & Rejected.",
+              },
+              {
+                Icon: CalendarIcon,
+                title: "All-day interview calendar",
+                desc: "Timezone-safe VALUE=DATE schedule with .ics export.",
+              },
+            ].map(({ Icon, title, desc }) => (
+              <div
+                key={title}
+                className="flex items-start gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]">
+                  <Icon className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-[var(--text-primary)]">
+                    {title}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[var(--text-muted)]">{desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <p className="text-xs text-[var(--text-muted)]">
+          DevTrack Graphite · Built for focused engineering job searches
+        </p>
+      </div>
+
+      {/* Form side */}
+      <div className="relative flex items-center justify-center px-4 py-10 sm:px-8">
+        <div className="absolute right-4 top-4 sm:right-6 sm:top-6">
+          <ThemeToggle showLabel />
+        </div>
+
+        <div className="w-full max-w-sm space-y-6">
           <div className="space-y-2">
-            <p className="text-sm font-medium text-slate-500">DevTrack</p>
-            <h1 className="text-3xl font-semibold tracking-tight text-slate-950">
-              Welcome back
+            <div className="flex items-center gap-2 lg:hidden">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent)] text-white">
+                <BrandMark className="h-4 w-4" />
+              </span>
+              <span className="text-sm font-semibold text-[var(--text-primary)]">
+                DevTrack
+              </span>
+            </div>
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+              Sign in
             </h1>
-            <p className="text-sm text-slate-500">
-              Sign in to continue tracking your saved jobs and applications.
+            <p className="text-sm text-[var(--text-secondary)]">
+              Continue tracking your shortlist and applications.
             </p>
           </div>
 
-          <form className="space-y-4" onSubmit={handleSubmit}>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700" htmlFor="email">
+          <form
+            className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-card)]"
+            onSubmit={handleSubmit}
+          >
+            <div className="space-y-1.5">
+              <label
+                className="text-xs font-medium text-[var(--text-secondary)]"
+                htmlFor="email"
+              >
                 Email
               </label>
               <Input
@@ -87,13 +175,14 @@ export default function LoginPage() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="you@example.com"
+                autoComplete="email"
                 required
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <label
-                className="text-sm font-medium text-slate-700"
+                className="text-xs font-medium text-[var(--text-secondary)]"
                 htmlFor="password"
               >
                 Password
@@ -105,22 +194,27 @@ export default function LoginPage() {
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="Enter your password"
-                  className="pr-16"
+                  autoComplete="current-password"
+                  className="pr-10"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((current) => !current)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                 >
-                  {showPassword ? "Hide" : "Show"}
+                  {showPassword ? (
+                    <EyeOffIcon className="h-4 w-4" />
+                  ) : (
+                    <EyeIcon className="h-4 w-4" />
+                  )}
                 </button>
               </div>
             </div>
 
             {error ? (
-              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              <p className="rounded-lg border border-[var(--rose-border)] bg-[var(--rose-soft)] px-3 py-2 text-xs font-medium text-[var(--rose)]">
                 {error}
               </p>
             ) : null}
@@ -128,22 +222,28 @@ export default function LoginPage() {
             <Button
               type="submit"
               variant="primary"
-              className="w-full gap-2"
+              size="lg"
+              className="w-full"
               disabled={isLoading || !canSubmit}
             >
-              {isLoading ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : null}
-              {isLoading ? "Logging in..." : "Login"}
+              {isLoading ? (
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+              ) : null}
+              {isLoading ? "Signing in..." : "Login"}
             </Button>
           </form>
 
-          <p className="text-sm text-slate-500">
+          <p className="text-center text-xs text-[var(--text-secondary)]">
             Don&apos;t have an account?{" "}
-            <Link href="/register" className="font-medium text-slate-900">
+            <Link
+              href="/register"
+              className="font-semibold text-[var(--accent)] hover:underline"
+            >
               Create one
             </Link>
           </p>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }

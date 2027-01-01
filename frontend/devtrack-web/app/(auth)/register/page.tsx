@@ -4,8 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
+import { ThemeToggle } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import {
+  BrandMark,
+  CheckCircleIcon,
+  EyeIcon,
+  EyeOffIcon,
+} from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast-provider";
 import { register } from "@/services/authService";
@@ -19,7 +25,7 @@ type FormErrors = {
 };
 
 const invalidInputClassName =
-  "border-red-400 focus:border-red-400 focus:ring-red-100";
+  "border-[var(--rose)] focus:border-[var(--rose)] focus:ring-[var(--rose-soft)]";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -44,15 +50,12 @@ export default function RegisterPage() {
     if (!name.trim()) {
       nextErrors.name = "Name is required.";
     }
-
     if (!email.trim()) {
       nextErrors.email = "Email is required.";
     }
-
     if (!password) {
       nextErrors.password = "Password is required.";
     }
-
     if (!confirmPassword) {
       nextErrors.confirmPassword = "Confirm your password.";
     } else if (password !== confirmPassword) {
@@ -77,7 +80,7 @@ export default function RegisterPage() {
       await register({ name, email, password });
       showToast({
         title: "Account created",
-        description: "You can login and start tracking jobs now.",
+        description: "You can sign in and start tracking jobs now.",
         variant: "success",
       });
       router.push("/login");
@@ -87,9 +90,7 @@ export default function RegisterPage() {
           ? submitError.message
           : "Unable to create your account right now.";
 
-      setErrors({
-        form: message,
-      });
+      setErrors({ form: message });
       showToast({
         title: "Registration failed",
         description: message,
@@ -101,22 +102,81 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <Card className="w-full max-w-md rounded-2xl p-8">
-        <div className="space-y-6">
+    <div className="grid min-h-screen bg-[var(--bg-canvas)] lg:grid-cols-[1.05fr_1fr]">
+      {/* Brand showcase panel */}
+      <div className="relative hidden flex-col justify-between overflow-hidden border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] p-10 lg:flex">
+        <div className="flex items-center gap-2.5 text-[var(--text-primary)]">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent)] text-white">
+            <BrandMark className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-sm font-semibold">DevTrack</p>
+            <p className="text-[11px] text-[var(--text-muted)]">Job Search Workspace</p>
+          </div>
+        </div>
+
+        <div className="max-w-md space-y-6">
+          <h2 className="text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
+            Set up your personal pipeline in under a minute.
+          </h2>
+          <p className="text-sm leading-6 text-[var(--text-secondary)]">
+            Save roles from four live remote job feeds, upload your resume once,
+            and never lose track of an interview or follow-up.
+          </p>
+
+          <ul className="space-y-3 pt-2 text-sm text-[var(--text-secondary)]">
+            {[
+              "HttpOnly cookie authentication — zero tokens in localStorage",
+              "Resume upload with smart profile auto-fill",
+              "Follow-up nudges after 7 days with no reply",
+              "Dark Graphite & Crisp Light themes built in",
+            ].map((point) => (
+              <li key={point} className="flex items-center gap-2.5">
+                <CheckCircleIcon className="h-4 w-4 text-[var(--emerald)]" />
+                <span>{point}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <p className="text-xs text-[var(--text-muted)]">
+          DevTrack Graphite · Free &amp; open job search workspace
+        </p>
+      </div>
+
+      {/* Form side */}
+      <div className="relative flex items-center justify-center px-4 py-10 sm:px-8">
+        <div className="absolute right-4 top-4 sm:right-6 sm:top-6">
+          <ThemeToggle showLabel />
+        </div>
+
+        <div className="w-full max-w-sm space-y-6">
           <div className="space-y-2">
-            <p className="text-sm font-medium text-slate-500">DevTrack</p>
-            <h1 className="text-3xl font-semibold tracking-tight text-slate-950">
-              Create Account
+            <div className="flex items-center gap-2 lg:hidden">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent)] text-white">
+                <BrandMark className="h-4 w-4" />
+              </span>
+              <span className="text-sm font-semibold text-[var(--text-primary)]">
+                DevTrack
+              </span>
+            </div>
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+              Create account
             </h1>
-            <p className="text-sm text-slate-500">
-              Start saving jobs and tracking your progress in one place.
+            <p className="text-sm text-[var(--text-secondary)]">
+              Start saving roles and tracking your progress.
             </p>
           </div>
 
-          <form className="space-y-4" onSubmit={handleSubmit}>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700" htmlFor="name">
+          <form
+            className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-card)]"
+            onSubmit={handleSubmit}
+          >
+            <div className="space-y-1.5">
+              <label
+                className="text-xs font-medium text-[var(--text-secondary)]"
+                htmlFor="name"
+              >
                 Name
               </label>
               <Input
@@ -124,16 +184,20 @@ export default function RegisterPage() {
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Your name"
+                autoComplete="name"
                 aria-invalid={Boolean(errors.name)}
                 className={errors.name ? invalidInputClassName : ""}
               />
               {errors.name ? (
-                <p className="text-sm text-red-600">{errors.name}</p>
+                <p className="text-xs text-[var(--rose)]">{errors.name}</p>
               ) : null}
             </div>
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700" htmlFor="email">
+            <div className="space-y-1.5">
+              <label
+                className="text-xs font-medium text-[var(--text-secondary)]"
+                htmlFor="email"
+              >
                 Email
               </label>
               <Input
@@ -142,17 +206,18 @@ export default function RegisterPage() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="you@example.com"
+                autoComplete="email"
                 aria-invalid={Boolean(errors.email)}
                 className={errors.email ? invalidInputClassName : ""}
               />
               {errors.email ? (
-                <p className="text-sm text-red-600">{errors.email}</p>
+                <p className="text-xs text-[var(--rose)]">{errors.email}</p>
               ) : null}
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <label
-                className="text-sm font-medium text-slate-700"
+                className="text-xs font-medium text-[var(--text-secondary)]"
                 htmlFor="password"
               >
                 Password
@@ -164,29 +229,34 @@ export default function RegisterPage() {
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="Create a password"
+                  autoComplete="new-password"
                   aria-invalid={Boolean(errors.password)}
-                  className={`pr-16 ${errors.password ? invalidInputClassName : ""}`}
+                  className={`pr-10 ${errors.password ? invalidInputClassName : ""}`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((current) => !current)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                 >
-                  {showPassword ? "Hide" : "Show"}
+                  {showPassword ? (
+                    <EyeOffIcon className="h-4 w-4" />
+                  ) : (
+                    <EyeIcon className="h-4 w-4" />
+                  )}
                 </button>
               </div>
               {errors.password ? (
-                <p className="text-sm text-red-600">{errors.password}</p>
+                <p className="text-xs text-[var(--rose)]">{errors.password}</p>
               ) : null}
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <label
-                className="text-sm font-medium text-slate-700"
+                className="text-xs font-medium text-[var(--text-secondary)]"
                 htmlFor="confirmPassword"
               >
-                Confirm Password
+                Confirm password
               </label>
               <div className="relative">
                 <Input
@@ -195,25 +265,32 @@ export default function RegisterPage() {
                   value={confirmPassword}
                   onChange={(event) => setConfirmPassword(event.target.value)}
                   placeholder="Repeat your password"
+                  autoComplete="new-password"
                   aria-invalid={Boolean(errors.confirmPassword)}
-                  className={`pr-16 ${errors.confirmPassword ? invalidInputClassName : ""}`}
+                  className={`pr-10 ${errors.confirmPassword ? invalidInputClassName : ""}`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword((current) => !current)}
-                  aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+                  aria-label={
+                    showConfirmPassword ? "Hide confirm password" : "Show confirm password"
+                  }
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                 >
-                  {showConfirmPassword ? "Hide" : "Show"}
+                  {showConfirmPassword ? (
+                    <EyeOffIcon className="h-4 w-4" />
+                  ) : (
+                    <EyeIcon className="h-4 w-4" />
+                  )}
                 </button>
               </div>
               {errors.confirmPassword ? (
-                <p className="text-sm text-red-600">{errors.confirmPassword}</p>
+                <p className="text-xs text-[var(--rose)]">{errors.confirmPassword}</p>
               ) : null}
             </div>
 
             {errors.form ? (
-              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              <p className="rounded-lg border border-[var(--rose-border)] bg-[var(--rose-soft)] px-3 py-2 text-xs font-medium text-[var(--rose)]">
                 {errors.form}
               </p>
             ) : null}
@@ -221,22 +298,28 @@ export default function RegisterPage() {
             <Button
               type="submit"
               variant="primary"
-              className="w-full gap-2"
+              size="lg"
+              className="w-full"
               disabled={isLoading || !canSubmit}
             >
-              {isLoading ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : null}
+              {isLoading ? (
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+              ) : null}
               {isLoading ? "Creating account..." : "Create Account"}
             </Button>
           </form>
 
-          <p className="text-sm text-slate-500">
+          <p className="text-center text-xs text-[var(--text-secondary)]">
             Already have an account?{" "}
-            <Link href="/login" className="font-medium text-slate-900">
+            <Link
+              href="/login"
+              className="font-semibold text-[var(--accent)] hover:underline"
+            >
               Login
             </Link>
           </p>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }

@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 
+import { BrandMark } from "@/components/ui/icons";
 import {
   getCurrentUser,
   logoutRequest,
@@ -104,9 +105,13 @@ export function ProtectedLayout({ children }: ProtectedLayoutProps) {
 
   if (!isReady) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500 shadow-sm">
-          Checking authentication...
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[var(--bg-canvas)]">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent)] text-white shadow-sm">
+          <BrandMark className="h-5 w-5" />
+        </div>
+        <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
+          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[var(--border-strong)] border-t-[var(--accent)]" />
+          <span>Loading workspace...</span>
         </div>
       </div>
     );

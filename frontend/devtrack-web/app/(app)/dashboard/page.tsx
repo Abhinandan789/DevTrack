@@ -7,101 +7,38 @@ import { useApplications } from "@/components/applications-provider";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { UpcomingActions } from "@/components/dashboard/UpcomingActions";
 import { Card } from "@/components/ui/card";
+import {
+  ArrowRightIcon,
+  AwardIcon,
+  BookmarkIcon,
+  CalendarIcon,
+  SendIcon,
+  TrendingUpIcon,
+} from "@/components/ui/icons";
 import { getApplicationStatusMeta } from "@/services/applicationService";
 import { getSavedJobs, type SavedJob } from "@/services/jobService";
-import { compareDateOnly, formatDateOnly, parseDateOnly } from "@/utils/date";
-
-const statStyles = [
-  {
-    label: "Jobs Applied",
-    icon: "A",
-    tint: "from-blue-50 to-white",
-    badgeClassName: "bg-blue-50 text-blue-600",
-  },
-  {
-    label: "Interviews Scheduled",
-    icon: "I",
-    tint: "from-amber-50 to-white",
-    badgeClassName: "bg-amber-50 text-amber-600",
-  },
-  {
-    label: "Offers Received",
-    icon: "O",
-    tint: "from-emerald-50 to-white",
-    badgeClassName: "bg-emerald-50 text-emerald-600",
-  },
-  {
-    label: "Saved Jobs",
-    icon: "S",
-    tint: "from-indigo-50 to-white",
-    badgeClassName: "bg-indigo-50 text-indigo-600",
-  },
-];
-
-const weekdayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-function formatAppliedAt(appliedAt: string) {
-  return new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-  }).format(new Date(appliedAt));
-}
-
-function formatInterviewDate(interviewDate: string) {
-  return formatDateOnly(interviewDate);
-}
 
 function startOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-function getDaysInMonth(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-}
-
-function getWeekdayOffset(date: Date) {
-  return (new Date(date.getFullYear(), date.getMonth(), 1).getDay() + 6) % 7;
-}
-
-function DashboardListSkeleton({ count = 4 }: { count?: number }) {
+function DashboardListSkeleton({ count = 3 }: { count?: number }) {
   return (
-    <div className="mt-5 space-y-3">
+    <div className="space-y-2">
       {Array.from({ length: count }).map((_, index) => (
         <div
           key={index}
-          className="flex items-center justify-between rounded-2xl bg-slate-50/80 px-3 py-3"
+          className="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3 py-2.5"
         >
-          <div className="space-y-2">
-            <div className="h-4 w-32 animate-pulse rounded-full bg-slate-200" />
-            <div className="h-3 w-24 animate-pulse rounded-full bg-slate-200" />
+          <div className="space-y-1.5">
+            <div className="h-3.5 w-32 animate-pulse rounded bg-[var(--bg-hover)]" />
+            <div className="h-3 w-24 animate-pulse rounded bg-[var(--bg-hover)]" />
           </div>
-          <div className="h-6 w-20 animate-pulse rounded-full bg-slate-200" />
+          <div className="h-5 w-16 animate-pulse rounded-full bg-[var(--bg-hover)]" />
         </div>
       ))}
     </div>
   );
-}
-
-function DashboardMetricSkeleton() {
-  return (
-    <div className="space-y-2">
-      <div className="h-3 w-24 animate-pulse rounded-full bg-slate-200" />
-      <div className="h-10 w-16 animate-pulse rounded-full bg-slate-200" />
-    </div>
-  );
-}
-
-function buildStatusBreakdownSkeleton() {
-  return [
-    getApplicationStatusMeta(0),
-    getApplicationStatusMeta(1),
-    getApplicationStatusMeta(3),
-    getApplicationStatusMeta(2),
-  ].map((meta, index) => ({
-    meta,
-    count: 0,
-    width: `${58 - index * 10}%`,
-  }));
 }
 
 export default function DashboardPage() {
@@ -147,38 +84,39 @@ export default function DashboardPage() {
 
     return [
       {
-        ...statStyles[0],
+        label: "Jobs Applied",
         value: appliedCount,
-        note: `${Math.min(appliedCount, 7)} this week`,
+        note: `${Math.min(appliedCount, 7)} tracked`,
+        Icon: SendIcon,
+        iconClass: "bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent-border)]",
+        noteClass: "text-[var(--accent)] bg-[var(--accent-soft)]",
       },
       {
-        ...statStyles[1],
+        label: "Interviews",
         value: interviewCount,
         note: `${interviewCount} active`,
+        Icon: CalendarIcon,
+        iconClass: "bg-[var(--amber-soft)] text-[var(--amber)] border-[var(--amber-border)]",
+        noteClass: "text-[var(--amber)] bg-[var(--amber-soft)]",
       },
       {
-        ...statStyles[2],
+        label: "Offers",
         value: offerCount,
-        note: `${offerCount} in pipeline`,
+        note: `${offerCount} received`,
+        Icon: AwardIcon,
+        iconClass: "bg-[var(--emerald-soft)] text-[var(--emerald)] border-[var(--emerald-border)]",
+        noteClass: "text-[var(--emerald)] bg-[var(--emerald-soft)]",
       },
       {
-        ...statStyles[3],
+        label: "Saved Jobs",
         value: savedJobs.length,
-        note: `${savedJobs.length} shortlisted`,
+        note: "shortlist",
+        Icon: BookmarkIcon,
+        iconClass: "bg-[var(--bg-surface-2)] text-[var(--text-secondary)] border-[var(--border-subtle)]",
+        noteClass: "text-[var(--text-secondary)] bg-[var(--bg-surface-2)]",
       },
     ];
   }, [applications, savedJobs.length]);
-
-  const recentApplications = useMemo(
-    () =>
-      [...applications]
-        .sort(
-          (left, right) =>
-            new Date(right.appliedAt).getTime() - new Date(left.appliedAt).getTime(),
-        )
-        .slice(0, 5),
-    [applications],
-  );
 
   const statusBreakdown = useMemo(() => {
     const total = applications.length || 1;
@@ -190,243 +128,190 @@ export default function DashboardPage() {
       { status: 2 as const, count: applications.filter((item) => item.status === 2).length },
     ].map((item) => ({
       ...item,
-      width: `${Math.max((item.count / total) * 100, item.count > 0 ? 18 : 0)}%`,
+      pct: Math.round((item.count / total) * 100),
+      width: `${Math.max((item.count / total) * 100, item.count > 0 ? 12 : 0)}%`,
       meta: getApplicationStatusMeta(item.status),
     }));
   }, [applications]);
 
-  const analyticsPoints = useMemo(() => {
+  const analyticsDays = useMemo(() => {
     const today = startOfDay(new Date());
-    const dailyCounts = Array.from({ length: 7 }, (_, index) => {
+    const weekdayFmt = new Intl.DateTimeFormat("en", { weekday: "short" });
+
+    return Array.from({ length: 7 }, (_, index) => {
       const day = new Date(today);
       day.setDate(today.getDate() - (6 - index));
-
-      return applications.filter((application) => {
+      const count = applications.filter((application) => {
         const appliedAt = startOfDay(new Date(application.appliedAt));
         return appliedAt.getTime() === day.getTime();
       }).length;
-    });
 
-    return dailyCounts;
+      return {
+        label: weekdayFmt.format(day),
+        count,
+        isToday: index === 6,
+      };
+    });
   }, [applications]);
 
-  const upcomingInterviews = useMemo(
-    () =>
-      applications
-        .filter((item) => item.status === 1 && parseDateOnly(item.interviewDate))
-        .sort((left, right) => compareDateOnly(left.interviewDate, right.interviewDate))
-        .slice(0, 3),
-    [applications],
+  const maxDayCount = useMemo(
+    () => Math.max(...analyticsDays.map((d) => d.count), 1),
+    [analyticsDays],
   );
 
-  const interviewDays = useMemo(() => {
-    const today = new Date();
-
-    return new Set(
-      applications
-        .filter((item) => item.status === 1 && item.interviewDate)
-        .map((item) => parseDateOnly(item.interviewDate))
-        .filter(
-          (date): date is Date =>
-            date !== null &&
-            date.getFullYear() === today.getFullYear() &&
-            date.getMonth() === today.getMonth(),
-        )
-        .map((date) => date.getDate()),
-    );
-  }, [applications]);
-
-  const currentMonth = useMemo(() => new Date(), []);
-  const daysInMonth = getDaysInMonth(currentMonth);
-  const weekdayOffset = getWeekdayOffset(currentMonth);
-
   const strongestDay = useMemo(() => {
-    const maxCount = Math.max(...analyticsPoints, 0);
-    const index = analyticsPoints.findIndex((value) => value === maxCount);
-
-    if (index < 0 || maxCount === 0) {
-      return "No standout day yet";
+    const best = analyticsDays.reduce(
+      (acc, cur) => (cur.count > acc.count ? cur : acc),
+      analyticsDays[0],
+    );
+    if (!best || best.count === 0) {
+      return "No updates in the last 7 days";
     }
-
-    return `${weekdayLabels[index]} led with ${maxCount} update${maxCount === 1 ? "" : "s"}`;
-  }, [analyticsPoints]);
+    return `${best.label} led with ${best.count} ${best.count === 1 ? "update" : "updates"}`;
+  }, [analyticsDays]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       {error ? (
-        <Card className="border-red-100 bg-red-50/80">
-          <h2 className="text-lg font-semibold text-red-700">
+        <Card className="border-[var(--rose-border)] bg-[var(--rose-soft)]">
+          <h2 className="text-sm font-semibold text-[var(--rose)]">
             Unable to load dashboard data
           </h2>
-          <p className="mt-2 text-sm text-red-600">{error}</p>
+          <p className="mt-1 text-xs text-[var(--rose)] opacity-90">{error}</p>
         </Card>
       ) : null}
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {applicationStats.map((stat) => (
-          <Card
-            key={stat.label}
-            className={`min-h-[148px] bg-gradient-to-br ${stat.tint}`}
-          >
-            <div className="flex h-full flex-col justify-between">
-              <div className="flex items-start justify-between">
-                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-sm font-semibold text-slate-700 shadow-sm">
-                  {stat.icon}
+      {/* 4 KPI Strip */}
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        {applicationStats.map((stat) => {
+          const Icon = stat.Icon;
+
+          return (
+            <Card key={stat.label} className="flex flex-col justify-between gap-4">
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={`flex h-8 w-8 items-center justify-center rounded-lg border ${stat.iconClass}`}
+                >
+                  <Icon className="h-4 w-4" />
                 </span>
                 <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-medium ${stat.badgeClassName}`}
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${stat.noteClass}`}
                 >
                   {stat.note}
                 </span>
               </div>
-              <div className="space-y-1">
-                <p className="text-xs font-medium uppercase tracking-[0.18em] text-slate-400">
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--text-muted)]">
                   {stat.label}
                 </p>
                 {isLoading ? (
-                  <DashboardMetricSkeleton />
+                  <div className="mt-1.5 h-8 w-12 animate-pulse rounded bg-[var(--bg-surface-2)]" />
                 ) : (
-                  <p className="text-4xl font-semibold text-slate-950">
+                  <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]">
                     {stat.value}
                   </p>
                 )}
               </div>
-            </div>
-          </Card>
-        ))}
+            </Card>
+          );
+        })}
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[1.35fr_1fr_0.95fr]">
-        <Card className="min-w-0">
-          <div className="flex items-start justify-between">
+      {/* Momentum Chart + Pipeline Funnel */}
+      <section className="grid gap-4 lg:grid-cols-[1.45fr_1fr]">
+        <Card className="flex flex-col">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-lg font-semibold text-slate-950">
-                Recent Applications
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                Application momentum
               </h2>
-              <p className="text-sm text-slate-400">
-                Latest roles you have moved forward.
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                Applications logged across the last 7 days
               </p>
             </div>
-            <span className="text-xs font-medium text-slate-400">Latest 5</span>
-          </div>
-          <div className="mt-5 space-y-3">
-            {isLoading ? (
-              <DashboardListSkeleton count={4} />
-            ) : recentApplications.length > 0 ? (
-              recentApplications.map((application) => {
-                const statusMeta = getApplicationStatusMeta(application.status);
-
-                return (
-                  <div
-                    key={application.id}
-                    className="flex items-center justify-between rounded-2xl bg-slate-50/80 px-3 py-3"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">
-                        {application.title}
-                      </p>
-                      <p className="text-xs text-slate-400">{application.company}</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${statusMeta.badgeClassName}`}
-                      >
-                        {statusMeta.label}
-                      </span>
-                      <span className="text-xs text-slate-400">
-                        {formatAppliedAt(application.appliedAt)}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })
-            ) : (
-              <div className="flex min-h-[220px] items-center justify-center rounded-2xl bg-slate-50/80 px-4 py-12 text-center text-sm text-slate-500">
-                No applications yet
-              </div>
-            )}
-          </div>
-        </Card>
-
-        <Card className="min-w-0">
-          <div className="flex items-start justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-950">
-                Interview Calendar
-              </h2>
-              <p className="text-sm text-slate-400">Upcoming interview focus</p>
-            </div>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
-              {upcomingInterviews.length} upcoming
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)]">
+              <TrendingUpIcon className="h-3 w-3 text-[var(--accent)]" />
+              {strongestDay}
             </span>
           </div>
-          <div className="mt-5 grid grid-cols-7 gap-2 text-center text-xs text-slate-400">
-            {["M", "T", "W", "T", "F", "S", "S"].map((day) => (
-              <span key={day}>{day}</span>
-            ))}
-            {Array.from({ length: weekdayOffset }).map((_, index) => (
-              <div key={`offset-${index}`} className="h-9" />
-            ))}
-            {Array.from({ length: daysInMonth }, (_, index) => {
-              const day = index + 1;
-              const isHighlighted = interviewDays.has(day);
+
+          <div className="mt-5 flex flex-1 items-end gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-4 pb-3 pt-6">
+            {analyticsDays.map((day) => {
+              const heightPct = day.count > 0 ? Math.max((day.count / maxDayCount) * 100, 18) : 6;
 
               return (
                 <div
-                  key={day}
-                  className={`flex h-9 items-center justify-center rounded-xl ${
-                    isHighlighted
-                      ? "bg-blue-50 text-blue-700"
-                      : "text-slate-500"
-                  }`}
+                  key={day.label}
+                  className="flex h-36 flex-1 flex-col items-center justify-end gap-2"
                 >
-                  {day}
+                  <span className="text-[11px] font-medium tabular-nums text-[var(--text-muted)]">
+                    {day.count > 0 ? day.count : ""}
+                  </span>
+                  <div className="flex w-full max-w-[36px] flex-1 items-end">
+                    <div
+                      title={`${day.label}: ${day.count}`}
+                      className={`w-full rounded-t-md transition-all duration-300 ${
+                        day.count > 0
+                          ? day.isToday
+                            ? "bg-[var(--accent)]"
+                            : "bg-[var(--accent)]/60 hover:bg-[var(--accent)]"
+                          : "bg-[var(--border-subtle)]"
+                      }`}
+                      style={{ height: `${heightPct}%` }}
+                    />
+                  </div>
+                  <span
+                    className={`text-[11px] font-medium ${
+                      day.isToday
+                        ? "text-[var(--text-primary)]"
+                        : "text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {day.label}
+                  </span>
                 </div>
               );
             })}
           </div>
-          <div className="mt-5 space-y-3">
-            {isLoading ? (
-              <DashboardListSkeleton count={3} />
-            ) : upcomingInterviews.length > 0 ? (
-              upcomingInterviews.map((application) => (
-                <div
-                  key={application.id}
-                  className="flex items-center justify-between rounded-2xl bg-slate-50/80 px-3 py-3"
-                >
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
-                      {application.company}
-                    </p>
-                    <p className="text-xs text-slate-400">{application.title}</p>
-                  </div>
-                  <span className="text-xs font-medium text-blue-600">
-                    {formatInterviewDate(application.interviewDate as string)}
-                  </span>
-                </div>
-              ))
-            ) : (
-              <div className="flex min-h-[96px] items-center justify-center rounded-2xl bg-slate-50/80 px-4 py-10 text-center text-sm text-slate-500">
-                No interviews scheduled
-              </div>
-            )}
-          </div>
         </Card>
 
-        <Card className="min-w-0 lg:col-span-2 2xl:col-span-1">
-          <h2 className="text-lg font-semibold text-slate-950">Status Breakdown</h2>
-          <p className="text-sm text-slate-400">How the pipeline is moving.</p>
-          <div className="mt-6 space-y-4">
-            {(isLoading ? buildStatusBreakdownSkeleton() : statusBreakdown).map((item) => (
+        <Card className="flex flex-col">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                Pipeline conversion
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                Stage distribution across tracked applications
+              </p>
+            </div>
+            <Link
+              href="/applications"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
+            >
+              Open board
+              <ArrowRightIcon className="h-3 w-3" />
+            </Link>
+          </div>
+
+          <div className="mt-5 space-y-4">
+            {statusBreakdown.map((item) => (
               <div key={item.meta.label}>
-                <div className="mb-2 flex items-center justify-between text-sm">
-                  <span className="font-medium text-slate-700">{item.meta.label}</span>
-                  <span className="text-slate-400">{item.count}</span>
+                <div className="mb-1.5 flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-2 font-medium text-[var(--text-primary)]">
+                    <span className={`h-2 w-2 rounded-full ${item.meta.dotColor}`} />
+                    {item.meta.label}
+                  </span>
+                  <span className="tabular-nums text-[var(--text-muted)]">
+                    {isLoading
+                      ? "…"
+                      : `${item.count} ${item.count === 1 ? "role" : "roles"}`}
+                  </span>
                 </div>
-                <div className="h-2.5 rounded-full bg-slate-100">
+                <div className="h-2 overflow-hidden rounded-full bg-[var(--bg-surface-2)]">
                   <div
-                    className={`h-2.5 rounded-full ${item.meta.badgeClassName.split(" ")[0]}`}
-                    style={{ width: item.width }}
+                    className={`h-full rounded-full transition-all duration-300 ${item.meta.barColor}`}
+                    style={{ width: isLoading ? "0%" : item.width }}
                   />
                 </div>
               </div>
@@ -435,199 +320,94 @@ export default function DashboardPage() {
         </Card>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[1.45fr_1.9fr]">
-        <Card className="min-w-0">
-          <div className="flex items-start justify-between">
+      {/* Action Queue + Saved Jobs Quick View + Recent Activity */}
+      <section className="grid gap-4 lg:grid-cols-3">
+        <UpcomingActions
+          applications={applications}
+          savedJobs={savedJobs}
+          appliedJobIds={appliedJobIds}
+          isLoading={isLoading}
+        />
+
+        <Card className="flex h-full flex-col">
+          <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-lg font-semibold text-slate-950">
-                Applications Analytics
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                Saved jobs — quick view
               </h2>
-              <p className="text-sm text-slate-400">
-                Jobs applied and momentum across the last 7 days.
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                {savedJobs.length} shortlisted {savedJobs.length === 1 ? "role" : "roles"}
               </p>
             </div>
+            <Link
+              href="/saved"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
+            >
+              View all
+              <ArrowRightIcon className="h-3 w-3" />
+            </Link>
           </div>
 
-          <div className="mt-6 rounded-[22px] bg-slate-50/80 p-4">
-            <div className="relative h-56 overflow-hidden rounded-[18px] bg-[linear-gradient(180deg,rgba(255,255,255,0.95),rgba(241,245,249,0.85))]">
-              <div className="absolute inset-x-0 top-8 border-t border-dashed border-slate-200" />
-              <div className="absolute inset-x-0 top-20 border-t border-dashed border-slate-200" />
-              <div className="absolute inset-x-0 top-32 border-t border-dashed border-slate-200" />
-              <div className="absolute inset-x-0 top-44 border-t border-dashed border-slate-200" />
-              <div className="absolute inset-0 flex items-end gap-4 px-5 pb-5">
-                {analyticsPoints.map((count, index) => (
+          <div className="mt-4 flex-1 space-y-2">
+            {isLoading ? (
+              <DashboardListSkeleton count={4} />
+            ) : savedJobs.slice(0, 4).length > 0 ? (
+              savedJobs.slice(0, 4).map((job) => {
+                const application = applicationsByJobId.get(job.jobId);
+                const statusMeta = application
+                  ? getApplicationStatusMeta(application.status)
+                  : null;
+
+                return (
                   <div
-                    key={weekdayLabels[index]}
-                    className="flex h-full flex-1 flex-col justify-end gap-2"
+                    key={job.id}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3 py-2.5"
                   >
-                    <div
-                      className={`rounded-full ${
-                        index % 2 === 0 ? "bg-blue-500" : "bg-indigo-300"
-                      }`}
-                      style={{ height: `${Math.max(count * 22, count > 0 ? 30 : 12)}px` }}
-                    />
-                    <span className="text-center text-[10px] text-slate-400">
-                      {weekdayLabels[index]}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </Card>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <UpcomingActions
-            applications={applications}
-            savedJobs={savedJobs}
-            appliedJobIds={appliedJobIds}
-            isLoading={isLoading}
-          />
-
-          <RecentActivity
-            applications={applications}
-            savedJobs={savedJobs}
-            isLoading={isLoading}
-          />
-
-          <Card className="min-w-0 h-full">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-semibold text-slate-950">Saved Jobs</h2>
-                <p className="text-sm text-slate-400">Quick view</p>
-              </div>
-              <span className="text-xs font-medium text-blue-600">
-                {savedJobs.length} total
-              </span>
-            </div>
-            <div className="mt-4 space-y-3">
-              {isLoading ? (
-                <DashboardListSkeleton count={3} />
-              ) : savedJobs.slice(0, 3).length > 0 ? (
-                savedJobs.slice(0, 3).map((job) => {
-                  const application = applicationsByJobId.get(job.jobId);
-                  const statusMeta = application
-                    ? getApplicationStatusMeta(application.status)
-                    : null;
-
-                  return (
-                    <div
-                      key={job.id}
-                      className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50/80 px-3 py-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-900">
-                          {job.company}
-                        </p>
-                        <p className="truncate text-xs text-slate-400">{job.title}</p>
-                      </div>
-                      {statusMeta ? (
-                        <span
-                          className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${statusMeta.badgeClassName}`}
-                        >
-                          {statusMeta.label}
-                        </span>
-                      ) : (
-                        <Link
-                          href="/saved"
-                          className="shrink-0 text-xs font-medium text-blue-600 transition hover:text-blue-700 hover:underline"
-                        >
-                          Apply
-                        </Link>
-                      )}
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                        {job.company}
+                      </p>
+                      <p className="truncate text-[11px] text-[var(--text-muted)]">
+                        {job.title}
+                      </p>
                     </div>
-                  );
-                })
-              ) : (
-                <div className="flex min-h-[96px] items-center justify-center rounded-2xl bg-slate-50/80 px-4 py-10 text-center text-sm text-slate-500">
-                  No saved jobs yet
-                </div>
-              )}
-            </div>
-          </Card>
-
-          <Card className="min-w-0 h-full">
-            <h2 className="text-base font-semibold text-slate-950">Weekly Progress</h2>
-            <p className="text-sm text-slate-400">
-              {applications.length} tracked actions this week
-            </p>
-            <div className="mt-5 flex items-end gap-3">
-              {analyticsPoints.map((count, index) => (
-                <div
-                  key={weekdayLabels[index]}
-                  className="flex flex-1 flex-col items-center gap-2"
-                >
-                  <div
-                    className={`w-full rounded-full ${
-                      index % 2 === 0 ? "bg-blue-500" : "bg-indigo-300"
-                    }`}
-                    style={{ height: `${Math.max(count * 18, count > 0 ? 26 : 12)}px` }}
-                  />
-                  <span className="text-[10px] text-slate-400">
-                    {weekdayLabels[index].charAt(0)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-      </section>
-
-      <section className="grid gap-4 lg:grid-cols-[1.15fr_1.85fr]">
-        <Card className="flex items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
-            O
-          </div>
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              {applications.length === 0
-                ? "No applications yet for this week."
-                : `${applications.length} application updates tracked this week.`}
-            </h2>
-            <p className="text-sm text-slate-400">
-              Use saved jobs to build a shortlist and keep momentum visible.
-            </p>
-          </div>
-        </Card>
-
-        <Card>
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Momentum Breakdown
-              </h2>
-              <p className="mt-1 text-sm text-slate-400">
-                A compact snapshot of your weekly pace.
-              </p>
-            </div>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
-              {strongestDay}
-            </span>
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            {isLoading
-              ? Array.from({ length: 6 }).map((_, index) => (
-                  <div
-                    key={index}
-                    className="h-14 animate-pulse rounded-2xl bg-slate-200"
-                  />
-                ))
-              : analyticsPoints.map((count, index) => (
-                  <div
-                    key={weekdayLabels[index]}
-                    className="rounded-2xl bg-slate-50 px-3 py-3 text-center"
-                  >
-                    <p className="text-xs font-medium uppercase tracking-[0.16em] text-slate-400">
-                      {weekdayLabels[index]}
-                    </p>
-                    <p className="mt-2 text-xl font-semibold text-slate-900">{count}</p>
-                    <p className="text-xs text-slate-400">
-                      {count === 1 ? "update" : "updates"}
-                    </p>
+                    {statusMeta ? (
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${statusMeta.badgeClassName}`}
+                      >
+                        {statusMeta.label}
+                      </span>
+                    ) : (
+                      <Link
+                        href="/saved"
+                        className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
+                      >
+                        Apply
+                        <ArrowRightIcon className="h-3 w-3" />
+                      </Link>
+                    )}
                   </div>
-                ))}
+                );
+              })
+            ) : (
+              <div className="flex h-full min-h-[140px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-4 text-center">
+                <p className="text-xs text-[var(--text-muted)]">No saved jobs yet</p>
+                <Link
+                  href="/jobs"
+                  className="text-xs font-medium text-[var(--accent)] hover:underline"
+                >
+                  Discover roles →
+                </Link>
+              </div>
+            )}
           </div>
         </Card>
+
+        <RecentActivity
+          applications={applications}
+          savedJobs={savedJobs}
+          isLoading={isLoading}
+        />
       </section>
     </div>
   );

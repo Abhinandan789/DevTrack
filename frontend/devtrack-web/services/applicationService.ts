@@ -28,26 +28,40 @@ export const applicationStatusOptions: Array<{
   value: ApplicationStatus;
   label: string;
   badgeClassName: string;
+  barColor: string;
+  dotColor: string;
 }> = [
   {
     value: 0,
     label: "Applied",
-    badgeClassName: "bg-slate-100 text-slate-600",
+    badgeClassName:
+      "border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)]",
+    barColor: "bg-[var(--text-muted)]",
+    dotColor: "bg-[var(--text-muted)]",
   },
   {
     value: 1,
     label: "Interview",
-    badgeClassName: "bg-blue-50 text-blue-700",
+    badgeClassName:
+      "border border-[var(--amber-border)] bg-[var(--amber-soft)] text-[var(--amber)]",
+    barColor: "bg-[var(--amber)]",
+    dotColor: "bg-[var(--amber)]",
   },
   {
     value: 2,
     label: "Rejected",
-    badgeClassName: "bg-rose-50 text-rose-700",
+    badgeClassName:
+      "border border-[var(--rose-border)] bg-[var(--rose-soft)] text-[var(--rose)]",
+    barColor: "bg-[var(--rose)]",
+    dotColor: "bg-[var(--rose)]",
   },
   {
     value: 3,
     label: "Offer",
-    badgeClassName: "bg-emerald-50 text-emerald-700",
+    badgeClassName:
+      "border border-[var(--emerald-border)] bg-[var(--emerald-soft)] text-[var(--emerald)]",
+    barColor: "bg-[var(--emerald)]",
+    dotColor: "bg-[var(--emerald)]",
   },
 ];
 
