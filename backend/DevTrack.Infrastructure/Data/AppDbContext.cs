@@ -28,6 +28,7 @@ public class AppDbContext : DbContext
         {
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Email).IsRequired();
+            entity.HasIndex(x => x.Email).IsUnique();
             entity.Property(x => x.PasswordHash).IsRequired();
             entity.Property(x => x.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
         });
@@ -48,6 +49,7 @@ public class AppDbContext : DbContext
         {
             entity.HasKey(x => x.Id);
             entity.Property(x => x.SavedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasIndex(x => new { x.UserId, x.JobId }).IsUnique();
 
             entity.HasOne(x => x.User)
                 .WithMany(x => x.SavedJobs)
@@ -92,6 +94,7 @@ public class AppDbContext : DbContext
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Status).HasConversion<string>().IsRequired();
             entity.Property(x => x.AppliedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasIndex(x => new { x.UserId, x.JobId }).IsUnique();
 
             entity.HasOne(x => x.User)
                 .WithMany(x => x.Applications)

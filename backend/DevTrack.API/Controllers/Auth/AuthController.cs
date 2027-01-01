@@ -67,7 +67,7 @@ public class AuthController : ApiControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequestResponse(ex.Message);
+            return UnauthorizedResponse(ex.Message);
         }
         catch (Exception ex)
         {

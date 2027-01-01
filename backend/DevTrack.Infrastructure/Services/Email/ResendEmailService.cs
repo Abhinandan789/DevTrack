@@ -83,8 +83,8 @@ public class ResendEmailService : IEmailService
             if (!response.IsSuccessStatusCode)
             {
                 var detail = await response.Content.ReadAsStringAsync(cancellationToken);
-                _logger.LogError("Resend API rejected email to '{To}' with status {(int)StatusCode}: {Detail}",
-                    to, response.StatusCode, detail);
+                _logger.LogError("Resend API rejected email to '{To}' with status {StatusCode}: {Detail}",
+                    to, (int)response.StatusCode, detail);
                 return false;
             }
 

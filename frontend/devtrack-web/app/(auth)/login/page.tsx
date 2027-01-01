@@ -29,6 +29,13 @@ export default function LoginPage() {
         typeof window !== "undefined"
           ? new URLSearchParams(window.location.search).get("redirect")
           : null;
+      const safeRedirect =
+        redirectTarget &&
+        redirectTarget.startsWith("/") &&
+        !redirectTarget.startsWith("//") &&
+        !redirectTarget.startsWith("/\\")
+          ? redirectTarget
+          : "/dashboard";
 
       window.localStorage.setItem("token", response.token);
       showToast({
@@ -36,7 +43,7 @@ export default function LoginPage() {
         description: "Welcome back to DevTrack.",
         variant: "success",
       });
-      router.push(redirectTarget || "/dashboard");
+      router.push(safeRedirect);
     } catch (submitError) {
       const nextError =
         submitError instanceof Error

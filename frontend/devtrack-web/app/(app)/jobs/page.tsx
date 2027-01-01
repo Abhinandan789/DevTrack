@@ -189,7 +189,15 @@ export default function JobsPage() {
   }
 
   useEffect(() => {
-    void loadJobs(defaultKeyword, techOnly, {
+    const initialKeyword =
+      new URLSearchParams(window.location.search).get("keyword")?.trim() ||
+      defaultKeyword;
+
+    if (initialKeyword) {
+      setKeyword(initialKeyword);
+    }
+
+    void loadJobs(initialKeyword, techOnly, {
       isInitialLoad: true,
       includeMeta: true,
     });

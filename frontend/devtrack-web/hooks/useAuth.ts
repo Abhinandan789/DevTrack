@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
-import { getUserFromToken } from "@/utils/auth";
+import { getUserFromToken, isTokenExpired } from "@/utils/auth";
 
 export function useAuth() {
   const router = useRouter();
@@ -16,7 +16,8 @@ export function useAuth() {
   }
 
   function isAuthenticated() {
-    return Boolean(getToken());
+    const token = getToken();
+    return Boolean(token && !isTokenExpired(token));
   }
 
   function getUser() {

@@ -3,6 +3,8 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { isTokenExpired } from "@/utils/auth";
+
 type ProtectedLayoutProps = {
   children: React.ReactNode;
 };
@@ -15,7 +17,8 @@ export function ProtectedLayout({ children }: ProtectedLayoutProps) {
   useEffect(() => {
     const token = window.localStorage.getItem("token");
 
-    if (!token) {
+    if (!token || isTokenExpired(token)) {
+      window.localStorage.removeItem("token");
       router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
       return;
     }

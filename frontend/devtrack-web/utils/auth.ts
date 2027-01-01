@@ -1,4 +1,5 @@
 type JwtPayload = {
+  exp?: number;
   email?: string;
   name?: string;
   unique_name?: string;
@@ -19,7 +20,9 @@ function decodeBase64Url(value: string) {
   return atob(padded);
 }
 
-export function getUserFromToken(token: string | null) {
+// Future hardening: move JWTs from localStorage to HttpOnly/Secure/SameSite
+// cookies once frontend and API share an origin or sit behind a proxy.
+function decodeJwtPayload(token: string | null): JwtPayload | null {
   if (!token) {
     return null;
   }
@@ -30,35 +33,56 @@ export function getUserFromToken(token: string | null) {
       return null;
     }
 
-    const payload = JSON.parse(decodeBase64Url(payloadPart)) as JwtPayload;
-    const email =
-      payload.email ??
-      payload["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress"] ??
-      "";
-    const name =
-      payload.name ??
-      payload.unique_name ??
-      payload["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name"] ??
-      email;
-
-    const display = name || email;
-    if (!display) {
-      return null;
-    }
-
-    const initials = display
-      .split(/[\s@._-]+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part.charAt(0).toUpperCase())
-      .join("");
-
-    return {
-      name: display,
-      email,
-      initials: initials || "D",
-    } satisfies AuthUser;
+    return JSON.parse(decodeBase64Url(payloadPart)) as JwtPayload;
   } catch {
     return null;
   }
+}
+
+export function isTokenExpired(token: string | null): boolean {
+  const payload = decodeJwtPayload(token);
+  if (!payload) {
+    return true;
+  }
+
+  if (typeof payload.exp !== "number") {
+    return true;
+  }
+
+  return payload.exp * 1000 <= Date.now();
+}
+
+export function getUserFromToken(token: string | null) {
+  const payload = decodeJwtPayload(token);
+  if (!payload || (typeof payload.exp === "number" && payload.exp * 1000 <= Date.now())) {
+    return null;
+  }
+
+  const email =
+    payload.email ??
+    payload["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress"] ??
+    "";
+  const name =
+    payload.name ??
+    payload.unique_name ??
+    payload["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name"] ??
+    email;
+
+  const display = name || email;
+  if (!display) {
+    return null;
+  }
+
+  const initials = display
+    .split(/[\s@._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
+
+  return {
+    name: display,
+    email,
+    initials: initials || "D",
+  } satisfies AuthUser;
 }

@@ -59,7 +59,8 @@ namespace DevTrack.Infrastructure.Migrations
 
                     b.HasIndex("JobId");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "JobId")
+                        .IsUnique();
 
                     b.ToTable("Applications");
                 });
@@ -140,7 +141,8 @@ namespace DevTrack.Infrastructure.Migrations
 
                     b.HasIndex("JobId");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "JobId")
+                        .IsUnique();
 
                     b.ToTable("SavedJobs");
                 });
@@ -203,6 +205,9 @@ namespace DevTrack.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
 
                     b.ToTable("Users");
                 });

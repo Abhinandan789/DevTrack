@@ -107,7 +107,7 @@ public class ReminderService : IReminderService
 
         var sections = new List<string>
         {
-            $"<p>Hi {name},</p>"
+            $"<p>Hi {Escape(name)},</p>"
         };
 
         if (interviews.Count > 0)

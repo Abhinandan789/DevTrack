@@ -41,6 +41,16 @@ public abstract class ApiControllerBase : ControllerBase
         return NotFound(ApiResponse<object?>.CreateFailure(message));
     }
 
+    protected IActionResult UnauthorizedResponse(string message)
+    {
+        return StatusCode(StatusCodes.Status401Unauthorized, ApiResponse<object?>.CreateFailure(message));
+    }
+
+    protected IActionResult ForbiddenResponse(string message)
+    {
+        return StatusCode(StatusCodes.Status403Forbidden, ApiResponse<object?>.CreateFailure(message));
+    }
+
     protected IActionResult ErrorResponse(Exception exception)
     {
         var errors = _environment.IsDevelopment() ? exception.Message : null;

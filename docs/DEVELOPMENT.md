@@ -29,7 +29,6 @@ frontend/devtrack-web/   Next.js 14 (App Router) + TypeScript + Tailwind
 | `ASPNETCORE_ENVIRONMENT` | No | `Development` loads `appsettings.Development.json` (includes a dev-only JWT key). Defaults to `Production`. |
 | `Adzuna__AppId`, `Adzuna__AppKey` | No | Free Adzuna API key for the extra Adzuna job source. Missing keys are handled gracefully — Adzuna results are simply skipped. |
 | `Adzuna__Country` | No | Adzuna market code, defaults to `gb`. |
-| `JobSync__IntervalMinutes` | No | How often the background worker re-caches jobs, defaults to `60`. |
 | `RESEND_API_KEY` (or `Resend__ApiKey`) | No | Resend API key for email reminders. Missing keys are handled gracefully — reminders are skipped. |
 | `Resend__FromEmail` | No | Sender address, defaults to `DevTrack <onboarding@resend.dev>`. |
 | `Reminders__IntervalMinutes` | No | How often the reminder worker checks for emails, defaults to `60`. |

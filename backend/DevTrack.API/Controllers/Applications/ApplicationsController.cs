@@ -60,7 +60,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (UnauthorizedAccessException ex)
         {
-            return BadRequestResponse(ex.Message);
+            return ForbiddenResponse(ex.Message);
         }
         catch (Exception ex)
         {
@@ -84,7 +84,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequestResponse(ex.Message);
+            return NotFoundResponse(ex.Message);
         }
         catch (KeyNotFoundException ex)
         {
@@ -92,7 +92,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (UnauthorizedAccessException ex)
         {
-            return BadRequestResponse(ex.Message);
+            return ForbiddenResponse(ex.Message);
         }
         catch (Exception ex)
         {
@@ -124,7 +124,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (UnauthorizedAccessException ex)
         {
-            return BadRequestResponse(ex.Message);
+            return ForbiddenResponse(ex.Message);
         }
         catch (Exception ex)
         {
@@ -153,7 +153,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequestResponse(ex.Message);
+            return NotFoundResponse(ex.Message);
         }
         catch (KeyNotFoundException ex)
         {
@@ -161,7 +161,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (UnauthorizedAccessException ex)
         {
-            return BadRequestResponse(ex.Message);
+            return ForbiddenResponse(ex.Message);
         }
         catch (Exception ex)
         {
@@ -185,7 +185,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequestResponse(ex.Message);
+            return NotFoundResponse(ex.Message);
         }
         catch (KeyNotFoundException ex)
         {
@@ -193,7 +193,7 @@ public class ApplicationsController : ApiControllerBase
         }
         catch (UnauthorizedAccessException ex)
         {
-            return BadRequestResponse(ex.Message);
+            return ForbiddenResponse(ex.Message);
         }
         catch (Exception ex)
         {
