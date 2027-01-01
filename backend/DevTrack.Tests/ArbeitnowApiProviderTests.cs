@@ -76,6 +76,36 @@ public class ArbeitnowApiProviderTests
     }
 
     [Fact]
+    public async Task SearchJobsAsync_ParsesUnixTimestampCreatedAt()
+    {
+        const string unixFeed = """
+            {
+              "data": [
+                {
+                  "slug": "backend-go",
+                  "company_name": "Acme GmbH",
+                  "title": "Backend Engineer",
+                  "description": "Build APIs",
+                  "remote": true,
+                  "url": "https://arbeitnow.com/jobs/backend-go",
+                  "tags": ["go", "backend"],
+                  "location": "Berlin",
+                  "created_at": 1798698711,
+                  "salary": null
+                }
+              ]
+            }
+            """;
+
+        var provider = BuildProvider(json: unixFeed);
+        var results = await provider.SearchJobsAsync(new JobSearchRequest { Keyword = "", Page = "1" });
+
+        var job = Assert.Single(results);
+        Assert.Equal("Backend Engineer", job.Title);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1798698711).UtcDateTime, job.PostedDate);
+    }
+
+    [Fact]
     public async Task SearchJobsAsync_ApiFailure_Throws()
     {
         var provider = BuildProvider(HttpStatusCode.InternalServerError);
