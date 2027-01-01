@@ -175,12 +175,13 @@ export default function CalendarPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+          <h2 className="font-display text-3xl font-extrabold tracking-[-0.035em] text-[var(--text-primary)]">
             {monthLabel}
+            <span className="text-[var(--amber-solid)]">.</span>
           </h2>
-          <p className="text-xs text-[var(--text-muted)]">
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
             {isLoading
               ? "Loading interviews..."
               : `${interviews.length} scheduled interview${interviews.length === 1 ? "" : "s"}`}
@@ -248,7 +249,7 @@ export default function CalendarPage() {
       {!isLoading && applications.length > 0 ? (
         <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
           {/* Month Grid */}
-          <Card padded={false} className="overflow-hidden">
+          <Card padded={false} className="overflow-hidden rounded-3xl">
             <div className="grid grid-cols-7 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-2)]">
               {weekdayLabels.map((day) => (
                 <div
@@ -293,11 +294,11 @@ export default function CalendarPage() {
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span
-                        className={`inline-flex h-6 w-6 items-center justify-center rounded-md text-xs font-semibold tabular-nums ${
+                        className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
                           isToday
                             ? "bg-[var(--accent)] text-white"
                             : dayInterviews.length > 0
-                              ? "text-[var(--amber)]"
+                              ? "bg-[var(--amber-solid)] text-[#111111]"
                               : "text-[var(--text-secondary)]"
                         }`}
                       >

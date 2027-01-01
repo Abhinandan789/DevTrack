@@ -167,15 +167,16 @@ export default function SavedPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-            Shortlist
+          <h2 className="font-display text-3xl font-extrabold tracking-[-0.035em] text-[var(--text-primary)]">
+            Saved shortlist
+            <span className="text-[var(--accent)]">.</span>
           </h2>
-          <p className="text-xs text-[var(--text-muted)]">
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
             {isLoading
               ? "Loading saved jobs..."
-              : `${savedJobs.length} saved role${savedJobs.length === 1 ? "" : "s"}`}
+              : `${savedJobs.length} saved role${savedJobs.length === 1 ? "" : "s"} ready to apply`}
           </p>
         </div>
       </div>
@@ -221,7 +222,7 @@ export default function SavedPage() {
               : null;
 
             return (
-              <Card key={job.id} className="flex h-full flex-col justify-between gap-4">
+              <Card key={job.id} className="flex h-full flex-col justify-between gap-4 rounded-3xl p-5 transition-transform duration-150 hover:-translate-y-0.5">
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-1.5">

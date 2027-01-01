@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { ThemeToggle } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 import {
+  ArrowRightIcon,
   BrandMark,
   CheckCircleIcon,
   EyeIcon,
@@ -102,79 +103,73 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="grid min-h-screen bg-[var(--bg-canvas)] lg:grid-cols-[1.05fr_1fr]">
-      {/* Brand showcase panel */}
-      <div className="relative hidden flex-col justify-between overflow-hidden border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] p-10 lg:flex">
-        <div className="flex items-center gap-2.5 text-[var(--text-primary)]">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent)] text-white">
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
+        <Link href="/login" className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent)] text-white shadow-sm">
             <BrandMark className="h-5 w-5" />
           </span>
-          <div>
-            <p className="text-sm font-semibold">DevTrack</p>
-            <p className="text-[11px] text-[var(--text-muted)]">Job Search Workspace</p>
-          </div>
+          <span className="font-display text-xl font-extrabold tracking-[-0.03em]">
+            DevTrack<span className="text-[var(--accent)]">.</span>
+          </span>
+        </Link>
+
+        <div className="flex items-center gap-2.5">
+          <ThemeToggle showLabel />
+          <Link href="/login">
+            <Button variant="secondary" size="sm">
+              Sign in
+            </Button>
+          </Link>
         </div>
+      </header>
 
-        <div className="max-w-md space-y-6">
-          <h2 className="text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
-            Set up your personal pipeline in under a minute.
-          </h2>
-          <p className="text-sm leading-6 text-[var(--text-secondary)]">
-            Save roles from four live remote job feeds, upload your resume once,
-            and never lose track of an interview or follow-up.
-          </p>
+      <main className="mx-auto grid max-w-6xl items-center gap-12 px-6 pb-16 pt-8 lg:grid-cols-[1.1fr_0.9fr] lg:pt-12">
+        <div className="space-y-7">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--emerald-border)] bg-[var(--tint-emerald)] px-3 py-1 text-xs font-semibold text-[var(--emerald)]">
+            Free personal workspace
+          </div>
 
-          <ul className="space-y-3 pt-2 text-sm text-[var(--text-secondary)]">
+          <div className="space-y-4">
+            <h1 className="font-display text-5xl font-extrabold leading-[0.98] tracking-[-0.045em] text-[var(--text-primary)] sm:text-6xl">
+              Track every role without the chaos
+              <span className="text-[var(--accent)]">.</span>
+            </h1>
+            <p className="max-w-lg text-lg leading-relaxed text-[var(--text-secondary)]">
+              One bright, focused home for job discovery, resume prep, follow-up
+              nudges, and interview scheduling.
+            </p>
+          </div>
+
+          <ul className="space-y-3 pt-1 text-sm font-medium text-[var(--text-primary)]">
             {[
-              "HttpOnly cookie authentication — zero tokens in localStorage",
-              "Resume upload with smart profile auto-fill",
-              "Follow-up nudges after 7 days with no reply",
-              "Dark Graphite & Crisp Light themes built in",
-            ].map((point) => (
-              <li key={point} className="flex items-center gap-2.5">
-                <CheckCircleIcon className="h-4 w-4 text-[var(--emerald)]" />
-                <span>{point}</span>
+              { text: "HttpOnly cookie auth — secure by default", color: "text-[var(--blue)]" },
+              { text: "Upload your resume once and auto-fill profile fields", color: "text-[var(--accent)]" },
+              { text: "7-day follow-up reminders so nothing slips", color: "text-[var(--amber-solid)]" },
+              { text: "Crisp Light & warm Obsidian Dark themes included", color: "text-[var(--emerald-solid)]" },
+            ].map((item) => (
+              <li key={item.text} className="flex items-center gap-3">
+                <CheckCircleIcon className={`h-5 w-5 ${item.color}`} />
+                <span>{item.text}</span>
               </li>
             ))}
           </ul>
         </div>
 
-        <p className="text-xs text-[var(--text-muted)]">
-          DevTrack Graphite · Free &amp; open job search workspace
-        </p>
-      </div>
-
-      {/* Form side */}
-      <div className="relative flex items-center justify-center px-4 py-10 sm:px-8">
-        <div className="absolute right-4 top-4 sm:right-6 sm:top-6">
-          <ThemeToggle showLabel />
-        </div>
-
-        <div className="w-full max-w-sm space-y-6">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 lg:hidden">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent)] text-white">
-                <BrandMark className="h-4 w-4" />
-              </span>
-              <span className="text-sm font-semibold text-[var(--text-primary)]">
-                DevTrack
-              </span>
-            </div>
-            <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
-              Create account
-            </h1>
+        <div className="mx-auto w-full max-w-md rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-7 shadow-[var(--shadow-card-hover)] sm:p-8">
+          <div className="space-y-1.5">
+            <h2 className="font-display text-3xl font-extrabold tracking-[-0.03em] text-[var(--text-primary)]">
+              Create account<span className="text-[var(--accent)]">.</span>
+            </h2>
             <p className="text-sm text-[var(--text-secondary)]">
-              Start saving roles and tracking your progress.
+              Get started in under a minute.
             </p>
           </div>
 
-          <form
-            className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-card)]"
-            onSubmit={handleSubmit}
-          >
+          <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
             <div className="space-y-1.5">
               <label
-                className="text-xs font-medium text-[var(--text-secondary)]"
+                className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]"
                 htmlFor="name"
               >
                 Name
@@ -183,19 +178,19 @@ export default function RegisterPage() {
                 id="name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="Your name"
+                placeholder="Jordan Rivera"
                 autoComplete="name"
                 aria-invalid={Boolean(errors.name)}
                 className={errors.name ? invalidInputClassName : ""}
               />
               {errors.name ? (
-                <p className="text-xs text-[var(--rose)]">{errors.name}</p>
+                <p className="text-xs font-semibold text-[var(--rose)]">{errors.name}</p>
               ) : null}
             </div>
 
             <div className="space-y-1.5">
               <label
-                className="text-xs font-medium text-[var(--text-secondary)]"
+                className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]"
                 htmlFor="email"
               >
                 Email
@@ -211,13 +206,13 @@ export default function RegisterPage() {
                 className={errors.email ? invalidInputClassName : ""}
               />
               {errors.email ? (
-                <p className="text-xs text-[var(--rose)]">{errors.email}</p>
+                <p className="text-xs font-semibold text-[var(--rose)]">{errors.email}</p>
               ) : null}
             </div>
 
             <div className="space-y-1.5">
               <label
-                className="text-xs font-medium text-[var(--text-secondary)]"
+                className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]"
                 htmlFor="password"
               >
                 Password
@@ -231,13 +226,13 @@ export default function RegisterPage() {
                   placeholder="Create a password"
                   autoComplete="new-password"
                   aria-invalid={Boolean(errors.password)}
-                  className={`pr-10 ${errors.password ? invalidInputClassName : ""}`}
+                  className={`pr-11 ${errors.password ? invalidInputClassName : ""}`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((current) => !current)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                 >
                   {showPassword ? (
                     <EyeOffIcon className="h-4 w-4" />
@@ -247,13 +242,13 @@ export default function RegisterPage() {
                 </button>
               </div>
               {errors.password ? (
-                <p className="text-xs text-[var(--rose)]">{errors.password}</p>
+                <p className="text-xs font-semibold text-[var(--rose)]">{errors.password}</p>
               ) : null}
             </div>
 
             <div className="space-y-1.5">
               <label
-                className="text-xs font-medium text-[var(--text-secondary)]"
+                className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]"
                 htmlFor="confirmPassword"
               >
                 Confirm password
@@ -267,7 +262,7 @@ export default function RegisterPage() {
                   placeholder="Repeat your password"
                   autoComplete="new-password"
                   aria-invalid={Boolean(errors.confirmPassword)}
-                  className={`pr-10 ${errors.confirmPassword ? invalidInputClassName : ""}`}
+                  className={`pr-11 ${errors.confirmPassword ? invalidInputClassName : ""}`}
                 />
                 <button
                   type="button"
@@ -275,7 +270,7 @@ export default function RegisterPage() {
                   aria-label={
                     showConfirmPassword ? "Hide confirm password" : "Show confirm password"
                   }
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                 >
                   {showConfirmPassword ? (
                     <EyeOffIcon className="h-4 w-4" />
@@ -285,12 +280,14 @@ export default function RegisterPage() {
                 </button>
               </div>
               {errors.confirmPassword ? (
-                <p className="text-xs text-[var(--rose)]">{errors.confirmPassword}</p>
+                <p className="text-xs font-semibold text-[var(--rose)]">
+                  {errors.confirmPassword}
+                </p>
               ) : null}
             </div>
 
             {errors.form ? (
-              <p className="rounded-lg border border-[var(--rose-border)] bg-[var(--rose-soft)] px-3 py-2 text-xs font-medium text-[var(--rose)]">
+              <p className="rounded-xl border border-[var(--rose-border)] bg-[var(--rose-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--rose)]">
                 {errors.form}
               </p>
             ) : null}
@@ -299,27 +296,28 @@ export default function RegisterPage() {
               type="submit"
               variant="primary"
               size="lg"
-              className="w-full"
+              className="mt-2 w-full"
               disabled={isLoading || !canSubmit}
             >
               {isLoading ? (
-                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-current/40 border-t-current" />
               ) : null}
-              {isLoading ? "Creating account..." : "Create Account"}
+              {isLoading ? "Creating account..." : "Create account"}
+              {!isLoading ? <ArrowRightIcon className="h-4 w-4" /> : null}
             </Button>
           </form>
 
-          <p className="text-center text-xs text-[var(--text-secondary)]">
+          <p className="mt-6 text-center text-sm text-[var(--text-secondary)]">
             Already have an account?{" "}
             <Link
               href="/login"
-              className="font-semibold text-[var(--accent)] hover:underline"
+              className="font-bold text-[var(--accent)] hover:underline"
             >
-              Login
+              Sign in
             </Link>
           </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

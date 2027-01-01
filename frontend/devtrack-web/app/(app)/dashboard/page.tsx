@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApplications } from "@/components/applications-provider";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { UpcomingActions } from "@/components/dashboard/UpcomingActions";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   ArrowRightIcon,
@@ -13,8 +14,10 @@ import {
   BookmarkIcon,
   CalendarIcon,
   SendIcon,
+  SparklesIcon,
   TrendingUpIcon,
 } from "@/components/ui/icons";
+import { useAuth } from "@/hooks/useAuth";
 import { getApplicationStatusMeta } from "@/services/applicationService";
 import { getSavedJobs, type SavedJob } from "@/services/jobService";
 
@@ -22,13 +25,24 @@ function startOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
+function getGreetingPrefix() {
+  const hour = new Date().getHours();
+  if (hour < 12) {
+    return "Good morning";
+  }
+  if (hour < 18) {
+    return "Good afternoon";
+  }
+  return "Good evening";
+}
+
 function DashboardListSkeleton({ count = 3 }: { count?: number }) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       {Array.from({ length: count }).map((_, index) => (
         <div
           key={index}
-          className="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3 py-2.5"
+          className="flex items-center justify-between rounded-xl bg-[var(--bg-surface-2)] px-3.5 py-3"
         >
           <div className="space-y-1.5">
             <div className="h-3.5 w-32 animate-pulse rounded bg-[var(--bg-hover)]" />
@@ -42,6 +56,21 @@ function DashboardListSkeleton({ count = 3 }: { count?: number }) {
 }
 
 export default function DashboardPage() {
+  const { getUser } = useAuth();
+  const user = getUser();
+  const firstName = useMemo(() => {
+    const raw = user?.name?.trim();
+    if (!raw) {
+      return "there";
+    }
+    return raw.split(/\s+/)[0];
+  }, [user?.name]);
+
+  const [greeting, setGreeting] = useState("Welcome back");
+  useEffect(() => {
+    setGreeting(getGreetingPrefix());
+  }, []);
+
   const {
     applications,
     appliedJobIds,
@@ -77,46 +106,52 @@ export default function DashboardPage() {
     void loadDashboardData();
   }, []);
 
-  const applicationStats = useMemo(() => {
-    const appliedCount = applications.length;
-    const interviewCount = applications.filter((item) => item.status === 1).length;
-    const offerCount = applications.filter((item) => item.status === 3).length;
+  const interviewCount = useMemo(
+    () => applications.filter((item) => item.status === 1).length,
+    [applications],
+  );
+  const offerCount = useMemo(
+    () => applications.filter((item) => item.status === 3).length,
+    [applications],
+  );
 
-    return [
+  const applicationStats = useMemo(
+    () => [
       {
-        label: "Jobs Applied",
-        value: appliedCount,
-        note: `${Math.min(appliedCount, 7)} tracked`,
+        label: "Applied",
+        value: applications.length,
+        note: "tracked roles",
         Icon: SendIcon,
-        iconClass: "bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent-border)]",
-        noteClass: "text-[var(--accent)] bg-[var(--accent-soft)]",
+        cardBg: "bg-[var(--tint-blue)] border-[var(--blue-border)]/70",
+        iconBg: "bg-[var(--blue)] text-white",
       },
       {
         label: "Interviews",
         value: interviewCount,
-        note: `${interviewCount} active`,
+        note: interviewCount === 1 ? "active stage" : "active stages",
         Icon: CalendarIcon,
-        iconClass: "bg-[var(--amber-soft)] text-[var(--amber)] border-[var(--amber-border)]",
-        noteClass: "text-[var(--amber)] bg-[var(--amber-soft)]",
+        cardBg: "bg-[var(--tint-amber)] border-[var(--amber-border)]/80",
+        iconBg: "bg-[var(--amber-solid)] text-[#111111]",
       },
       {
         label: "Offers",
         value: offerCount,
-        note: `${offerCount} received`,
+        note: offerCount === 1 ? "received" : "in pipeline",
         Icon: AwardIcon,
-        iconClass: "bg-[var(--emerald-soft)] text-[var(--emerald)] border-[var(--emerald-border)]",
-        noteClass: "text-[var(--emerald)] bg-[var(--emerald-soft)]",
+        cardBg: "bg-[var(--tint-emerald)] border-[var(--emerald-border)]/80",
+        iconBg: "bg-[var(--emerald-solid)] text-[#052e1e]",
       },
       {
-        label: "Saved Jobs",
+        label: "Saved",
         value: savedJobs.length,
-        note: "shortlist",
+        note: "shortlisted",
         Icon: BookmarkIcon,
-        iconClass: "bg-[var(--bg-surface-2)] text-[var(--text-secondary)] border-[var(--border-subtle)]",
-        noteClass: "text-[var(--text-secondary)] bg-[var(--bg-surface-2)]",
+        cardBg: "bg-[var(--tint-coral)] border-[var(--accent-border)]/80",
+        iconBg: "bg-[var(--accent)] text-white",
       },
-    ];
-  }, [applications, savedJobs.length]);
+    ],
+    [applications.length, interviewCount, offerCount, savedJobs.length],
+  );
 
   const statusBreakdown = useMemo(() => {
     const total = applications.length || 1;
@@ -128,8 +163,7 @@ export default function DashboardPage() {
       { status: 2 as const, count: applications.filter((item) => item.status === 2).length },
     ].map((item) => ({
       ...item,
-      pct: Math.round((item.count / total) * 100),
-      width: `${Math.max((item.count / total) * 100, item.count > 0 ? 12 : 0)}%`,
+      width: `${Math.max((item.count / total) * 100, item.count > 0 ? 14 : 0)}%`,
       meta: getApplicationStatusMeta(item.status),
     }));
   }, [applications]);
@@ -165,103 +199,149 @@ export default function DashboardPage() {
       analyticsDays[0],
     );
     if (!best || best.count === 0) {
-      return "No updates in the last 7 days";
+      return "Ready to build momentum";
     }
-    return `${best.label} led with ${best.count} ${best.count === 1 ? "update" : "updates"}`;
+    return `${best.label} led · ${best.count} ${best.count === 1 ? "update" : "updates"}`;
   }, [analyticsDays]);
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-6">
+      {/* Bold Personalized Greeting Hero */}
+      <section className="flex flex-col gap-5 pt-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-3">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] shadow-[var(--shadow-card)]">
+            <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+              Live
+            </span>
+            <span>
+              {isLoading
+                ? "Syncing your workspace..."
+                : `${applications.length} tracked · ${interviewCount} ${interviewCount === 1 ? "interview" : "interviews"} · ${savedJobs.length} saved`}
+            </span>
+          </div>
+
+          <h2 className="font-display text-4xl font-extrabold leading-[1.03] tracking-[-0.04em] text-[var(--text-primary)] sm:text-5xl">
+            {greeting}, {firstName}
+            <span className="text-[var(--accent)]">.</span>
+          </h2>
+
+          <p className="max-w-xl text-base leading-relaxed text-[var(--text-secondary)]">
+            {isLoading
+              ? "Pulling your latest shortlist, applications, and interview schedule."
+              : interviewCount > 0
+                ? `You have ${interviewCount} active ${interviewCount === 1 ? "interview" : "interviews"} and ${savedJobs.length} shortlisted ${savedJobs.length === 1 ? "role" : "roles"} ready to move forward.`
+                : "Discover fresh remote tech roles, shortlist the best matches, and keep your streak rolling."}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link href="/jobs">
+            <Button variant="primary" size="lg">
+              Discover jobs
+              <ArrowRightIcon className="h-4 w-4" />
+            </Button>
+          </Link>
+          <Link href="/applications">
+            <Button variant="secondary" size="lg">
+              Open board
+            </Button>
+          </Link>
+        </div>
+      </section>
+
       {error ? (
         <Card className="border-[var(--rose-border)] bg-[var(--rose-soft)]">
-          <h2 className="text-sm font-semibold text-[var(--rose)]">
+          <h3 className="text-sm font-semibold text-[var(--rose)]">
             Unable to load dashboard data
-          </h2>
-          <p className="mt-1 text-xs text-[var(--rose)] opacity-90">{error}</p>
+          </h3>
+          <p className="mt-1 text-xs text-[var(--rose)]">{error}</p>
         </Card>
       ) : null}
 
-      {/* 4 KPI Strip */}
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      {/* Colorful Bento KPI Tiles */}
+      <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4 lg:gap-4">
         {applicationStats.map((stat) => {
           const Icon = stat.Icon;
 
           return (
-            <Card key={stat.label} className="flex flex-col justify-between gap-4">
+            <div
+              key={stat.label}
+              className={`rounded-3xl border p-5 transition-transform duration-150 hover:-translate-y-0.5 ${stat.cardBg}`}
+            >
               <div className="flex items-center justify-between gap-2">
                 <span
-                  className={`flex h-8 w-8 items-center justify-center rounded-lg border ${stat.iconClass}`}
+                  className={`flex h-10 w-10 items-center justify-center rounded-2xl shadow-sm ${stat.iconBg}`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-4.5 w-4.5" />
                 </span>
-                <span
-                  className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${stat.noteClass}`}
-                >
+                <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
                   {stat.note}
                 </span>
               </div>
-              <div>
-                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--text-muted)]">
+              <div className="mt-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
                   {stat.label}
                 </p>
                 {isLoading ? (
-                  <div className="mt-1.5 h-8 w-12 animate-pulse rounded bg-[var(--bg-surface-2)]" />
+                  <div className="mt-2 h-10 w-14 animate-pulse rounded-xl bg-[var(--bg-surface)]/70" />
                 ) : (
-                  <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]">
+                  <p className="font-display mt-0.5 text-4xl font-extrabold tracking-[-0.04em] tabular-nums text-[var(--text-primary)] sm:text-[42px]">
                     {stat.value}
                   </p>
                 )}
               </div>
-            </Card>
+            </div>
           );
         })}
       </section>
 
       {/* Momentum Chart + Pipeline Funnel */}
       <section className="grid gap-4 lg:grid-cols-[1.45fr_1fr]">
-        <Card className="flex flex-col">
+        <Card className="flex flex-col rounded-3xl p-6">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                Application momentum
+              <h2 className="font-display text-xl font-bold tracking-[-0.03em] text-[var(--text-primary)]">
+                Weekly momentum
               </h2>
-              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              <p className="mt-0.5 text-sm text-[var(--text-muted)]">
                 Applications logged across the last 7 days
               </p>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)]">
-              <TrendingUpIcon className="h-3 w-3 text-[var(--accent)]" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent)]">
+              <TrendingUpIcon className="h-3.5 w-3.5" />
               {strongestDay}
             </span>
           </div>
 
-          <div className="mt-5 flex flex-1 items-end gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-4 pb-3 pt-6">
+          <div className="mt-6 flex flex-1 items-end gap-3 rounded-2xl bg-[var(--bg-surface-2)] px-4 pb-4 pt-7">
             {analyticsDays.map((day) => {
-              const heightPct = day.count > 0 ? Math.max((day.count / maxDayCount) * 100, 18) : 6;
+              const isPeak = day.count > 0 && day.count === maxDayCount;
+              const heightPct =
+                day.count > 0 ? Math.max((day.count / maxDayCount) * 100, 22) : 8;
 
               return (
                 <div
                   key={day.label}
-                  className="flex h-36 flex-1 flex-col items-center justify-end gap-2"
+                  className="flex h-40 flex-1 flex-col items-center justify-end gap-2"
                 >
-                  <span className="text-[11px] font-medium tabular-nums text-[var(--text-muted)]">
+                  <span className="text-xs font-bold tabular-nums text-[var(--text-primary)]">
                     {day.count > 0 ? day.count : ""}
                   </span>
-                  <div className="flex w-full max-w-[36px] flex-1 items-end">
+                  <div className="flex w-full max-w-[42px] flex-1 items-end">
                     <div
                       title={`${day.label}: ${day.count}`}
-                      className={`w-full rounded-t-md transition-all duration-300 ${
-                        day.count > 0
-                          ? day.isToday
-                            ? "bg-[var(--accent)]"
-                            : "bg-[var(--accent)]/60 hover:bg-[var(--accent)]"
-                          : "bg-[var(--border-subtle)]"
+                      className={`w-full rounded-xl transition-all duration-300 ${
+                        isPeak
+                          ? "bg-[var(--accent)]"
+                          : day.count > 0
+                            ? "bg-[var(--blue)]"
+                            : "bg-[var(--border-subtle)]"
                       }`}
                       style={{ height: `${heightPct}%` }}
                     />
                   </div>
                   <span
-                    className={`text-[11px] font-medium ${
+                    className={`text-xs font-semibold ${
                       day.isToday
                         ? "text-[var(--text-primary)]"
                         : "text-[var(--text-muted)]"
@@ -275,40 +355,40 @@ export default function DashboardPage() {
           </div>
         </Card>
 
-        <Card className="flex flex-col">
+        <Card className="flex flex-col rounded-3xl p-6">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                Pipeline conversion
+              <h2 className="font-display text-xl font-bold tracking-[-0.03em] text-[var(--text-primary)]">
+                Pipeline stages
               </h2>
-              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                Stage distribution across tracked applications
+              <p className="mt-0.5 text-sm text-[var(--text-muted)]">
+                Where every tracked role sits
               </p>
             </div>
             <Link
               href="/applications"
-              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
+              className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-surface-2)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
             >
-              Open board
+              Board
               <ArrowRightIcon className="h-3 w-3" />
             </Link>
           </div>
 
-          <div className="mt-5 space-y-4">
+          <div className="mt-6 space-y-5">
             {statusBreakdown.map((item) => (
               <div key={item.meta.label}>
-                <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-2 font-medium text-[var(--text-primary)]">
-                    <span className={`h-2 w-2 rounded-full ${item.meta.dotColor}`} />
+                <div className="mb-2 flex items-center justify-between text-sm">
+                  <span className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+                    <span className={`h-2.5 w-2.5 rounded-full ${item.meta.dotColor}`} />
                     {item.meta.label}
                   </span>
-                  <span className="tabular-nums text-[var(--text-muted)]">
+                  <span className="font-semibold tabular-nums text-[var(--text-secondary)]">
                     {isLoading
                       ? "…"
                       : `${item.count} ${item.count === 1 ? "role" : "roles"}`}
                   </span>
                 </div>
-                <div className="h-2 overflow-hidden rounded-full bg-[var(--bg-surface-2)]">
+                <div className="h-3 overflow-hidden rounded-full bg-[var(--bg-surface-2)]">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${item.meta.barColor}`}
                     style={{ width: isLoading ? "0%" : item.width }}
@@ -329,26 +409,26 @@ export default function DashboardPage() {
           isLoading={isLoading}
         />
 
-        <Card className="flex h-full flex-col">
+        <Card className="flex h-full flex-col rounded-3xl p-6">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                Saved jobs — quick view
+              <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+                Saved shortlist
               </h2>
               <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                {savedJobs.length} shortlisted {savedJobs.length === 1 ? "role" : "roles"}
+                {savedJobs.length} {savedJobs.length === 1 ? "role" : "roles"} ready to review
               </p>
             </div>
             <Link
               href="/saved"
-              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
+              className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent)] hover:opacity-90"
             >
               View all
               <ArrowRightIcon className="h-3 w-3" />
             </Link>
           </div>
 
-          <div className="mt-4 flex-1 space-y-2">
+          <div className="mt-4 flex-1 space-y-2.5">
             {isLoading ? (
               <DashboardListSkeleton count={4} />
             ) : savedJobs.slice(0, 4).length > 0 ? (
@@ -361,40 +441,47 @@ export default function DashboardPage() {
                 return (
                   <div
                     key={job.id}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3 py-2.5"
+                    className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--bg-surface-2)] px-3.5 py-3 transition hover:bg-[var(--bg-hover)]"
                   >
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                        {job.company}
-                      </p>
-                      <p className="truncate text-[11px] text-[var(--text-muted)]">
-                        {job.title}
-                      </p>
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-xs font-bold text-[var(--text-primary)] shadow-sm">
+                        {job.company.charAt(0)}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                          {job.company}
+                        </p>
+                        <p className="truncate text-xs text-[var(--text-muted)]">
+                          {job.title}
+                        </p>
+                      </div>
                     </div>
                     {statusMeta ? (
                       <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${statusMeta.badgeClassName}`}
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusMeta.badgeClassName}`}
                       >
                         {statusMeta.label}
                       </span>
                     ) : (
                       <Link
                         href="/saved"
-                        className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--cta-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--cta-fg)] transition hover:bg-[var(--cta-hover)]"
                       >
                         Apply
-                        <ArrowRightIcon className="h-3 w-3" />
                       </Link>
                     )}
                   </div>
                 );
               })
             ) : (
-              <div className="flex h-full min-h-[140px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-4 text-center">
-                <p className="text-xs text-[var(--text-muted)]">No saved jobs yet</p>
+              <div className="flex h-full min-h-[150px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-2)] px-4 text-center">
+                <SparklesIcon className="h-5 w-5 text-[var(--accent)]" />
+                <p className="text-xs font-medium text-[var(--text-secondary)]">
+                  No saved jobs yet
+                </p>
                 <Link
                   href="/jobs"
-                  className="text-xs font-medium text-[var(--accent)] hover:underline"
+                  className="text-xs font-semibold text-[var(--accent)] hover:underline"
                 >
                   Discover roles →
                 </Link>

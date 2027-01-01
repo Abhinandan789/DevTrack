@@ -114,17 +114,19 @@ export function RecentActivity({
   const activity = buildActivity(applications, savedJobs);
 
   return (
-    <Card className="flex h-full flex-col">
+    <Card className="flex h-full flex-col rounded-3xl p-6">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+          <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-[var(--text-primary)]">
             Recent activity
           </h2>
           <p className="mt-0.5 text-xs text-[var(--text-muted)]">
             Saved roles and pipeline updates
           </p>
         </div>
-        <span className="text-[11px] font-medium text-[var(--text-muted)]">Latest</span>
+        <span className="rounded-full bg-[var(--bg-surface-2)] px-2.5 py-1 text-[11px] font-bold text-[var(--text-secondary)]">
+          Latest
+        </span>
       </div>
 
       <div className="mt-4 flex-1 space-y-0.5">

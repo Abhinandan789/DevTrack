@@ -93,17 +93,17 @@ export function UpcomingActions({
   const actions = buildActions(applications, savedJobs, appliedJobIds);
 
   return (
-    <Card className="flex h-full flex-col">
+    <Card className="flex h-full flex-col rounded-3xl p-6">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+          <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-[var(--text-primary)]">
             Action queue
           </h2>
           <p className="mt-0.5 text-xs text-[var(--text-muted)]">
             Next steps across interviews and shortlist
           </p>
         </div>
-        <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+        <span className="rounded-full bg-[var(--tint-amber)] px-2.5 py-1 text-[11px] font-bold text-[var(--amber)]">
           {isLoading ? "…" : `${actions.length} queued`}
         </span>
       </div>
@@ -121,7 +121,7 @@ export function UpcomingActions({
               <Link
                 key={action.id}
                 href={action.href}
-                className="group flex items-center gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3 py-2.5 transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
+                className="group flex items-center gap-3 rounded-2xl bg-[var(--bg-surface-2)] px-3.5 py-3 transition hover:bg-[var(--bg-hover)]"
               >
                 <div
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${action.accentClassName}`}

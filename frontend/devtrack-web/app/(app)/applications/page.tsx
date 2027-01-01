@@ -510,17 +510,29 @@ export default function ApplicationsPage() {
 
   return (
     <div className="space-y-4">
-      {/* Top Toolbar: View switcher + Filter strip + Actions */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      {/* Bold Page Title + Top Toolbar: View switcher + Actions */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h2 className="font-display text-3xl font-extrabold tracking-[-0.035em] text-[var(--text-primary)]">
+            Your pipeline
+            <span className="text-[var(--emerald-solid)]">.</span>
+          </h2>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            {isLoading
+              ? "Loading applications..."
+              : `${applications.length} tracked ${applications.length === 1 ? "application" : "applications"}${followUpCount > 0 ? ` · ${followUpCount} follow-up${followUpCount === 1 ? "" : "s"} due` : ""}`}
+          </p>
+        </div>
+
         <div className="flex flex-wrap items-center gap-2">
           {/* Table | Board switcher */}
-          <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
+          <div className="inline-flex rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-1">
             <button
               type="button"
               onClick={() => setViewMode("table")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 viewMode === "table"
-                  ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                  ? "bg-[var(--cta-bg)] text-[var(--cta-fg)] shadow-sm"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
@@ -530,9 +542,9 @@ export default function ApplicationsPage() {
             <button
               type="button"
               onClick={() => setViewMode("board")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 viewMode === "board"
-                  ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                  ? "bg-[var(--cta-bg)] text-[var(--cta-fg)] shadow-sm"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
@@ -541,28 +553,16 @@ export default function ApplicationsPage() {
             </button>
           </div>
 
-          <span className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)]">
-            {isLoading
-              ? "Loading applications..."
-              : `${applications.length} tracked`}
-          </span>
-
-          {!isLoading && followUpCount > 0 ? (
-            <span className="rounded-lg border border-[var(--amber-border)] bg-[var(--amber-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--amber)]">
-              {followUpCount} follow-up{followUpCount === 1 ? "" : "s"} due
-            </span>
-          ) : null}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleSendTestEmail}
+            disabled={isSendingTest}
+          >
+            <MailIcon className="h-3.5 w-3.5" />
+            {isSendingTest ? "Sending..." : "Send reminder test"}
+          </Button>
         </div>
-
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={handleSendTestEmail}
-          disabled={isSendingTest}
-        >
-          <MailIcon className="h-3.5 w-3.5" />
-          {isSendingTest ? "Sending..." : "Send reminder test"}
-        </Button>
       </div>
 
       {/* Filter pills (Table view) */}

@@ -58,7 +58,7 @@ function SidebarContent({
     void getSavedSearches()
       .then((list) => setSavedSearches(list.slice(0, 4)))
       .catch(() => {
-        // Optional sidebar shortcut list.
+        // Optional sidebar shortcuts.
       });
     void getResumeInfo()
       .then(setResumeInfo)
@@ -94,28 +94,27 @@ function SidebarContent({
     : null;
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] p-3">
+    <div className="flex h-full flex-col overflow-y-auto border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] p-4">
       {/* Brand */}
-      <div className="flex items-center justify-between gap-2 px-1.5 pb-3">
+      <div className="flex items-center justify-between gap-2 pb-4">
         <Link
           href="/dashboard"
           onClick={onClose}
           className="flex items-center gap-2.5 text-[var(--text-primary)]"
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-white shadow-sm">
-            <BrandMark className="h-4.5 w-4.5" />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-white shadow-sm">
+            <BrandMark className="h-5 w-5" />
           </span>
-          <div className="min-w-0 leading-tight">
-            <p className="text-sm font-semibold tracking-tight">DevTrack</p>
-            <p className="text-[11px] text-[var(--text-muted)]">Job workspace</p>
-          </div>
+          <span className="font-display text-lg font-extrabold tracking-[-0.03em]">
+            DevTrack<span className="text-[var(--accent)]">.</span>
+          </span>
         </Link>
         {onClose ? (
           <button
             type="button"
             onClick={onClose}
             aria-label="Close navigation menu"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
             <CloseIcon className="h-4 w-4" />
           </button>
@@ -129,24 +128,22 @@ function SidebarContent({
           onClose?.();
           onOpenCommand?.();
         }}
-        className="mb-4 flex w-full items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2.5 py-2 text-xs text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)]"
+        className="mb-5 flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5 text-xs font-medium text-[var(--text-muted)] shadow-[var(--shadow-card)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
       >
         <span className="flex items-center gap-2">
           <SearchIcon className="h-3.5 w-3.5" />
           <span>Quick jump...</span>
         </span>
-        <kbd className="inline-flex items-center gap-0.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-sans text-[10px] font-medium text-[var(--text-muted)]">
+        <kbd className="inline-flex items-center gap-0.5 rounded-md bg-[var(--bg-surface-2)] px-1.5 py-0.5 font-sans text-[10px] font-semibold text-[var(--text-muted)]">
           <CommandIcon className="h-2.5 w-2.5" />K
         </kbd>
       </button>
 
       {/* Workspace nav */}
-      <div className="px-2 pb-1.5">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
-          Workspace
-        </p>
-      </div>
-      <nav className="space-y-0.5" aria-label="Workspace navigation">
+      <p className="px-2.5 pb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+        Workspace
+      </p>
+      <nav className="space-y-1" aria-label="Workspace navigation">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;
@@ -162,9 +159,9 @@ function SidebarContent({
               key={item.href}
               href={item.href}
               onClick={onClose}
-              className={`group flex items-center justify-between rounded-lg px-2.5 py-2 text-sm font-medium transition ${
+              className={`group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
                 isActive
-                  ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                  ? "bg-[var(--cta-bg)] text-[var(--cta-fg)] shadow-sm"
                   : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
               }`}
             >
@@ -180,10 +177,10 @@ function SidebarContent({
               </span>
               {badge !== null ? (
                 <span
-                  className={`rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums ${
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
                     isActive
-                      ? "bg-[var(--accent)]/15 text-[var(--accent)]"
-                      : "bg-[var(--bg-surface-2)] text-[var(--text-muted)]"
+                      ? "bg-[var(--accent)] text-white"
+                      : "bg-[var(--bg-surface)] text-[var(--text-secondary)]"
                   }`}
                 >
                   {badge}
@@ -196,12 +193,10 @@ function SidebarContent({
 
       {/* Saved views */}
       {savedSearches.length > 0 ? (
-        <div className="mt-5">
-          <div className="px-2 pb-1.5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
-              Saved views
-            </p>
-          </div>
+        <div className="mt-6">
+          <p className="px-2.5 pb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+            Saved views
+          </p>
           <div className="space-y-0.5">
             {savedSearches.map((search) => (
               <Link
@@ -212,9 +207,9 @@ function SidebarContent({
                     : "/jobs"
                 }
                 onClick={onClose}
-                className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)] opacity-70" />
+                <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
                 <span className="truncate">{search.name}</span>
               </Link>
             ))}
@@ -222,54 +217,51 @@ function SidebarContent({
         </div>
       ) : null}
 
-      {/* Next Interview spotlight */}
-      <div className="mt-auto pt-4">
+      {/* Next Interview Spotlight (Miro canary yellow card!) */}
+      <div className="mt-auto pt-5">
         <Link
           href="/calendar"
           onClick={onClose}
-          className="block rounded-xl border border-[var(--amber-border)] bg-[var(--amber-soft)] p-3 transition hover:brightness-105"
+          className="block rounded-2xl border border-[var(--amber-border)] bg-[var(--tint-amber)] p-3.5 transition hover:-translate-y-0.5"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--amber)]">
+            <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--amber)]">
               Next interview
             </span>
             {interviewDateLabel ? (
-              <span className="rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--amber)]">
+              <span className="rounded-full bg-[var(--amber-solid)] px-2 py-0.5 text-[10px] font-bold text-[#111111]">
                 {interviewDateLabel}
               </span>
             ) : null}
           </div>
           {interviewApplication ? (
-            <div className="mt-1.5">
-              <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+            <div className="mt-2">
+              <p className="truncate text-sm font-bold text-[var(--text-primary)]">
                 {interviewApplication.company}
               </p>
               <p className="truncate text-xs text-[var(--text-secondary)]">
                 {interviewApplication.title}
               </p>
-              <p className="mt-1.5 text-[11px] font-medium text-[var(--amber)]">
-                All day · Open calendar →
+              <p className="mt-2 text-[11px] font-bold text-[var(--amber)]">
+                All day · View calendar →
               </p>
             </div>
           ) : (
-            <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
-              No interviews scheduled yet. Move an application to Interview to pin it here.
+            <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+              No interviews yet. Move any role to Interview to pin it here.
             </p>
           )}
         </Link>
 
-        {/* Footer: Resume + theme + user */}
-        <div className="mt-3 space-y-2 border-t border-[var(--border-subtle)] pt-3">
+        <div className="mt-3 space-y-2.5 border-t border-[var(--border-subtle)] pt-3">
           <Link
             href="/jobs?profile=1"
             onClick={onClose}
-            className="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            className="flex items-center gap-2 rounded-xl border border-[var(--emerald-border)] bg-[var(--tint-emerald)] px-3 py-2 text-xs font-semibold text-[var(--emerald)] transition hover:opacity-90"
           >
-            <span className="flex min-w-0 items-center gap-2">
-              <FileTextIcon className="h-3.5 w-3.5 text-[var(--emerald)]" />
-              <span className="truncate">
-                {resumeInfo ? resumeInfo.resumeFileName : "Add resume & profile"}
-              </span>
+            <FileTextIcon className="h-3.5 w-3.5" />
+            <span className="truncate">
+              {resumeInfo ? resumeInfo.resumeFileName : "Add resume & profile"}
             </span>
           </Link>
 
@@ -280,13 +272,13 @@ function SidebarContent({
                 onClose?.();
                 onOpenProfile?.();
               }}
-              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1.5 text-left transition hover:bg-[var(--bg-hover)]"
+              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1.5 text-left transition hover:bg-[var(--bg-hover)]"
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[11px] font-semibold text-white">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--cta-bg)] text-xs font-bold text-[var(--cta-fg)]">
                 {user?.initials ?? "D"}
               </span>
               <span className="min-w-0 leading-tight">
-                <span className="block truncate text-xs font-semibold text-[var(--text-primary)]">
+                <span className="block truncate text-xs font-bold text-[var(--text-primary)]">
                   {user?.name ?? "DevTrack user"}
                 </span>
                 <span className="block truncate text-[11px] text-[var(--text-muted)]">
@@ -331,7 +323,7 @@ export function Sidebar({
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 lg:block">
+      <aside className="sticky top-0 hidden h-screen w-[256px] shrink-0 lg:block">
         <SidebarContent
           onOpenCommand={onOpenCommand}
           onOpenProfile={onOpenProfile}

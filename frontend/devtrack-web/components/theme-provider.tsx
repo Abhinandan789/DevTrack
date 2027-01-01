@@ -12,7 +12,7 @@ import {
 
 import { MoonIcon, SunIcon } from "@/components/ui/icons";
 
-export type Theme = "dark" | "light";
+export type Theme = "light" | "dark";
 
 type ThemeContextValue = {
   theme: Theme;
@@ -24,7 +24,7 @@ const STORAGE_KEY = "devtrack-theme";
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("dark");
+  const [theme, setThemeState] = useState<Theme>("light");
 
   useEffect(() => {
     try {
@@ -38,7 +38,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       // Ignore storage access errors.
     }
     const attr = document.documentElement.getAttribute("data-theme");
-    setThemeState(attr === "light" ? "light" : "dark");
+    setThemeState(attr === "dark" ? "dark" : "light");
   }, []);
 
   const setTheme = useCallback((next: Theme) => {
@@ -52,7 +52,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setTheme(theme === "dark" ? "light" : "dark");
+    setTheme(theme === "light" ? "dark" : "light");
   }, [setTheme, theme]);
 
   const value = useMemo(
@@ -86,11 +86,15 @@ export function ThemeToggle({ className = "", showLabel = false }: ThemeTogglePr
       onClick={toggleTheme}
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
       title={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] ${
-        showLabel ? "px-2.5 py-1.5 text-xs font-medium" : "h-8 w-8"
+      className={`inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] ${
+        showLabel ? "h-9 px-3.5 text-xs font-semibold" : "h-9 w-9"
       } ${className}`}
     >
-      {isDark ? <SunIcon className="h-3.5 w-3.5" /> : <MoonIcon className="h-3.5 w-3.5" />}
+      {isDark ? (
+        <SunIcon className="h-4 w-4 text-[var(--amber-solid)]" />
+      ) : (
+        <MoonIcon className="h-4 w-4" />
+      )}
       {showLabel ? <span>{isDark ? "Light" : "Dark"}</span> : null}
     </button>
   );

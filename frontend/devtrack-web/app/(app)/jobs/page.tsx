@@ -914,8 +914,20 @@ function JobsPageContent() {
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="font-display text-3xl font-extrabold tracking-[-0.035em] text-[var(--text-primary)]">
+            Find your next role
+            <span className="text-[var(--blue)]">.</span>
+          </h2>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            Live remote listings from Remote OK, Remotive, Arbeitnow &amp; Adzuna
+          </p>
+        </div>
+      </div>
+
       {/* Compact Search + Filter Bar */}
-      <Card className="space-y-3 p-3.5 sm:p-4">
+      <Card className="space-y-3 rounded-3xl p-4 sm:p-5">
         <form onSubmit={handleSearch} className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
@@ -1174,7 +1186,7 @@ function JobsPageContent() {
                         setIsMobileDetailOpen(true);
                       }
                     }}
-                    className={`cursor-pointer border-l-2 p-3.5 transition ${
+                    className={`cursor-pointer border-l-[3px] p-3.5 transition ${
                       isActive
                         ? "border-l-[var(--accent)] bg-[var(--accent-soft)]"
                         : "border-l-transparent hover:bg-[var(--bg-hover)]"

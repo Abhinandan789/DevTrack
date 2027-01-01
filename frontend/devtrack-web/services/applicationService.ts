@@ -35,33 +35,33 @@ export const applicationStatusOptions: Array<{
     value: 0,
     label: "Applied",
     badgeClassName:
-      "border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)]",
-    barColor: "bg-[var(--text-muted)]",
-    dotColor: "bg-[var(--text-muted)]",
+      "border border-[var(--blue-border)] bg-[var(--blue-soft)] text-[var(--blue)]",
+    barColor: "bg-[var(--blue)]",
+    dotColor: "bg-[var(--blue)]",
   },
   {
     value: 1,
     label: "Interview",
     badgeClassName:
       "border border-[var(--amber-border)] bg-[var(--amber-soft)] text-[var(--amber)]",
-    barColor: "bg-[var(--amber)]",
-    dotColor: "bg-[var(--amber)]",
+    barColor: "bg-[var(--amber-solid)]",
+    dotColor: "bg-[var(--amber-solid)]",
   },
   {
     value: 2,
     label: "Rejected",
     badgeClassName:
       "border border-[var(--rose-border)] bg-[var(--rose-soft)] text-[var(--rose)]",
-    barColor: "bg-[var(--rose)]",
-    dotColor: "bg-[var(--rose)]",
+    barColor: "bg-[var(--rose-solid)]",
+    dotColor: "bg-[var(--rose-solid)]",
   },
   {
     value: 3,
     label: "Offer",
     badgeClassName:
       "border border-[var(--emerald-border)] bg-[var(--emerald-soft)] text-[var(--emerald)]",
-    barColor: "bg-[var(--emerald)]",
-    dotColor: "bg-[var(--emerald)]",
+    barColor: "bg-[var(--emerald-solid)]",
+    dotColor: "bg-[var(--emerald-solid)]",
   },
 ];
 

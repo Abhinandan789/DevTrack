@@ -17,12 +17,12 @@ import {
 } from "@/components/ui/icons";
 import { useAuth } from "@/hooks/useAuth";
 
-const titles: Record<string, { title: string; subtitle: string }> = {
-  "/dashboard": { title: "Overview", subtitle: "Pipeline health & daily momentum" },
-  "/jobs": { title: "Discover Jobs", subtitle: "Split-pane triage across live feeds" },
-  "/saved": { title: "Saved Jobs", subtitle: "Your active shortlist" },
-  "/applications": { title: "Applications", subtitle: "Table, board & interview drawer" },
-  "/calendar": { title: "Calendar", subtitle: "Timezone-safe interview schedule" },
+const titles: Record<string, { title: string; dot: string }> = {
+  "/dashboard": { title: "Overview", dot: "var(--accent)" },
+  "/jobs": { title: "Discover Jobs", dot: "var(--blue)" },
+  "/saved": { title: "Saved Jobs", dot: "var(--accent)" },
+  "/applications": { title: "Applications", dot: "var(--emerald-solid)" },
+  "/calendar": { title: "Calendar", dot: "var(--amber-solid)" },
 };
 
 type NavbarProps = {
@@ -109,26 +109,26 @@ export function ProfileModal({
       <div
         role="dialog"
         aria-modal="true"
-        className="relative z-[201] w-full max-w-lg animate-[fade-up_160ms_ease] rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] p-6 shadow-[var(--shadow-elevated)]"
+        className="relative z-[201] w-full max-w-lg animate-[fade-up_160ms_ease] rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] p-6 shadow-[var(--shadow-elevated)]"
       >
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+          className="absolute right-4 top-4 rounded-full p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           aria-label="Close profile modal"
         >
           <CloseIcon className="h-4 w-4" />
         </button>
 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent)] text-xl font-semibold text-white">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent)] font-display text-2xl font-extrabold text-white">
             {initials}
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--accent)]">
               Account
             </p>
-            <h2 className="mt-0.5 truncate text-xl font-semibold text-[var(--text-primary)]">
+            <h2 className="font-display mt-0.5 truncate text-2xl font-extrabold tracking-[-0.03em] text-[var(--text-primary)]">
               {name}
             </h2>
             <p className="truncate text-sm text-[var(--text-secondary)]">{email}</p>
@@ -136,19 +136,19 @@ export function ProfileModal({
         </div>
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+          <div className="rounded-2xl bg-[var(--bg-surface-2)] p-4">
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-muted)]">
               Primary email
             </p>
-            <p className="mt-1.5 truncate text-sm font-medium text-[var(--text-primary)]">
+            <p className="mt-1 truncate text-sm font-semibold text-[var(--text-primary)]">
               {email}
             </p>
           </div>
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+          <div className="rounded-2xl bg-[var(--bg-surface-2)] p-4">
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-muted)]">
               Member since
             </p>
-            <p className="mt-1.5 text-sm font-medium text-[var(--text-primary)]">
+            <p className="mt-1 text-sm font-semibold text-[var(--text-primary)]">
               {memberSince}
             </p>
           </div>
@@ -158,7 +158,7 @@ export function ProfileModal({
           <Link
             href="/jobs?profile=1"
             onClick={onClose}
-            className="inline-flex items-center gap-2 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-medium text-[var(--accent)] transition hover:opacity-90"
+            className="inline-flex items-center gap-2 rounded-full bg-[var(--cta-bg)] px-4 py-2 text-xs font-semibold text-[var(--cta-fg)] transition hover:bg-[var(--cta-hover)]"
           >
             <EditIcon className="h-3.5 w-3.5" />
             Edit quick-apply profile
@@ -168,7 +168,7 @@ export function ProfileModal({
             <button
               type="button"
               onClick={onLogout}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--rose-border)] bg-[var(--rose-soft)] px-3.5 py-2 text-xs font-medium text-[var(--rose)] transition hover:opacity-90"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--rose-border)] bg-[var(--rose-soft)] px-4 py-2 text-xs font-semibold text-[var(--rose)] transition hover:opacity-90"
             >
               <LogOutIcon className="h-3.5 w-3.5" />
               Logout
@@ -202,16 +202,16 @@ function NavbarSearchForm() {
   return (
     <form
       onSubmit={handleSearchSubmit}
-      className="flex w-full max-w-md items-center gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-3 py-1.5 text-sm transition focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)]"
+      className="flex w-full max-w-md items-center gap-2.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-4 py-2 text-sm transition focus-within:border-[var(--accent)] focus-within:bg-[var(--bg-surface)] focus-within:ring-4 focus-within:ring-[var(--accent-soft)]"
     >
-      <SearchIcon className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+      <SearchIcon className="h-4 w-4 text-[var(--text-muted)]" />
       <input
         type="search"
         value={searchQuery}
         onChange={(event) => setSearchQuery(event.target.value)}
         placeholder="Search jobs, companies..."
         aria-label="Search jobs"
-        className="w-full bg-transparent text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none sm:text-sm"
+        className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
       />
     </form>
   );
@@ -225,35 +225,31 @@ export function Navbar({
 }: NavbarProps) {
   const { user: currentUser, getUser, logout } = useAuth();
   const pathname = usePathname();
-  const meta = titles[pathname] ?? { title: "DevTrack", subtitle: "Job workspace" };
+  const meta = titles[pathname] ?? { title: "DevTrack", dot: "var(--accent)" };
   const user = getUser();
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 px-3 py-2.5 backdrop-blur-md sm:px-5 lg:px-6">
+      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 px-4 py-3 backdrop-blur-md sm:px-6">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={onMenuToggle}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] lg:hidden"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] lg:hidden"
               aria-label="Open navigation"
             >
               <MenuIcon className="h-4 w-4" />
             </button>
 
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-white lg:hidden">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-white lg:hidden">
               <BrandMark className="h-4 w-4" />
             </span>
 
-            <div className="min-w-0">
-              <h1 className="truncate text-sm font-semibold text-[var(--text-primary)] sm:text-base">
-                {meta.title}
-              </h1>
-              <p className="hidden truncate text-[11px] text-[var(--text-muted)] sm:block">
-                {meta.subtitle}
-              </p>
-            </div>
+            <h1 className="font-display truncate text-lg font-extrabold tracking-[-0.03em] text-[var(--text-primary)] sm:text-xl">
+              {meta.title}
+              <span style={{ color: meta.dot }}>.</span>
+            </h1>
           </div>
 
           <div className="hidden flex-1 items-center justify-center px-4 md:flex">
@@ -267,9 +263,9 @@ export function Navbar({
               type="button"
               onClick={onOpenCommand}
               aria-label="Open command palette"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2 text-xs text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] lg:hidden"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] lg:hidden"
             >
-              <SearchIcon className="h-3.5 w-3.5" />
+              <SearchIcon className="h-4 w-4" />
             </button>
 
             <ThemeToggle className="hidden sm:inline-flex" />
@@ -277,9 +273,9 @@ export function Navbar({
             <button
               type="button"
               onClick={onOpenCommand}
-              className="hidden h-8 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2.5 text-xs text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] xl:inline-flex"
+              className="hidden h-9 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] xl:inline-flex"
             >
-              <CommandIcon className="h-3 w-3" />
+              <CommandIcon className="h-3.5 w-3.5" />
               <span>K</span>
             </button>
 
@@ -287,9 +283,9 @@ export function Navbar({
               type="button"
               onClick={() => setIsProfileOpen(true)}
               aria-label="Open profile menu"
-              className="flex h-8 items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] pl-1 pr-2.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
+              className="flex h-9 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-1 pr-3 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
             >
-              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--accent)] text-[10px] font-semibold text-white">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--accent)] text-[11px] font-bold text-white">
                 {user?.initials ?? "D"}
               </span>
               <span className="hidden max-w-[110px] truncate sm:inline">
@@ -299,8 +295,8 @@ export function Navbar({
           </div>
         </div>
 
-        {/* Mobile visible search bar (matches Figma mobile frame 05) */}
-        <div className="mt-2 md:hidden">
+        {/* Mobile visible search bar */}
+        <div className="mt-2.5 md:hidden">
           <Suspense fallback={null}>
             <NavbarSearchForm />
           </Suspense>

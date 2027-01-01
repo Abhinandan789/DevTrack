@@ -20,11 +20,13 @@ export function EmptyState({
   ctaLabel,
 }: EmptyStateProps) {
   return (
-    <Card className="flex min-h-[280px] flex-col items-center justify-center text-center">
-      <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]">
+    <Card className="flex min-h-[280px] flex-col items-center justify-center rounded-3xl text-center">
+      <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--accent-border)] bg-[var(--tint-coral)] text-[var(--accent)]">
         {icon}
       </div>
-      <h3 className="mt-4 text-base font-semibold text-[var(--text-primary)]">{title}</h3>
+      <h3 className="font-display mt-4 text-xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+        {title}
+      </h3>
       <p className="mt-1.5 max-w-sm text-sm text-[var(--text-secondary)]">{description}</p>
       {ctaHref && ctaLabel ? (
         <Link href={ctaHref} className="mt-5">
