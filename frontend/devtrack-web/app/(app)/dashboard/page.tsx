@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { useApplications } from "@/components/applications-provider";
@@ -8,6 +9,7 @@ import { UpcomingActions } from "@/components/dashboard/UpcomingActions";
 import { Card } from "@/components/ui/card";
 import { getApplicationStatusMeta } from "@/services/applicationService";
 import { getSavedJobs, type SavedJob } from "@/services/jobService";
+import { compareDateOnly, formatDateOnly, parseDateOnly } from "@/utils/date";
 
 const statStyles = [
   {
@@ -46,11 +48,7 @@ function formatAppliedAt(appliedAt: string) {
 }
 
 function formatInterviewDate(interviewDate: string) {
-  return new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(interviewDate));
+  return formatDateOnly(interviewDate);
 }
 
 function startOfDay(date: Date) {
@@ -109,6 +107,8 @@ function buildStatusBreakdownSkeleton() {
 export default function DashboardPage() {
   const {
     applications,
+    appliedJobIds,
+    applicationsByJobId,
     isLoading: isApplicationsLoading,
     error: applicationsError,
   } = useApplications();
@@ -213,12 +213,8 @@ export default function DashboardPage() {
   const upcomingInterviews = useMemo(
     () =>
       applications
-        .filter((item) => item.status === 1 && item.interviewDate)
-        .sort(
-          (left, right) =>
-            new Date(left.interviewDate ?? 0).getTime() -
-            new Date(right.interviewDate ?? 0).getTime(),
-        )
+        .filter((item) => item.status === 1 && parseDateOnly(item.interviewDate))
+        .sort((left, right) => compareDateOnly(left.interviewDate, right.interviewDate))
         .slice(0, 3),
     [applications],
   );
@@ -229,9 +225,10 @@ export default function DashboardPage() {
     return new Set(
       applications
         .filter((item) => item.status === 1 && item.interviewDate)
-        .map((item) => new Date(item.interviewDate as string))
+        .map((item) => parseDateOnly(item.interviewDate))
         .filter(
-          (date) =>
+          (date): date is Date =>
+            date !== null &&
             date.getFullYear() === today.getFullYear() &&
             date.getMonth() === today.getMonth(),
         )
@@ -483,6 +480,7 @@ export default function DashboardPage() {
           <UpcomingActions
             applications={applications}
             savedJobs={savedJobs}
+            appliedJobIds={appliedJobIds}
             isLoading={isLoading}
           />
 
@@ -506,20 +504,40 @@ export default function DashboardPage() {
               {isLoading ? (
                 <DashboardListSkeleton count={3} />
               ) : savedJobs.slice(0, 3).length > 0 ? (
-                savedJobs.slice(0, 3).map((job) => (
-                  <div
-                    key={job.id}
-                    className="flex items-center justify-between rounded-2xl bg-slate-50/80 px-3 py-3"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">
-                        {job.company}
-                      </p>
-                      <p className="text-xs text-slate-400">{job.title}</p>
+                savedJobs.slice(0, 3).map((job) => {
+                  const application = applicationsByJobId.get(job.jobId);
+                  const statusMeta = application
+                    ? getApplicationStatusMeta(application.status)
+                    : null;
+
+                  return (
+                    <div
+                      key={job.id}
+                      className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50/80 px-3 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-900">
+                          {job.company}
+                        </p>
+                        <p className="truncate text-xs text-slate-400">{job.title}</p>
+                      </div>
+                      {statusMeta ? (
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${statusMeta.badgeClassName}`}
+                        >
+                          {statusMeta.label}
+                        </span>
+                      ) : (
+                        <Link
+                          href="/saved"
+                          className="shrink-0 text-xs font-medium text-blue-600 transition hover:text-blue-700 hover:underline"
+                        >
+                          Apply
+                        </Link>
+                      )}
                     </div>
-                    <span className="text-xs font-medium text-blue-600">Apply</span>
-                  </div>
-                ))
+                  );
+                })
               ) : (
                 <div className="flex min-h-[96px] items-center justify-center rounded-2xl bg-slate-50/80 px-4 py-10 text-center text-sm text-slate-500">
                   No saved jobs yet

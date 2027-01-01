@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   downloadResume,
+  getResumeInfo,
   MAX_RESUME_BYTES,
   uploadResume,
   validateResumeFile,
@@ -53,6 +54,30 @@ describe("resumeService", () => {
     expect(init.credentials).toBe("include");
     expect(init.body).toBeInstanceOf(FormData);
     expect((init.headers as Headers).has("Content-Type")).toBe(false);
+  });
+
+  it("returns null from getResumeInfo on 404 and rethrows other errors", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ success: false, message: "No resume on file.", data: null }),
+          { status: 404 },
+        ),
+      ),
+    );
+    await expect(getResumeInfo()).resolves.toBeNull();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ success: false, message: "Server error", data: null }),
+          { status: 500 },
+        ),
+      ),
+    );
+    await expect(getResumeInfo()).rejects.toThrow("Server error");
   });
 
   it("propagates 401 session expiration on downloadResume", async () => {

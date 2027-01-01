@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiClient, type ApiResponse } from "@/utils/apiClient";
+import { apiClient, ApiError, type ApiResponse } from "@/utils/apiClient";
 
 const API_BASE = "http://localhost:5165/api/v1";
 
@@ -100,6 +100,28 @@ describe("apiClient", () => {
     await expect(apiClient.getBlob("/profile/resume")).rejects.toThrow(
       "Your session expired. Please log in again.",
     );
+  });
+
+  it("preserves server message on 401 when skipAuthRedirect is true", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({ success: false, message: "Invalid credentials." }),
+          { status: 401 },
+        ),
+      ),
+    );
+
+    await expect(
+      apiClient.post("/auth/login", { email: "a@b.com", password: "wrong" }, { skipAuthRedirect: true }),
+    ).rejects.toSatisfy((error: unknown) => {
+      return (
+        error instanceof ApiError &&
+        error.status === 401 &&
+        error.message === "Invalid credentials."
+      );
+    });
   });
 
   it("returns a Blob from getBlob on success", async () => {

@@ -1,5 +1,8 @@
+using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using DevTrack.Application.DTOs.Jobs;
 using DevTrack.Application.Interfaces;
 
@@ -105,6 +108,23 @@ public class RemoteOkApiProvider : IJobProvider
                value.Contains(keyword, StringComparison.OrdinalIgnoreCase);
     }
 
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    private static readonly Dictionary<char, byte> Cp1252Extras = new()
+    {
+        ['€'] = 0x80, ['‚'] = 0x82, ['ƒ'] = 0x83, ['„'] = 0x84, ['…'] = 0x85,
+        ['†'] = 0x86, ['‡'] = 0x87, ['ˆ'] = 0x88, ['‰'] = 0x89, ['Š'] = 0x8A,
+        ['‹'] = 0x8B, ['Œ'] = 0x8C, ['Ž'] = 0x8E, ['‘'] = 0x91, ['’'] = 0x92,
+        ['“'] = 0x93, ['”'] = 0x94, ['•'] = 0x95, ['–'] = 0x96, ['—'] = 0x97,
+        ['˜'] = 0x98, ['™'] = 0x99, ['š'] = 0x9A, ['›'] = 0x9B, ['œ'] = 0x9C,
+        ['ž'] = 0x9E, ['Ÿ'] = 0x9F
+    };
+
+    // Contiguous high-byte / Windows-1252 punctuation runs where UTF-8 mojibake occurs.
+    private static readonly Regex MojibakeRunPattern = new(
+        @"[\u0080-\u00FF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]{2,}",
+        RegexOptions.Compiled);
+
     private static JobResponse MapToJobResponse(RemoteOkJob job)
     {
         var epoch = job.Epoch > 0 ? DateTimeOffset.FromUnixTimeSeconds(job.Epoch).UtcDateTime : (DateTime?)null;
@@ -112,16 +132,68 @@ public class RemoteOkApiProvider : IJobProvider
         return new JobResponse
         {
             Id = RemoteJobsApiProvider.CreateDeterministicGuid($"{SourceName}:{job.Id}"),
-            Title = job.Position ?? string.Empty,
-            Company = job.Company ?? string.Empty,
-            Location = string.IsNullOrWhiteSpace(job.Location) ? "Remote" : job.Location,
+            Title = CleanText(job.Position),
+            Company = CleanText(job.Company),
+            Location = string.IsNullOrWhiteSpace(job.Location) ? "Remote" : CleanText(job.Location),
             Url = job.Url ?? job.ApplyUrl ?? string.Empty,
             Source = SourceName,
             Tags = job.Tags ?? new List<string>(),
             PostedDate = epoch,
-            Description = job.Description ?? string.Empty,
+            Description = CleanText(job.Description),
             Category = job.Tags?.FirstOrDefault() ?? string.Empty
         };
+    }
+
+    /// <summary>
+    /// Decodes HTML entities and repairs UTF-8-as-Windows-1252 mojibake occasionally
+    /// returned by the Remote OK API (e.g. "worldâ€™s" -> "world’s", "&amp;" -> "&").
+    /// </summary>
+    internal static string CleanText(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
+        var decoded = WebUtility.HtmlDecode(value);
+        var repaired = RepairMojibake(decoded);
+        return repaired.Replace('\u00A0', ' ');
+    }
+
+    private static string RepairMojibake(string input)
+    {
+        return MojibakeRunPattern.Replace(input, match =>
+        {
+            var run = match.Value;
+            var bytes = new byte[run.Length];
+
+            for (var i = 0; i < run.Length; i++)
+            {
+                var ch = run[i];
+                if (ch <= 0xFF)
+                {
+                    bytes[i] = (byte)ch;
+                }
+                else if (Cp1252Extras.TryGetValue(ch, out var mapped))
+                {
+                    bytes[i] = mapped;
+                }
+                else
+                {
+                    return run;
+                }
+            }
+
+            try
+            {
+                var decoded = StrictUtf8.GetString(bytes);
+                return decoded.Length < run.Length ? decoded : run;
+            }
+            catch (DecoderFallbackException)
+            {
+                return run;
+            }
+        });
     }
 
     private sealed class RemoteOkJob

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useMemo } from "react";
 
 import { useApplications } from "@/components/applications-provider";
+import { compareDateOnly, formatDateOnly, parseDateOnly } from "@/utils/date";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard" },
@@ -29,26 +30,19 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
 
     return (
       applications
-        .filter(
-          (item) =>
-            item.status === 1 &&
-            item.interviewDate &&
-            new Date(item.interviewDate).getTime() >= startOfToday.getTime(),
-        )
-        .sort(
-          (left, right) =>
-            new Date(left.interviewDate ?? 0).getTime() -
-            new Date(right.interviewDate ?? 0).getTime(),
-        )[0] ?? null
+        .filter((item) => {
+          if (item.status !== 1) {
+            return false;
+          }
+          const date = parseDateOnly(item.interviewDate);
+          return date !== null && date.getTime() >= startOfToday.getTime();
+        })
+        .sort((left, right) => compareDateOnly(left.interviewDate, right.interviewDate))[0] ?? null
     );
   }, [applications]);
 
   const interviewDateLabel = interviewApplication?.interviewDate
-    ? new Intl.DateTimeFormat("en", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      }).format(new Date(interviewApplication.interviewDate))
+    ? formatDateOnly(interviewApplication.interviewDate)
     : null;
 
   return (

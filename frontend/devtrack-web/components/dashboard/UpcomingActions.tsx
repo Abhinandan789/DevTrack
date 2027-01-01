@@ -3,6 +3,7 @@
 import { Card } from "@/components/ui/card";
 import type { Application } from "@/services/applicationService";
 import type { SavedJob } from "@/services/jobService";
+import { compareDateOnly, formatDateOnly, parseDateOnly } from "@/utils/date";
 
 type UpcomingAction = {
   id: string;
@@ -15,6 +16,7 @@ type UpcomingAction = {
 type UpcomingActionsProps = {
   applications: Application[];
   savedJobs: SavedJob[];
+  appliedJobIds: Set<string>;
   isLoading?: boolean;
 };
 
@@ -25,22 +27,21 @@ function formatDateLabel(value: string) {
   }).format(new Date(value));
 }
 
-function buildActions(applications: Application[], savedJobs: SavedJob[]) {
-  const appliedJobIds = new Set(applications.map((item) => item.jobId));
+function buildActions(
+  applications: Application[],
+  savedJobs: SavedJob[],
+  appliedJobIds: Set<string>,
+) {
 
   const interviewActions: UpcomingAction[] = applications
-    .filter((item) => item.status === 1 && item.interviewDate)
-    .sort(
-      (left, right) =>
-        new Date(left.interviewDate ?? 0).getTime() -
-        new Date(right.interviewDate ?? 0).getTime(),
-    )
+    .filter((item) => item.status === 1 && parseDateOnly(item.interviewDate))
+    .sort((left, right) => compareDateOnly(left.interviewDate, right.interviewDate))
     .slice(0, 2)
     .map((item) => ({
       id: `interview-${item.id}`,
       icon: "I",
       title: `Prepare for ${item.company}`,
-      subtitle: `Interview on ${formatDateLabel(item.interviewDate as string)} · ${item.title}`,
+      subtitle: `Interview on ${formatDateOnly(item.interviewDate, { month: "short", day: "numeric" })} · ${item.title}`,
       accentClassName: "bg-blue-50 text-blue-700",
     }));
 
@@ -76,9 +77,10 @@ function UpcomingActionSkeleton() {
 export function UpcomingActions({
   applications,
   savedJobs,
+  appliedJobIds,
   isLoading = false,
 }: UpcomingActionsProps) {
-  const actions = buildActions(applications, savedJobs);
+  const actions = buildActions(applications, savedJobs, appliedJobIds);
 
   return (
     <Card>

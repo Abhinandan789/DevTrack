@@ -122,6 +122,32 @@ public class RemoteOkApiProviderTests
         Assert.Equal(firstRun.Count, firstRun.Select(j => j.Id).Distinct().Count());
     }
 
+    [Fact]
+    public async Task SearchJobsAsync_DecodesHtmlEntitiesAndRepairsMojibake()
+    {
+        const string dirtyJson = """
+            [
+              {
+                "id": "dirty-1",
+                "company": "Zoom &amp; Co",
+                "position": "Head of Product &amp; Technology",
+                "location": "Remote",
+                "description": "world\u00E2\u20AC\u2122s best team \u00E2\u20AC\u201D 2\u00E2\u20AC\u201C3 Years\u00C2\u00A0exp \u00E2\u20AC\u0153hi\u00E2\u20AC\u009D \uD83D\uDE80 Caf\u00E9",
+                "tags": ["tech"],
+                "url": "https://example.com/roles/dirty",
+                "epoch": 1786360000
+              }
+            ]
+            """;
+
+        var provider = BuildProvider(json: dirtyJson);
+        var job = Assert.Single(await provider.SearchJobsAsync(new JobSearchRequest { Keyword = "", Page = "1" }));
+
+        Assert.Equal("Zoom & Co", job.Company);
+        Assert.Equal("Head of Product & Technology", job.Title);
+        Assert.Equal("world\u2019s best team \u2014 2\u20133 Years exp \u201Chi\u201D \uD83D\uDE80 Caf\u00E9", job.Description);
+    }
+
     private sealed class FakeHttpMessageHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, HttpResponseMessage> _responder;

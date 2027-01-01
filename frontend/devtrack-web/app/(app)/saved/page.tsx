@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useApplications } from "@/components/applications-provider";
 import { useAuth } from "@/hooks/useAuth";
@@ -48,18 +48,13 @@ function formatSavedAt(savedAt: string) {
 export default function SavedPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const { applications, setApplications } = useApplications();
+  const { appliedJobIds: appliedSet, setApplications } = useApplications();
   const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
   const [profile, setProfile] = useState<JobSeekerProfile>(() => loadProfile(user?.id));
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [pendingIds, setPendingIds] = useState<string[]>([]);
   const [applyingIds, setApplyingIds] = useState<string[]>([]);
-
-  const appliedSet = useMemo(
-    () => new Set(applications.map((item) => item.jobId)),
-    [applications],
-  );
 
   async function loadSavedJobs() {
     setError("");

@@ -1,4 +1,4 @@
-import { apiClient, type ApiResponse } from "@/utils/apiClient";
+import { apiClient, ApiError, type ApiResponse } from "@/utils/apiClient";
 
 export type ResumeInfo = {
   resumeFileName: string;
@@ -44,13 +44,21 @@ export function validateResumeFile(file: File): string | null {
 }
 
 export async function getResumeInfo() {
-  const response = await apiClient.get<ApiResponse<ResumeInfo>>("/profile/resume/info");
+  try {
+    const response = await apiClient.get<ApiResponse<ResumeInfo>>("/profile/resume/info");
 
-  if (!response.success) {
-    return null;
+    if (!response.success) {
+      return null;
+    }
+
+    return response.data;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      return null;
+    }
+
+    throw error;
   }
-
-  return response.data;
 }
 
 export async function uploadResume(file: File) {

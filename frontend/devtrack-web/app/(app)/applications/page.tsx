@@ -23,6 +23,7 @@ import {
 } from "@/services/profileService";
 import { sendTestEmail } from "@/services/notificationService";
 import { downloadResume, getResumeInfo, type ResumeInfo } from "@/services/resumeService";
+import { formatDateOnly, toDateOnlyInput } from "@/utils/date";
 
 const pageSize = 4;
 const followUpAfterDays = 7;
@@ -36,24 +37,11 @@ function formatAppliedAt(appliedAt: string) {
 }
 
 function formatInterviewDate(interviewDate: string) {
-  return new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(interviewDate));
+  return formatDateOnly(interviewDate);
 }
 
 function toDateInputValue(value?: string | null) {
-  if (!value) {
-    return "";
-  }
-
-  const date = new Date(value);
-  const year = date.getFullYear();
-  const month = `${date.getMonth() + 1}`.padStart(2, "0");
-  const day = `${date.getDate()}`.padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
+  return toDateOnlyInput(value);
 }
 
 function daysSince(dateValue: string) {

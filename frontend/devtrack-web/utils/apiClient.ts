@@ -1,3 +1,13 @@
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 export type ApiResponse<T> = {
   success: boolean;
   message: string;
@@ -10,6 +20,7 @@ type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
 type RequestOptions = {
   body?: unknown;
   headers?: HeadersInit;
+  skipAuthRedirect?: boolean;
 };
 
 function getBaseUrl() {
@@ -84,7 +95,7 @@ async function request<T>(
   const data = await parseResponseBody(response);
 
   if (!response.ok) {
-    if (response.status === 401) {
+    if (response.status === 401 && !options.skipAuthRedirect) {
       handleUnauthorized();
     }
 
@@ -93,7 +104,7 @@ async function request<T>(
         ? String(data.message)
         : `Request failed with status ${response.status}`;
 
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
 
   return data as T;
@@ -106,7 +117,7 @@ async function requestBlob(
   const response = await performFetch("GET", path, options);
 
   if (!response.ok) {
-    if (response.status === 401) {
+    if (response.status === 401 && !options.skipAuthRedirect) {
       handleUnauthorized();
     }
 
@@ -116,7 +127,7 @@ async function requestBlob(
         ? String(data.message)
         : `Download failed with status ${response.status}`;
 
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
 
   return response.blob();

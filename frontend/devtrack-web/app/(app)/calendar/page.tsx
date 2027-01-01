@@ -10,6 +10,12 @@ import {
   getApplicationStatusMeta,
   type Application,
 } from "@/services/applicationService";
+import {
+  compareDateOnly,
+  formatDateOnly,
+  parseDateOnly,
+  toIcsDateValue,
+} from "@/utils/date";
 
 const weekdayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const monthNames = [
@@ -37,22 +43,6 @@ function isSameDay(left: Date, right: Date) {
   );
 }
 
-function formatInterviewTime(value?: string | null) {
-  if (!value) {
-    return "All day";
-  }
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return "All day";
-  }
-
-  return new Intl.DateTimeFormat("en", {
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
-}
-
 function escapeIcs(value: string) {
   return value
     .replace(/\\/g, "\\\\")
@@ -63,13 +53,12 @@ function escapeIcs(value: string) {
 
 function buildIcs(applications: Application[]) {
   const interviews = applications.filter(
-    (item) => item.status === 1 && item.interviewDate,
+    (item) => item.status === 1 && toIcsDateValue(item.interviewDate),
   );
 
   const events = interviews
     .map((item) => {
-      const date = new Date(item.interviewDate as string);
-      const stamp = date.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+      const dateValue = toIcsDateValue(item.interviewDate) as string;
       const today = new Date()
         .toISOString()
         .replace(/[-:]/g, "")
@@ -79,7 +68,7 @@ function buildIcs(applications: Application[]) {
         "BEGIN:VEVENT",
         `UID:${item.id}@devtrack`,
         `DTSTAMP:${today}`,
-        `DTSTART:${stamp}`,
+        `DTSTART;VALUE=DATE:${dateValue}`,
         `SUMMARY:${escapeIcs(`Interview - ${item.company}`)}`,
         `DESCRIPTION:${escapeIcs(`${item.title} interview at ${item.company}`)}`,
         "END:VEVENT",
@@ -118,12 +107,8 @@ export default function CalendarPage() {
   const interviews = useMemo(
     () =>
       applications
-        .filter((item) => item.status === 1 && item.interviewDate)
-        .sort(
-          (left, right) =>
-            new Date(left.interviewDate ?? 0).getTime() -
-            new Date(right.interviewDate ?? 0).getTime(),
-        ),
+        .filter((item) => item.status === 1 && parseDateOnly(item.interviewDate))
+        .sort((left, right) => compareDateOnly(left.interviewDate, right.interviewDate)),
     [applications],
   );
 
@@ -131,7 +116,10 @@ export default function CalendarPage() {
     const map = new Map<string, Application[]>();
 
     for (const interview of interviews) {
-      const date = startOfDay(new Date(interview.interviewDate as string));
+      const date = parseDateOnly(interview.interviewDate);
+      if (!date) {
+        continue;
+      }
       const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
       const bucket = map.get(key) ?? [];
       bucket.push(interview);
@@ -169,8 +157,8 @@ export default function CalendarPage() {
     () =>
       interviews
         .filter((item) => {
-          const date = startOfDay(new Date(item.interviewDate as string));
-          return date.getTime() >= startOfDay(new Date()).getTime();
+          const date = parseDateOnly(item.interviewDate);
+          return date !== null && date.getTime() >= startOfDay(new Date()).getTime();
         })
         .slice(0, 6),
     [interviews],
@@ -350,7 +338,7 @@ export default function CalendarPage() {
                           {interview.title}
                         </p>
                         <p className="mt-2 text-xs font-medium text-blue-600">
-                          {formatInterviewTime(interview.interviewDate)}
+                          All day
                         </p>
                       </div>
                     );
@@ -382,10 +370,10 @@ export default function CalendarPage() {
                         <p className="text-xs text-slate-400">{interview.title}</p>
                       </div>
                       <span className="text-xs font-medium text-blue-600">
-                        {new Intl.DateTimeFormat("en", {
+                        {formatDateOnly(interview.interviewDate, {
                           month: "short",
                           day: "numeric",
-                        }).format(new Date(interview.interviewDate as string))}
+                        })}
                       </span>
                     </div>
                   ))
