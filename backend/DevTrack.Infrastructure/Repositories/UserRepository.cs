@@ -55,7 +55,11 @@ public class UserRepository : IUserRepository
 
     public async Task UpsertJobAsync(Job job, CancellationToken cancellationToken)
     {
-        var existingJob = await _context.Jobs.FirstOrDefaultAsync(j => j.Id == job.Id, cancellationToken);
+        // Match by Id first, then (Source, Url) so legacy MD5-derived rows are reused
+        // instead of creating duplicate logical jobs after the SHA-256 ID switch.
+        var existingJob = await _context.Jobs.FirstOrDefaultAsync(
+            j => j.Id == job.Id || (!string.IsNullOrWhiteSpace(job.Url) && j.Source == job.Source && j.Url == job.Url),
+            cancellationToken);
 
         if (existingJob is null)
         {
@@ -63,6 +67,7 @@ public class UserRepository : IUserRepository
         }
         else
         {
+            job.Id = existingJob.Id;
             existingJob.Title = job.Title;
             existingJob.Company = job.Company;
             existingJob.Location = job.Location;

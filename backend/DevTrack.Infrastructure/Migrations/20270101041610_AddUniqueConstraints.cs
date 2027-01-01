@@ -22,11 +22,21 @@ namespace DevTrack.Infrastructure.Migrations
                 """);
 
             migrationBuilder.Sql("""
-                DELETE FROM "Applications" a
-                USING "Applications" b
-                WHERE a."UserId" = b."UserId"
-                  AND a."JobId" = b."JobId"
-                  AND (a."AppliedAt" > b."AppliedAt" OR (a."AppliedAt" = b."AppliedAt" AND a."Id" > b."Id"));
+                WITH ranked AS (
+                    SELECT "Id",
+                           ROW_NUMBER() OVER (
+                               PARTITION BY "UserId", "JobId"
+                               ORDER BY
+                                   CASE WHEN "Status" = 'Applied' THEN 1 ELSE 0 END ASC,
+                                   CASE WHEN "InterviewDate" IS NOT NULL THEN 0 ELSE 1 END ASC,
+                                   CASE WHEN "Notes" IS NOT NULL AND BTRIM("Notes") <> '' THEN 0 ELSE 1 END ASC,
+                                   "AppliedAt" DESC,
+                                   "Id" DESC
+                           ) AS rn
+                    FROM "Applications"
+                )
+                DELETE FROM "Applications"
+                WHERE "Id" IN (SELECT "Id" FROM ranked WHERE rn > 1);
                 """);
 
             migrationBuilder.DropIndex(

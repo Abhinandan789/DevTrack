@@ -10,6 +10,9 @@ namespace DevTrack.API.Controllers.Auth;
 [EnableRateLimiting("auth")]
 [ApiController]
 [Route("api/v1/auth")]
+/// <summary>
+/// Endpoints for user registration, login, logout, and current-user lookup.
+/// </summary>
 public class AuthController : ApiControllerBase
 {
     private readonly IAuthService _authService;

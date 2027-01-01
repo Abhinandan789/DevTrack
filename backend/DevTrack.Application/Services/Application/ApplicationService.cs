@@ -5,6 +5,9 @@ using DevTrack.Domain.Enums;
 
 namespace DevTrack.Application.Services.Application;
 
+/// <summary>
+/// Manages creating, retrieving, updating, and deleting job applications.
+/// </summary>
 public class ApplicationService : IApplicationService
 {
     private readonly IApplicationRepository _applicationRepository;
@@ -35,9 +38,11 @@ public class ApplicationService : IApplicationService
             throw new ArgumentException("Job ID cannot be empty.", nameof(request.JobId));
         }
 
+        var jobId = await EnsureJobExistsAsync(request, cancellationToken);
+
         var existingApplication = await _applicationRepository.GetByUserIdAndJobIdAsync(
             userId,
-            request.JobId,
+            jobId,
             cancellationToken);
 
         if (existingApplication is not null)
@@ -45,14 +50,12 @@ public class ApplicationService : IApplicationService
             throw new InvalidOperationException("You have already applied for this job.");
         }
 
-        await EnsureJobExistsAsync(request, cancellationToken);
-
         var now = DateTime.UtcNow;
         var applicationEntity = new DevTrack.Domain.Entities.Application
         {
             Id = Guid.NewGuid(),
             UserId = userId,
-            JobId = request.JobId,
+            JobId = jobId,
             Notes = request.Notes,
             AppliedAt = now,
             UpdatedAt = now,
@@ -197,14 +200,14 @@ public class ApplicationService : IApplicationService
         };
     }
 
-    private async Task EnsureJobExistsAsync(CreateApplicationRequest request, CancellationToken cancellationToken)
+    private async Task<Guid> EnsureJobExistsAsync(CreateApplicationRequest request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Title) ||
             string.IsNullOrWhiteSpace(request.Company) ||
             string.IsNullOrWhiteSpace(request.Location) ||
             string.IsNullOrWhiteSpace(request.Url))
         {
-            return;
+            return request.JobId;
         }
 
         var job = new Job
@@ -220,6 +223,7 @@ public class ApplicationService : IApplicationService
         };
 
         await _userRepository.UpsertJobAsync(job, cancellationToken);
+        return job.Id;
     }
 
     private static DateTime? NormalizeInterviewDate(DateTime? interviewDate)

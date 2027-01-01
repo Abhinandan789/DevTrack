@@ -9,6 +9,9 @@ namespace DevTrack.API.Controllers.Applications;
 [Authorize]
 [ApiController]
 [Route("api/v1/applications")]
+/// <summary>
+/// Endpoints for creating, listing, updating, and deleting job applications.
+/// </summary>
 public class ApplicationsController : ApiControllerBase
 {
     private readonly IApplicationService _applicationService;

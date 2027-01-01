@@ -101,6 +101,7 @@ function JobsPageContent() {
   const searchParams = useSearchParams();
   const urlKeyword = searchParams.get("keyword")?.trim() || defaultKeyword;
   const hasLoadedMetaRef = useRef(false);
+  const searchRequestIdRef = useRef(0);
   const { user } = useAuth();
   const { showToast } = useToast();
   const [keyword, setKeyword] = useState(urlKeyword);
@@ -160,6 +161,7 @@ function JobsPageContent() {
     options: { isInitialLoad?: boolean; includeMeta?: boolean } = {},
   ) {
     const { isInitialLoad = false, includeMeta = false } = options;
+    const requestId = ++searchRequestIdRef.current;
 
     setError("");
     if (isInitialLoad) {
@@ -168,33 +170,44 @@ function JobsPageContent() {
       setIsRefreshing(true);
     }
 
-    try {
-      const jobResults = await getJobs(nextKeyword, "1", nextTechOnly);
-      setJobs(jobResults);
-      setVisibleCount(pageSize);
-      setSelectedIds([]);
-
-      if (includeMeta) {
-        const [savedJobs, searches, resume, remoteProfile] = await Promise.all([
+    const metaPromise = includeMeta
+      ? Promise.all([
           getSavedJobs(),
           getSavedSearches(),
           getResumeInfo(),
           fetchProfile(user?.id).catch(() => loadProfile(user?.id)),
-        ]);
+        ])
+      : null;
+
+    try {
+      const jobResults = await getJobs(nextKeyword, "1", nextTechOnly);
+
+      if (requestId === searchRequestIdRef.current) {
+        setJobs(jobResults);
+        setVisibleCount(pageSize);
+        setSelectedIds([]);
+      }
+
+      if (metaPromise) {
+        const [savedJobs, searches, resume, remoteProfile] = await metaPromise;
         setSavedIds(savedJobs.map((item) => item.jobId));
         setSavedSearches(searches);
         setResumeInfo(resume);
         setProfile(remoteProfile);
       }
     } catch (loadError) {
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "Unable to load jobs right now.",
-      );
+      if (requestId === searchRequestIdRef.current) {
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : "Unable to load jobs right now.",
+        );
+      }
     } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      if (requestId === searchRequestIdRef.current) {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
     }
   }
 

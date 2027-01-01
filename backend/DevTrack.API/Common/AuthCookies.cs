@@ -15,11 +15,14 @@ public static class AuthCookies
                 "https",
                 StringComparison.OrdinalIgnoreCase);
 
+        var isCrossSite = IsCrossSiteRequest(request);
+        var useSameSiteNone = isHttps && isCrossSite;
+
         var options = new CookieOptions
         {
             HttpOnly = true,
             Secure = isHttps,
-            SameSite = SameSiteMode.Lax,
+            SameSite = useSameSiteNone ? SameSiteMode.None : SameSiteMode.Lax,
             Path = "/",
             IsEssential = true
         };
@@ -31,5 +34,26 @@ public static class AuthCookies
         }
 
         return options;
+    }
+
+    private static bool IsCrossSiteRequest(HttpRequest request)
+    {
+        var origin = request.Headers.Origin.FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(origin) || !Uri.TryCreate(origin, UriKind.Absolute, out var originUri))
+        {
+            return false;
+        }
+
+        var forwardedHost = request.Headers["X-Forwarded-Host"].FirstOrDefault()?.Split(',')[0].Trim();
+        var requestHost = !string.IsNullOrWhiteSpace(forwardedHost)
+            ? forwardedHost.Split(':')[0]
+            : request.Host.Host;
+
+        if (string.IsNullOrWhiteSpace(requestHost))
+        {
+            return false;
+        }
+
+        return !string.Equals(originUri.Host, requestHost, StringComparison.OrdinalIgnoreCase);
     }
 }

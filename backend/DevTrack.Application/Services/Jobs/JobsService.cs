@@ -74,7 +74,7 @@ namespace DevTrack.Application.Services.Jobs
             var savedJob = new SavedJob
             {
                 UserId = userId,
-                JobId = request.JobId,
+                JobId = job.Id,
                 SavedAt = DateTime.UtcNow
             };
 

@@ -2,6 +2,9 @@ using DevTrack.Domain.Enums;
 
 namespace DevTrack.Application.DTOs.Applications;
 
+/// <summary>
+/// Application record returned to the client.
+/// </summary>
 public class ApplicationResponse
 {
     public Guid Id { get; set; }

@@ -9,6 +9,9 @@ namespace DevTrack.API.Controllers.Jobs;
 [Authorize]
 [ApiController]
 [Route("api/v1/jobs")]
+/// <summary>
+/// Endpoints for searching remote jobs and managing saved jobs.
+/// </summary>
 public class JobsController : ApiControllerBase
 {
     private readonly IJobsService _jobsService;

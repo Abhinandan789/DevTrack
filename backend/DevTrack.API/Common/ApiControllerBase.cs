@@ -3,6 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace DevTrack.API.Common;
 
+/// <summary>
+/// Base controller providing consistent API response envelopes and authenticated user ID lookup.
+/// </summary>
 public abstract class ApiControllerBase : ControllerBase
 {
     private readonly IWebHostEnvironment _environment;
