@@ -33,7 +33,7 @@ export default function AppLayout({
   return (
     <ProtectedLayout>
       <ApplicationsProvider>
-        <div className="flex min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+        <div className="flex min-h-screen w-full max-w-full overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)]">
           <Sidebar
             mobileOpen={isSidebarOpen}
             onClose={() => setIsSidebarOpen(false)}
@@ -47,7 +47,7 @@ export default function AppLayout({
               isProfileOpen={isProfileOpen}
               setIsProfileOpen={setIsProfileOpen}
             />
-            <main className="mx-auto w-full max-w-[1440px] flex-1 animate-[fade-up_180ms_ease] px-3 py-4 pb-24 sm:px-5 lg:px-6 lg:pb-8">
+            <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 animate-[fade-up_180ms_ease] px-3.5 py-4 pb-24 sm:px-5 lg:px-6 lg:pb-8">
               {children}
             </main>
           </div>

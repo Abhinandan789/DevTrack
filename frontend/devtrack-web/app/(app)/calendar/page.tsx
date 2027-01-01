@@ -286,7 +286,7 @@ export default function CalendarPage() {
                     key={day}
                     type="button"
                     onClick={() => setSelectedDay(date)}
-                    className={`flex min-h-[82px] flex-col p-1.5 text-left transition sm:min-h-[104px] sm:p-2 ${
+                    className={`flex min-h-[72px] min-w-0 flex-col p-1 text-left transition sm:min-h-[104px] sm:p-2 ${
                       isSelected
                         ? "bg-[var(--accent-soft)] ring-1 ring-inset ring-[var(--accent)]"
                         : "bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)]"

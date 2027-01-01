@@ -153,6 +153,8 @@
 
 html,
 body {
+  max-width: 100%;
+  overflow-x: clip;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-inter), system-ui, -apple-system, sans-serif;

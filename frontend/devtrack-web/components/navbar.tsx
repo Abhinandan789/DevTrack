@@ -230,8 +230,8 @@ export function Navbar({
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 px-4 py-3 backdrop-blur-md sm:px-6">
-        <div className="flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-30 w-full border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 px-3.5 py-3 backdrop-blur-md sm:px-6">
+        <div className="flex min-w-0 items-center justify-between gap-2 sm:gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
@@ -283,9 +283,9 @@ export function Navbar({
               type="button"
               onClick={() => setIsProfileOpen(true)}
               aria-label="Open profile menu"
-              className="flex h-9 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-1 pr-3 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
+              className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] sm:pl-1 sm:pr-3"
             >
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--accent)] text-[11px] font-bold text-white">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[11px] font-bold text-white">
                 {user?.initials ?? "D"}
               </span>
               <span className="hidden max-w-[110px] truncate sm:inline">
