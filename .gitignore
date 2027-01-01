@@ -35,3 +35,9 @@ node_modules/
 .next/
 "backend/DevTrack.API/.env" 
 .neon
+
+# Local personal docs
+PROJECT_NOTES.md
+architecture.html
+fix.md
+specificissues.md
