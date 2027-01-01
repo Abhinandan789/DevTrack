@@ -648,7 +648,80 @@ export default function ApplicationsPage() {
           }`}
         >
           <Card padded={false} className="overflow-hidden">
-            <div className="overflow-x-auto">
+            {/* Mobile stacked rows (no horizontal scroll or badge clipping) */}
+            <div className="divide-y divide-[var(--border-subtle)] md:hidden">
+              {filteredApplications.map((application) => {
+                const statusMeta = getApplicationStatusMeta(application.status);
+                const isSelected = selectedId === application.id;
+                const needsFollowUp =
+                  application.status === 0 &&
+                  daysSince(application.appliedAt) >= followUpAfterDays;
+
+                return (
+                  <button
+                    key={application.id}
+                    type="button"
+                    onClick={() => setSelectedId(application.id)}
+                    className={`flex w-full flex-col gap-2.5 p-3.5 text-left transition ${
+                      isSelected
+                        ? "bg-[var(--accent-soft)]"
+                        : "hover:bg-[var(--bg-hover)]"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-xs font-semibold text-[var(--text-primary)]">
+                          {application.company.charAt(0)}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                            {application.company}
+                          </p>
+                          <p className="truncate text-xs text-[var(--text-secondary)]">
+                            {application.title}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${statusMeta.badgeClassName}`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotColor}`}
+                        />
+                        {statusMeta.label}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pl-[42px] text-[11px] text-[var(--text-muted)]">
+                      <span className="tabular-nums">
+                        Applied {formatAppliedAt(application.appliedAt)}
+                      </span>
+                      {application.status === 1 && application.interviewDate ? (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-[var(--amber-border)] bg-[var(--amber-soft)] px-1.5 py-0.5 font-medium text-[var(--amber)]">
+                          {formatDateOnly(application.interviewDate, {
+                            month: "short",
+                            day: "numeric",
+                          })}{" "}
+                          · All day
+                        </span>
+                      ) : null}
+                      {needsFollowUp ? (
+                        <span className="rounded-full border border-[var(--amber-border)] bg-[var(--amber-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--amber)]">
+                          Follow up
+                        </span>
+                      ) : null}
+                    </div>
+                  </button>
+                );
+              })}
+              {filteredApplications.length === 0 ? (
+                <p className="px-4 py-10 text-center text-xs text-[var(--text-muted)]">
+                  No applications match this filter.
+                </p>
+              ) : null}
+            </div>
+
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[620px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">

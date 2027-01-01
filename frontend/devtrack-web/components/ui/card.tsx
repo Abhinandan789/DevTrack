@@ -13,8 +13,8 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={`rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] transition-colors ${
-        padded ? "p-5" : ""
+      className={`min-w-0 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] transition-colors ${
+        padded ? "p-4 sm:p-5" : ""
       } ${className}`}
       {...props}
     >

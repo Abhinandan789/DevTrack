@@ -205,27 +205,27 @@ export default function DashboardPage() {
   }, [analyticsDays]);
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-5 sm:space-y-6">
       {/* Bold Personalized Greeting Hero */}
-      <section className="flex flex-col gap-5 pt-2 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-3">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] shadow-[var(--shadow-card)]">
-            <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+      <section className="flex min-w-0 flex-col gap-4 pt-1 sm:flex-row sm:items-end sm:justify-between sm:gap-5 sm:pt-2">
+        <div className="min-w-0 space-y-2.5 sm:space-y-3">
+          <div className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-[11px] font-medium text-[var(--text-secondary)] shadow-[var(--shadow-card)] sm:text-xs">
+            <span className="shrink-0 rounded-full bg-[var(--accent)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
               Live
             </span>
-            <span>
+            <span className="truncate">
               {isLoading
                 ? "Syncing your workspace..."
                 : `${applications.length} tracked · ${interviewCount} ${interviewCount === 1 ? "interview" : "interviews"} · ${savedJobs.length} saved`}
             </span>
           </div>
 
-          <h2 className="font-display text-4xl font-extrabold leading-[1.03] tracking-[-0.04em] text-[var(--text-primary)] sm:text-5xl">
+          <h2 className="font-display break-words text-3xl font-extrabold leading-[1.05] tracking-[-0.04em] text-[var(--text-primary)] sm:text-5xl">
             {greeting}, {firstName}
             <span className="text-[var(--accent)]">.</span>
           </h2>
 
-          <p className="max-w-xl text-base leading-relaxed text-[var(--text-secondary)]">
+          <p className="max-w-xl text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
             {isLoading
               ? "Pulling your latest shortlist, applications, and interview schedule."
               : interviewCount > 0
@@ -259,33 +259,33 @@ export default function DashboardPage() {
       ) : null}
 
       {/* Colorful Bento KPI Tiles */}
-      <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4 lg:gap-4">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         {applicationStats.map((stat) => {
           const Icon = stat.Icon;
 
           return (
             <div
               key={stat.label}
-              className={`rounded-3xl border p-5 transition-transform duration-150 hover:-translate-y-0.5 ${stat.cardBg}`}
+              className={`min-w-0 rounded-2xl border p-3.5 transition-transform duration-150 hover:-translate-y-0.5 sm:rounded-3xl sm:p-5 ${stat.cardBg}`}
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
                 <span
-                  className={`flex h-10 w-10 items-center justify-center rounded-2xl shadow-sm ${stat.iconBg}`}
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl shadow-sm sm:h-10 sm:w-10 sm:rounded-2xl ${stat.iconBg}`}
                 >
-                  <Icon className="h-4.5 w-4.5" />
+                  <Icon className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
                 </span>
-                <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                <span className="truncate text-[10px] font-semibold text-[var(--text-secondary)] sm:text-[11px]">
                   {stat.note}
                 </span>
               </div>
-              <div className="mt-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
+              <div className="mt-4 sm:mt-5">
+                <p className="truncate text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--text-secondary)] sm:text-xs sm:tracking-[0.12em]">
                   {stat.label}
                 </p>
                 {isLoading ? (
-                  <div className="mt-2 h-10 w-14 animate-pulse rounded-xl bg-[var(--bg-surface)]/70" />
+                  <div className="mt-2 h-8 w-12 animate-pulse rounded-xl bg-[var(--bg-surface)]/70 sm:h-10 sm:w-14" />
                 ) : (
-                  <p className="font-display mt-0.5 text-4xl font-extrabold tracking-[-0.04em] tabular-nums text-[var(--text-primary)] sm:text-[42px]">
+                  <p className="font-display mt-0.5 text-3xl font-extrabold tracking-[-0.04em] tabular-nums text-[var(--text-primary)] sm:text-[42px]">
                     {stat.value}
                   </p>
                 )}
@@ -297,7 +297,7 @@ export default function DashboardPage() {
 
       {/* Momentum Chart + Pipeline Funnel */}
       <section className="grid gap-4 lg:grid-cols-[1.45fr_1fr]">
-        <Card className="flex flex-col rounded-3xl p-6">
+        <Card className="flex flex-col rounded-2xl p-4 sm:rounded-3xl sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="font-display text-xl font-bold tracking-[-0.03em] text-[var(--text-primary)]">
@@ -313,7 +313,7 @@ export default function DashboardPage() {
             </span>
           </div>
 
-          <div className="mt-6 flex flex-1 items-end gap-3 rounded-2xl bg-[var(--bg-surface-2)] px-4 pb-4 pt-7">
+          <div className="mt-5 flex flex-1 items-end gap-1.5 rounded-2xl bg-[var(--bg-surface-2)] px-2.5 pb-3 pt-6 sm:mt-6 sm:gap-3 sm:px-4 sm:pb-4 sm:pt-7">
             {analyticsDays.map((day) => {
               const isPeak = day.count > 0 && day.count === maxDayCount;
               const heightPct =
@@ -355,7 +355,7 @@ export default function DashboardPage() {
           </div>
         </Card>
 
-        <Card className="flex flex-col rounded-3xl p-6">
+        <Card className="flex flex-col rounded-2xl p-4 sm:rounded-3xl sm:p-6">
           <div className="flex items-start justify-between gap-2">
             <div>
               <h2 className="font-display text-xl font-bold tracking-[-0.03em] text-[var(--text-primary)]">
@@ -409,7 +409,7 @@ export default function DashboardPage() {
           isLoading={isLoading}
         />
 
-        <Card className="flex h-full flex-col rounded-3xl p-6">
+        <Card className="flex h-full flex-col rounded-2xl p-4 sm:rounded-3xl sm:p-6">
           <div className="flex items-start justify-between gap-2">
             <div>
               <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-[var(--text-primary)]">
