@@ -63,57 +63,68 @@
 }
 
 [data-theme="dark"] {
-  color-scheme: dark;
-  --bg-canvas: #0d0e12;
-  --bg-sidebar: #13151b;
-  --bg-surface: #171921;
-  --bg-surface-2: #1f222d;
-  --bg-surface-elevated: #20232f;
-  --bg-hover: #282c3a;
-  --border-subtle: #2a2e3c;
-  --border-strong: #3b4154;
-  --text-primary: #fafaf9;
-  --text-secondary: #b4b6c0;
-  --text-muted: #7f8394;
+  /* Twelve Boxes editorial theme: concrete silver, vinyl black & acid green */
+  color-scheme: light;
+  --bg-canvas: #e4e5e3;
+  --bg-sidebar: #dbdcda;
+  --bg-surface: #efefed;
+  --bg-surface-2: #e6e7e4;
+  --bg-surface-elevated: #f5f6f4;
+  --bg-hover: #d8d9d6;
+  --border-subtle: #c7c9c4;
+  --border-strong: #a8aba5;
+  --text-primary: #0e0e0e;
+  --text-secondary: #3d3f3b;
+  --text-muted: #60635d;
 
-  --cta-bg: #fafaf9;
-  --cta-hover: #ffffff;
-  --cta-fg: #111111;
+  --cta-bg: #0e0e0e;
+  --cta-hover: #252624;
+  --cta-fg: #f6f7f5;
 
-  --accent: #ff5e2b;
-  --accent-hover: #ff7347;
+  /* Signature Twelve Boxes vinyl-label green */
+  --accent: #1fa836;
+  --accent-hover: #178c2b;
   --accent-fg: #ffffff;
-  --accent-soft: rgba(255, 94, 43, 0.15);
-  --accent-border: rgba(255, 94, 43, 0.38);
+  --accent-soft: rgba(31, 168, 54, 0.13);
+  --accent-border: rgba(31, 168, 54, 0.38);
 
-  --blue: #60a5fa;
-  --blue-soft: rgba(59, 130, 246, 0.16);
-  --blue-border: rgba(96, 165, 250, 0.36);
+  --blue: #1d4ed8;
+  --blue-soft: rgba(29, 78, 216, 0.1);
+  --blue-border: rgba(29, 78, 216, 0.28);
 
-  --amber: #fbbf24;
-  --amber-solid: #fbbf24;
-  --amber-soft: rgba(251, 191, 36, 0.14);
-  --amber-border: rgba(251, 191, 36, 0.36);
+  --amber: #92400e;
+  --amber-solid: #d97706;
+  --amber-soft: rgba(217, 119, 6, 0.12);
+  --amber-border: rgba(217, 119, 6, 0.32);
 
-  --emerald: #34d399;
-  --emerald-solid: #00e594;
-  --emerald-soft: rgba(0, 229, 148, 0.14);
-  --emerald-border: rgba(52, 211, 153, 0.34);
+  --emerald: #166534;
+  --emerald-solid: #1fa836;
+  --emerald-soft: rgba(31, 168, 54, 0.13);
+  --emerald-border: rgba(31, 168, 54, 0.36);
 
-  --rose: #fb7185;
-  --rose-solid: #f43f5e;
-  --rose-soft: rgba(244, 63, 94, 0.16);
-  --rose-border: rgba(251, 113, 133, 0.36);
+  --rose: #be123c;
+  --rose-solid: #e11d48;
+  --rose-soft: rgba(225, 29, 72, 0.1);
+  --rose-border: rgba(225, 29, 72, 0.3);
 
-  --tint-blue: rgba(59, 130, 246, 0.12);
-  --tint-amber: rgba(251, 191, 36, 0.11);
-  --tint-emerald: rgba(0, 229, 148, 0.11);
-  --tint-coral: rgba(255, 94, 43, 0.13);
+  --tint-blue: #dde2e6;
+  --tint-amber: #e6e2d5;
+  --tint-emerald: #d6e4d6;
+  --tint-coral: #dfe2dd;
 
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px -18px rgba(0, 0, 0, 0.6);
-  --shadow-card-hover: 0 2px 6px rgba(0, 0, 0, 0.36), 0 16px 34px -18px rgba(0, 0, 0, 0.72);
-  --shadow-elevated: 0 24px 64px -20px rgba(0, 0, 0, 0.8);
-  --backdrop-overlay: rgba(5, 6, 10, 0.68);
+  --shadow-card: 0 1px 0 rgba(14, 14, 14, 0.05);
+  --shadow-card-hover: 0 8px 24px -18px rgba(14, 14, 14, 0.28);
+  --shadow-elevated: 0 24px 64px -20px rgba(14, 14, 14, 0.32);
+  --backdrop-overlay: rgba(14, 14, 14, 0.44);
+}
+
+[data-theme="dark"] body {
+  background-image: linear-gradient(
+    to right,
+    rgba(14, 14, 14, 0.045) 1px,
+    transparent 1px
+  );
+  background-size: 20% 100%;
 }
 
 @theme inline {

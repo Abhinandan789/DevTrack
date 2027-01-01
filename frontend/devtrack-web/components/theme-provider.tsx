@@ -91,7 +91,7 @@ export function ThemeToggle({ className = "", showLabel = false }: ThemeTogglePr
       } ${className}`}
     >
       {isDark ? (
-        <SunIcon className="h-4 w-4 text-[var(--amber-solid)]" />
+        <SunIcon className="h-4 w-4 text-[var(--accent)]" />
       ) : (
         <MoonIcon className="h-4 w-4" />
       )}
