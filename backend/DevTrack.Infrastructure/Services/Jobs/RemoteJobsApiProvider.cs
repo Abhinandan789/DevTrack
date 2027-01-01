@@ -108,8 +108,9 @@ public class RemoteJobsApiProvider : IJobProvider
 
     internal static Guid CreateDeterministicGuid(string value)
     {
-        var hash = MD5.HashData(Encoding.UTF8.GetBytes(value));
-        return new Guid(hash);
+        // Truncate SHA-256 to 128 bits for deterministic job IDs without using MD5.
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(value));
+        return new Guid(hash.AsSpan(0, 16));
     }
 
     private sealed class RemotiveJobsResponse

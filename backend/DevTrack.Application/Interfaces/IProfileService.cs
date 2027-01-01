@@ -7,6 +7,12 @@ namespace DevTrack.Application.Interfaces;
 /// </summary>
 public interface IProfileService
 {
+    /// <summary>Returns the user's quick-apply profile text fields (empty strings when unset).</summary>
+    Task<ProfileDetailsResponse> GetProfileDetailsAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Creates or updates the user's quick-apply profile text fields without altering the stored resume.</summary>
+    Task<ProfileDetailsResponse> UpdateProfileDetailsAsync(Guid userId, UpdateProfileRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>Returns resume metadata, or null when the user has no resume on file.</summary>
     Task<UserProfileResponse?> GetResumeAsync(Guid userId, CancellationToken cancellationToken = default);
 

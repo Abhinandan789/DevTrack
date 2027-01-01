@@ -5,7 +5,6 @@ import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 
 import { useAuth } from "@/hooks/useAuth";
-import { getCurrentUser } from "@/services/authService";
 
 const titles: Record<string, string> = {
   "/dashboard": "Dashboard",
@@ -24,6 +23,7 @@ type ProfileModalProps = {
   name: string;
   email: string;
   initials: string;
+  createdAt?: string | null;
   onClose: () => void;
   onLogout: () => void;
 };
@@ -33,34 +33,11 @@ function ProfileModal({
   name,
   email,
   initials,
+  createdAt,
   onClose,
   onLogout,
 }: ProfileModalProps) {
   const [mounted, setMounted] = useState(false);
-  const [createdAt, setCreatedAt] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    let cancelled = false;
-    getCurrentUser()
-      .then((user) => {
-        if (!cancelled) {
-          setCreatedAt(user.createdAt);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setCreatedAt(null);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen]);
 
   const memberSince = useMemo(() => {
     if (!createdAt) {
@@ -182,7 +159,7 @@ function ProfileModal({
 export function Navbar({ onMenuToggle }: NavbarProps) {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const { getUser, logout } = useAuth();
+  const { user: currentUser, getUser, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const title = titles[pathname] ?? "DevTrack";
@@ -264,6 +241,7 @@ export function Navbar({ onMenuToggle }: NavbarProps) {
         name={user?.name ?? "DevTrack user"}
         email={user?.email || "No email available"}
         initials={user?.initials ?? "D"}
+        createdAt={currentUser?.createdAt ?? null}
         onClose={() => setIsProfileOpen(false)}
         onLogout={logout}
       />

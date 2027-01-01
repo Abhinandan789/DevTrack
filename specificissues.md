@@ -1,25 +1,25 @@
-# DevTrack — Open Issues Tracker (26 Findings)
+# DevTrack — Open Issues Tracker (26 Findings: 17 Resolved, 9 Open)
 
-Full list of the **26 findings** currently shown in [architecture.html](architecture.html), organized by severity with checkboxes so you can track fixes as you go. For already-fixed bugs (#1–#10), see [fix.md](fix.md).
+Full list of the **26 findings** from [architecture.html](architecture.html), organized by severity with checkboxes so you can track fixes as you go. For bugs #1–#10, see [fix.md](fix.md).
 
 ## Summary
-| Severity | Count | Focus |
-| --- | --- | --- |
-| `SEC` | 5 | Secrets hygiene, `localStorage` JWT / profile isolation |
-| `BUG` | 7 | UI accuracy, `apiClient`/`resumeService` gaps, reminder edge cases |
-| `OUTDATED` | 5 | Unused/duplicate/older NuGet & npm packages |
-| `PERF` | 1 | Duplicate frontend `/applications` fetches |
-| `DEBT` | 8 | Pending migration apply, refactoring, missing frontend tests |
-| **Total** | **26** | *(~21 unique underlying items; 3 pairs appear on 2 related nodes)* |
+| Severity | Total | Resolved | Open | Focus |
+| --- | --- | --- | --- | --- |
+| `SEC` | 5 | 3 | 2 | `.env.example` secret, dev JWT key in `appsettings.Development.json` |
+| `BUG` | 7 | 6 | 1 | `ReminderWorker` single-instance assumption |
+| `OUTDATED` | 5 | 0 | 5 | Unused/duplicate/older NuGet & npm packages |
+| `PERF` | 1 | 1 | 0 | Shared `ApplicationsProvider` complete |
+| `DEBT` | 8 | 7 | 1 | Monolithic `jobs/page.tsx` |
+| **Total** | **26** | **17** | **9** | *(Item #1 is partially resolved — see details below)* |
 
 ---
 
 ## Security (`SEC` — 5)
 
-- [ ] **1. `backend/DevTrack.API/.env` tracked & `.env.example` secret**
+- [ ] **1. `.env.example` secret *(partial — `backend/DevTrack.API/.env` already untracked in PR #13)***
   - **Module:** Docker & Compose Stack (`docker-compose.yml`, `.env.example`, `backend/DevTrack.API/.env`)
-  - **Detail:** Root `.gitignore` now ignores `.env`/`.env.*`/`node_modules/`/`.next/`, but `backend/DevTrack.API/.env` is still tracked in git. `.env.example` also contains a pre-existing non-placeholder `CONTEXT_DEV_API_KEY` value.
-  - **Action:** Run `git rm --cached backend/DevTrack.API/.env`, clear `CONTEXT_DEV_API_KEY=` in `.env.example`, and rotate any live secrets.
+  - **Detail:** Root `.gitignore` ignores `.env`/`.env.*`/`node_modules/`/`.next/`, and `backend/DevTrack.API/.env` has been removed from git tracking in PR #13. Local unstaged `.env.example` still contains a pre-existing non-placeholder `CONTEXT_DEV_API_KEY` value (excluded from PR #13).
+  - **Action:** Clear `CONTEXT_DEV_API_KEY=` in your local `.env.example` and rotate the key if live.
 
 - [ ] **2. Hardcoded dev JWT key in `appsettings.Development.json`**
   - **Module:** `JwtTokenService` (`backend/DevTrack.Infrastructure/Services/Auth/JwtTokenService.cs`, `backend/DevTrack.API/appsettings.Development.json`)
@@ -30,14 +30,13 @@ Full list of the **26 findings** currently shown in [architecture.html](architec
   - **Module:** `profileService.ts` (`frontend/devtrack-web/services/profileService.ts`)
   - **Detail:** Fixed — `localStorage` key is now scoped as `devtrack-profile:{userId}` via JWT `sub`/`nameidentifier` and cleared on logout.
 
-- [ ] **4. JWT in `localStorage` — future `HttpOnly` cookie upgrade** *(node: `ProtectedLayout & useAuth`)*
-  - **Module:** `frontend/devtrack-web/components/protected-layout.tsx`, `hooks/useAuth.ts`, `utils/auth.ts`
-  - **Detail:** `exp` is now checked client-side (Bug #9 Option A), but the token stays JS/XSS-accessible until frontend and API share an origin or proxy with `HttpOnly`/`Secure`/`SameSite` cookies.
-  - **Action:** Upgrade to `HttpOnly` cookies once frontend and API are co-hosted behind the same domain/proxy.
+- [x] **4. JWT moved from `localStorage` to `HttpOnly` cookie** *(node: `ProtectedLayout & useAuth`)*
+  - **Module:** `AuthCookies.cs`, `Program.cs`, `AuthController.cs`, `utils/apiClient.ts`, `components/protected-layout.tsx`, `hooks/useAuth.ts`, `components/navbar.tsx`, `app/(auth)/login/page.tsx`, `next.config.mjs`
+  - **Detail:** Fixed — `POST /auth/login` sets an `HttpOnly`, `SameSite=Lax` cookie (`devtrack_auth`, `Secure` when HTTPS / `X-Forwarded-Proto: https`), `POST /auth/logout` clears it, `JwtBearer` falls back to the cookie when no `Authorization: Bearer` header is present, CORS enables `AllowCredentials()`, `next.config.mjs` supports optional same-origin `API_PROXY_TARGET` rewrites, and the frontend checks auth via `GET /auth/me` with `credentials: "include"`.
 
-- [ ] **5. XSS-accessible JWT & unscoped profile key** *(node: `Browser localStorage`)*
-  - **Module:** `window.localStorage` (`'token'`, `'devtrack-profile'`)
-  - **Detail:** Data-layer counterpart to #3 and #4 above — highlights both keys stored in browser `localStorage`.
+- [x] **5. XSS-accessible JWT in `localStorage`** *(node: `Browser localStorage`)*
+  - **Module:** `window.localStorage` (`'devtrack-profile:{userId}'`)
+  - **Detail:** Fixed — JWT is no longer stored in `localStorage` (#4), and the cached profile remains scoped per user and cleared on logout (#3).
 
 ---
 
@@ -57,12 +56,11 @@ Full list of the **26 findings** currently shown in [architecture.html](architec
 
 - [x] **9. `Content-Type` always set to `application/json`**
   - **Module:** `apiClient.ts` (`frontend/devtrack-web/utils/apiClient.ts`)
-  - **Detail:** Fixed — sets `Content-Type` and serializes `body` only when `options.body !== undefined`.
+  - **Detail:** Fixed — sets `Content-Type: application/json` and serializes `body` only when `options.body !== undefined` and not `FormData`.
 
-- [ ] **10. Resume upload/download bypasses `apiClient` 401 handler**
-  - **Module:** `resumeService.ts` (`frontend/devtrack-web/services/resumeService.ts`)
-  - **Detail:** `uploadResume()` and `downloadResume()` duplicate `getBaseUrl()`/`getToken()` and call raw `fetch()`, skipping automatic `401` token clearing and `/login` redirect.
-  - **Action:** Reuse shared base URL / token / 401 redirect helper from `apiClient.ts`.
+- [x] **10. Resume upload/download bypasses `apiClient` 401 handler**
+  - **Module:** `resumeService.ts` (`frontend/devtrack-web/services/resumeService.ts`), `apiClient.ts`
+  - **Detail:** Fixed — removed duplicate `getBaseUrl()`/`getToken()` helpers; `uploadResume()` uses `apiClient.put()` with `FormData` support and `downloadResume()` uses `apiClient.getBlob()`, sharing `credentials: "include"` and the 401 redirect handler.
 
 - [ ] **11. `ReminderWorker` not safe for multi-replica deployments**
   - **Module:** `ReminderWorker` (`backend/DevTrack.API/Workers/ReminderWorker.cs`)
@@ -122,31 +120,27 @@ Full list of the **26 findings** currently shown in [architecture.html](architec
   - **Module:** PostgreSQL DB (`DevTrack_2`)
   - **Detail:** Verified live unique indexes: `IX_Users_Email`, `IX_SavedJobs_UserId_JobId`, `IX_Applications_UserId_JobId`, `IX_UserProfiles_UserId`.
 
-- [ ] **21. Monolithic 1,216-line `jobs/page.tsx`**
+- [ ] **21. Monolithic 1,229-line `jobs/page.tsx`**
   - **Module:** `frontend/devtrack-web/app/(app)/jobs/page.tsx`
   - **Detail:** Combines search, filters, saved searches, bulk actions, profile modal, and resume upload/download/parse in one client component.
   - **Action:** Split into focused sub-components/hooks (e.g. `JobCard`, `SavedSearchesBar`, `ProfileResumeModal`).
 
-- [ ] **22. `ApiResponse<T>` duplicated in 6 frontend services**
-  - **Module:** `frontend/devtrack-web/services/*.ts`
-  - **Detail:** Every service file re-declares `type ApiResponse<T>` instead of importing a single exported type.
-  - **Action:** Export `ApiResponse<T>` from `utils/apiClient.ts` and import it everywhere.
+- [x] **22. `ApiResponse<T>` duplicated in 6 frontend services**
+  - **Module:** `utils/apiClient.ts` + `frontend/devtrack-web/services/*.ts`
+  - **Detail:** Fixed — exported `ApiResponse<T>` from `utils/apiClient.ts` and imported it across all frontend services.
 
-- [ ] **23. `profileService.ts` not persisted to backend database**
-  - **Module:** `frontend/devtrack-web/services/profileService.ts`
-  - **Detail:** Only the uploaded resume binary is saved in PostgreSQL; profile text fields live strictly in browser `localStorage`.
-  - **Action:** Add profile columns/endpoints on the backend if cross-device sync is desired.
+- [x] **23. `profileService.ts` persisted to backend database**
+  - **Module:** `UserProfile`, `AddProfileDetails` migration, `ProfileDetailsResponse`/`UpdateProfileRequest`, `UserRepository`, `ProfileService`, `ProfileController`, `profileService.ts`, `jobs/applications/saved` pages
+  - **Detail:** Fixed — added `FullName`, `ContactEmail`, `Phone`, `ResumeSummary`, and `CoverLetter` columns on `UserProfiles`, added `GET`/`PUT /api/v1/profile`, preserved resume/details independently on update/delete, and synced frontend pages with `fetchProfile()`/`saveProfileToServer()`. *(Run `dotnet ef database update` or restart the API to apply the `AddProfileDetails` migration.)*
 
 - [x] **24. `GetUserId()` duplicated across 5 controllers**
   - **Module:** `ApiControllerBase.cs` + `Jobs`, `Applications`, `SavedSearches`, `Profile`, and `Notifications` controllers
   - **Detail:** Fixed — moved `protected Guid GetUserId()` into `ApiControllerBase.cs` and removed all 5 duplicate copies.
 
-- [ ] **25. `MD5.HashData` used for deterministic job GUIDs**
+- [x] **25. `MD5.HashData` replaced with SHA-256 for deterministic job GUIDs**
   - **Module:** `backend/DevTrack.Infrastructure/Services/Jobs/RemoteJobsApiProvider.cs`
-  - **Detail:** Non-cryptographic ID hashing, but `MD5` often triggers SAST/security-scanner warnings.
-  - **Action:** Leave as-is if preserving existing deterministic `Job.Id` rows matters, or migrate carefully to SHA-256 truncated to 16 bytes (would change newly generated job IDs).
+  - **Detail:** Fixed — switched `CreateDeterministicGuid` from `MD5.HashData` to `SHA256.HashData` truncated to 16 bytes (note: newly generated job IDs differ from legacy MD5-derived IDs).
 
-- [ ] **26. Zero automated frontend tests**
-  - **Module:** `frontend/devtrack-web/` & `.github/workflows/build.yml`
-  - **Detail:** Backend has 14 xUnit test classes (100/100 passing); frontend CI only runs `lint`, `tsc --noEmit`, and `build`.
-  - **Action:** Add Vitest/React Testing Library (e.g., for `utils/auth.ts`, `apiClient.ts`, login redirect validation) or Playwright smoke tests.
+- [x] **26. Automated frontend tests added**
+  - **Module:** `frontend/devtrack-web/` (`vitest.config.ts`, `tests/*.test.ts`, `package.json`) & `.github/workflows/build.yml`
+  - **Detail:** Fixed — added Vitest v3 + jsdom with 23 unit tests covering `utils/auth.ts` (including redirect sanitization), `utils/apiClient.ts`, `services/resumeService.ts`, and `services/profileService.ts`, and wired `npm test` into the CI frontend job.

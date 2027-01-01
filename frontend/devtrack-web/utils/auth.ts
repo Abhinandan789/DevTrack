@@ -22,8 +22,6 @@ function decodeBase64Url(value: string) {
   return atob(padded);
 }
 
-// Future hardening: move JWTs from localStorage to HttpOnly/Secure/SameSite
-// cookies once frontend and API share an origin or sit behind a proxy.
 function decodeJwtPayload(token: string | null): JwtPayload | null {
   if (!token) {
     return null;
@@ -39,6 +37,42 @@ function decodeJwtPayload(token: string | null): JwtPayload | null {
   } catch {
     return null;
   }
+}
+
+export function buildUserDisplay(name: string, email: string): AuthUser | null {
+  const display = name.trim() || email.trim();
+  if (!display) {
+    return null;
+  }
+
+  const initials = display
+    .split(/[\s@._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
+
+  return {
+    name: display,
+    email: email.trim(),
+    initials: initials || "D",
+  };
+}
+
+export function sanitizeRedirectPath(
+  redirectTarget: string | null | undefined,
+  fallback = "/dashboard",
+): string {
+  if (
+    redirectTarget &&
+    redirectTarget.startsWith("/") &&
+    !redirectTarget.startsWith("//") &&
+    !redirectTarget.startsWith("/\\")
+  ) {
+    return redirectTarget;
+  }
+
+  return fallback;
 }
 
 export function getUserIdFromToken(token: string | null): string | null {
@@ -83,21 +117,5 @@ export function getUserFromToken(token: string | null) {
     payload["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name"] ??
     email;
 
-  const display = name || email;
-  if (!display) {
-    return null;
-  }
-
-  const initials = display
-    .split(/[\s@._-]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("");
-
-  return {
-    name: display,
-    email,
-    initials: initials || "D",
-  } satisfies AuthUser;
+  return buildUserDisplay(name, email);
 }

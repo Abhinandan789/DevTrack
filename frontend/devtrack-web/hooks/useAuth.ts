@@ -2,40 +2,40 @@
 
 import { useRouter } from "next/navigation";
 
+import { useAuthContext } from "@/components/protected-layout";
+import { logoutRequest } from "@/services/authService";
 import { clearProfile } from "@/services/profileService";
-import { getUserFromToken, isTokenExpired } from "@/utils/auth";
 
 export function useAuth() {
   const router = useRouter();
-
-  function getToken() {
-    if (typeof window === "undefined") {
-      return null;
-    }
-
-    return window.localStorage.getItem("token");
-  }
+  const context = useAuthContext();
 
   function isAuthenticated() {
-    const token = getToken();
-    return Boolean(token && !isTokenExpired(token));
+    return Boolean(context?.isAuthenticated);
   }
 
   function getUser() {
-    return getUserFromToken(getToken());
+    return context?.authUser ?? null;
   }
 
-  function logout() {
-    if (typeof window !== "undefined") {
-      clearProfile();
-      window.localStorage.removeItem("token");
+  async function logout() {
+    if (context) {
+      await context.logout();
+      return;
     }
 
+    clearProfile();
+    try {
+      await logoutRequest();
+    } catch {
+      // Redirect to login even if cookie clear request fails.
+    }
     router.push("/login");
   }
 
   return {
-    getToken,
+    user: context?.user ?? null,
+    isLoading: context?.isLoading ?? false,
     getUser,
     isAuthenticated,
     logout,

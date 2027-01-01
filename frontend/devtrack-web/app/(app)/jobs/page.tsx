@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useSearchParams } from "next/navigation";
 
 import { useApplications } from "@/components/applications-provider";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -23,9 +24,10 @@ import {
   type SavedSearch,
 } from "@/services/searchService";
 import {
+  fetchProfile,
   hasProfile,
   loadProfile,
-  saveProfile,
+  saveProfileToServer,
   type JobSeekerProfile,
 } from "@/services/profileService";
 import {
@@ -99,6 +101,7 @@ function JobsPageContent() {
   const searchParams = useSearchParams();
   const urlKeyword = searchParams.get("keyword")?.trim() || defaultKeyword;
   const hasLoadedMetaRef = useRef(false);
+  const { user } = useAuth();
   const { showToast } = useToast();
   const [keyword, setKeyword] = useState(urlKeyword);
   const [techOnly, setTechOnly] = useState(true);
@@ -120,7 +123,8 @@ function JobsPageContent() {
   const [isSaveSearchOpen, setIsSaveSearchOpen] = useState(false);
   const [searchName, setSearchName] = useState("");
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [profile, setProfile] = useState<JobSeekerProfile>(() => loadProfile());
+  const [profile, setProfile] = useState<JobSeekerProfile>(() => loadProfile(user?.id));
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [resumeInfo, setResumeInfo] = useState<ResumeInfo | null>(null);
   const [isUploadingResume, setIsUploadingResume] = useState(false);
   const [isParsingResume, setIsParsingResume] = useState(false);
@@ -135,7 +139,7 @@ function JobsPageContent() {
   );
 
   const applyNote = useCallback((job: Job) => {
-    const profileData = loadProfile();
+    const profileData = profile;
     const resumeLine = profileData.resumeFileName
       ? `\n\nResume attached: ${profileData.resumeFileName}`
       : "";
@@ -148,7 +152,7 @@ function JobsPageContent() {
     }
 
     return `Applied externally to ${job.company}.${resumeLine}`;
-  }, []);
+  }, [profile]);
 
   async function loadJobs(
     nextKeyword: string,
@@ -171,14 +175,16 @@ function JobsPageContent() {
       setSelectedIds([]);
 
       if (includeMeta) {
-        const [savedJobs, searches, resume] = await Promise.all([
+        const [savedJobs, searches, resume, remoteProfile] = await Promise.all([
           getSavedJobs(),
           getSavedSearches(),
           getResumeInfo(),
+          fetchProfile(user?.id).catch(() => loadProfile(user?.id)),
         ]);
         setSavedIds(savedJobs.map((item) => item.jobId));
         setSavedSearches(searches);
         setResumeInfo(resume);
+        setProfile(remoteProfile);
       }
     } catch (loadError) {
       setError(
@@ -438,14 +444,27 @@ function JobsPageContent() {
     }
   }
 
-  function handleProfileSave() {
-    saveProfile(profile);
-    setIsProfileOpen(false);
-    showToast({
-      title: "Profile saved",
-      description: "Your details will be used for one-click applications and follow-ups.",
-      variant: "success",
-    });
+  async function handleProfileSave() {
+    setIsSavingProfile(true);
+    try {
+      const saved = await saveProfileToServer(profile, user?.id);
+      setProfile(saved);
+      setIsProfileOpen(false);
+      showToast({
+        title: "Profile saved",
+        description: "Your details are synced and ready for one-click applications and follow-ups.",
+        variant: "success",
+      });
+    } catch (saveError) {
+      showToast({
+        title: "Profile save failed",
+        description:
+          saveError instanceof Error ? saveError.message : "Unable to save profile.",
+        variant: "error",
+      });
+    } finally {
+      setIsSavingProfile(false);
+    }
   }
 
   /**
@@ -1209,8 +1228,8 @@ function JobsPageContent() {
               >
                 Cancel
               </button>
-              <Button variant="primary" onClick={handleProfileSave}>
-                Save profile
+              <Button variant="primary" onClick={() => void handleProfileSave()} disabled={isSavingProfile}>
+                {isSavingProfile ? "Saving..." : "Save profile"}
               </Button>
             </div>
           </div>

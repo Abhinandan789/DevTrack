@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { useApplications } from "@/components/applications-provider";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -13,7 +14,11 @@ import {
   removeSavedJob,
   type SavedJob,
 } from "@/services/jobService";
-import { loadProfile } from "@/services/profileService";
+import {
+  fetchProfile,
+  loadProfile,
+  type JobSeekerProfile,
+} from "@/services/profileService";
 
 function SavedJobSkeleton() {
   return (
@@ -41,9 +46,11 @@ function formatSavedAt(savedAt: string) {
 }
 
 export default function SavedPage() {
+  const { user } = useAuth();
   const { showToast } = useToast();
   const { applications, setApplications } = useApplications();
   const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
+  const [profile, setProfile] = useState<JobSeekerProfile>(() => loadProfile(user?.id));
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [pendingIds, setPendingIds] = useState<string[]>([]);
@@ -74,7 +81,12 @@ export default function SavedPage() {
 
   useEffect(() => {
     void loadSavedJobs();
-  }, []);
+    void fetchProfile(user?.id)
+      .then(setProfile)
+      .catch(() => {
+        // Non-blocking: fall back to cached profile when applying.
+      });
+  }, [user?.id]);
 
   async function handleRemove(jobId: string) {
     setPendingIds((current) => [...current, jobId]);
@@ -107,7 +119,6 @@ export default function SavedPage() {
   async function handleApply(job: SavedJob) {
     setApplyingIds((current) => [...current, job.jobId]);
 
-    const profile = loadProfile();
     const note = profile.coverLetter.trim()
       ? profile.coverLetter.trim() +
         (profile.name.trim()

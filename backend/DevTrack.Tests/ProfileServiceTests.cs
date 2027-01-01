@@ -151,5 +151,68 @@ public class ProfileServiceTests
         _resumeParser.Verify(parser => parser.ParseAsync(
             "cv.txt", "text/plain", data, It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Fact]
+    public async Task GetProfileDetailsAsync_NoProfile_ReturnsEmptyDefaults()
+    {
+        var userId = Guid.NewGuid();
+        _userRepository
+            .Setup(repository => repository.GetProfileAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((UserProfile?)null);
+
+        var result = await CreateService().GetProfileDetailsAsync(userId, CancellationToken.None);
+
+        Assert.Equal(string.Empty, result.Name);
+        Assert.Equal(string.Empty, result.Email);
+        Assert.Null(result.ResumeFileName);
+        Assert.Null(result.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task UpdateProfileDetailsAsync_TrimsAndPersistsDetails()
+    {
+        var userId = Guid.NewGuid();
+        var request = new UpdateProfileRequest
+        {
+            Name = "  Ada Lovelace  ",
+            Email = "  ada@example.com ",
+            Phone = " 555-0100 ",
+            Resume = " 5+ years .NET ",
+            CoverLetter = " Excited to apply "
+        };
+
+        var result = await CreateService().UpdateProfileDetailsAsync(userId, request, CancellationToken.None);
+
+        _userRepository.Verify(repository => repository.UpsertProfileDetailsAsync(
+            It.Is<UserProfile>(p =>
+                p.UserId == userId &&
+                p.FullName == "Ada Lovelace" &&
+                p.ContactEmail == "ada@example.com" &&
+                p.Phone == "555-0100" &&
+                p.ResumeSummary == "5+ years .NET" &&
+                p.CoverLetter == "Excited to apply"),
+            It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal("Ada Lovelace", result.Name);
+        Assert.Equal("ada@example.com", result.Email);
+    }
+
+    [Fact]
+    public async Task GetResumeAsync_DetailsOnlyNoResume_ReturnsNull()
+    {
+        var userId = Guid.NewGuid();
+        _userRepository
+            .Setup(repository => repository.GetProfileMetaAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UserProfile
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                FullName = "Ada",
+                ResumeFileName = string.Empty
+            });
+
+        var result = await CreateService().GetResumeAsync(userId, CancellationToken.None);
+
+        Assert.Null(result);
+    }
 }
 

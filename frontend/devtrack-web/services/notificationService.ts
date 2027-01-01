@@ -1,11 +1,4 @@
-import { apiClient } from "@/utils/apiClient";
-
-type ApiResponse<T> = {
-  success: boolean;
-  message: string;
-  data: T | null;
-  errors?: unknown;
-};
+import { apiClient, type ApiResponse } from "@/utils/apiClient";
 
 export async function sendTestEmail() {
   const response = await apiClient.post<ApiResponse<null>>("/notifications/test");

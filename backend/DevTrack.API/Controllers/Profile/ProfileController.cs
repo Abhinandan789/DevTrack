@@ -1,4 +1,5 @@
 using DevTrack.API.Common;
+using DevTrack.Application.DTOs.Profile;
 using DevTrack.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,7 +10,7 @@ namespace DevTrack.API.Controllers.Profile;
 [ApiController]
 [Route("api/v1/profile")]
 /// <summary>
-/// Endpoints for the user's resume (upload, download, parse, delete).
+/// Endpoints for the user's quick-apply profile fields and resume (upload, download, parse, delete).
 /// </summary>
 public class ProfileController : ApiControllerBase
 {
@@ -20,6 +21,51 @@ public class ProfileController : ApiControllerBase
     {
         _profileService = profileService;
         _logger = logger;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetProfile(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var userId = GetUserId();
+            var profile = await _profileService.GetProfileDetailsAsync(userId, cancellationToken);
+            return OkResponse(profile, "Profile retrieved successfully");
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequestResponse(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unhandled error retrieving profile.");
+            return ErrorResponse(ex);
+        }
+    }
+
+    [HttpPut]
+    public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileRequest request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            return ValidationFailedResponse();
+        }
+
+        try
+        {
+            var userId = GetUserId();
+            var profile = await _profileService.UpdateProfileDetailsAsync(userId, request, cancellationToken);
+            return OkResponse(profile, "Profile saved successfully");
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequestResponse(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unhandled error saving profile.");
+            return ErrorResponse(ex);
+        }
     }
 
     [HttpGet("resume")]

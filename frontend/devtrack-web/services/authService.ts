@@ -1,11 +1,4 @@
-import { apiClient } from "@/utils/apiClient";
-
-type ApiResponse<T> = {
-  success: boolean;
-  message: string;
-  data: T | null;
-  errors?: unknown;
-};
+import { apiClient, type ApiResponse } from "@/utils/apiClient";
 
 type AuthResponse = {
   token: string;
@@ -58,4 +51,8 @@ export async function getCurrentUser() {
   }
 
   return response.data;
+}
+
+export async function logoutRequest() {
+  await apiClient.post<ApiResponse<null>>("/auth/logout");
 }

@@ -110,6 +110,18 @@ public class RemoteOkApiProviderTests
             provider.SearchJobsAsync(new JobSearchRequest { Keyword = "", Page = "1" }));
     }
 
+    [Fact]
+    public async Task SearchJobsAsync_ProducesStableDistinctJobIds()
+    {
+        var provider = BuildProvider();
+        var firstRun = await provider.SearchJobsAsync(new JobSearchRequest { Keyword = "", Page = "1" });
+        var secondRun = await provider.SearchJobsAsync(new JobSearchRequest { Keyword = "", Page = "1" });
+
+        Assert.All(firstRun, job => Assert.NotEqual(Guid.Empty, job.Id));
+        Assert.Equal(firstRun.Select(j => j.Id), secondRun.Select(j => j.Id));
+        Assert.Equal(firstRun.Count, firstRun.Select(j => j.Id).Distinct().Count());
+    }
+
     private sealed class FakeHttpMessageHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, HttpResponseMessage> _responder;

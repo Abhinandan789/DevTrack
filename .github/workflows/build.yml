@@ -74,6 +74,9 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
+      - name: Run tests
+        run: npm test
+
       - name: Build
         env:
           NEXT_PUBLIC_API_URL: http://localhost:5165/api/v1

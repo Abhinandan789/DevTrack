@@ -14,16 +14,19 @@ public class AuthController : ApiControllerBase
 {
     private readonly IAuthService _authService;
     private readonly IUserRepository _userRepository;
+    private readonly IConfiguration _configuration;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
         IAuthService authService,
         IUserRepository userRepository,
+        IConfiguration configuration,
         IWebHostEnvironment environment,
         ILogger<AuthController> logger) : base(environment)
     {
         _authService = authService;
         _userRepository = userRepository;
+        _configuration = configuration;
         _logger = logger;
     }
 
@@ -66,6 +69,17 @@ public class AuthController : ApiControllerBase
         try
         {
             var response = await _authService.LoginAsync(request, cancellationToken);
+            var expiryMinutes = _configuration.GetValue("Jwt:ExpiryMinutes", 60);
+            if (expiryMinutes <= 0)
+            {
+                expiryMinutes = 60;
+            }
+
+            Response.Cookies.Append(
+                AuthCookies.CookieName,
+                response.Token,
+                AuthCookies.BuildOptions(Request, TimeSpan.FromMinutes(expiryMinutes)));
+
             return OkResponse(response, "User logged in successfully");
         }
         catch (ArgumentException ex)
@@ -81,6 +95,14 @@ public class AuthController : ApiControllerBase
             _logger.LogError(ex, "Unhandled error processing authentication request.");
             return ErrorResponse(ex);
         }
+    }
+
+    [DisableRateLimiting]
+    [HttpPost("logout")]
+    public IActionResult Logout()
+    {
+        Response.Cookies.Delete(AuthCookies.CookieName, AuthCookies.BuildOptions(Request));
+        return SuccessWithoutData("User logged out successfully");
     }
 
     [Authorize]

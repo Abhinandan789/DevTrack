@@ -29,5 +29,6 @@ public interface IUserRepository
     /// </summary>
     Task<UserProfile?> GetProfileMetaAsync(Guid userId, CancellationToken cancellationToken);
     Task UpsertProfileAsync(UserProfile profile, CancellationToken cancellationToken);
+    Task UpsertProfileDetailsAsync(UserProfile profile, CancellationToken cancellationToken);
     Task<bool> RemoveProfileAsync(Guid userId, CancellationToken cancellationToken);
 }
