@@ -102,17 +102,19 @@ function JobsPageContent() {
   const urlKeyword = searchParams.get("keyword")?.trim() || defaultKeyword;
   const hasLoadedMetaRef = useRef(false);
   const searchRequestIdRef = useRef(0);
+  const parseInFlightRef = useRef(false);
+  const uploadInFlightRef = useRef(false);
   const { user } = useAuth();
   const { showToast } = useToast();
   const [keyword, setKeyword] = useState(urlKeyword);
   const [techOnly, setTechOnly] = useState(true);
   const [jobs, setJobs] = useState<Job[]>([]);
-  const { applications, setApplications, refreshApplications } = useApplications();
+  const {
+    appliedJobIds: appliedSet,
+    setApplications,
+    refreshApplications,
+  } = useApplications();
   const [savedIds, setSavedIds] = useState<string[]>([]);
-  const appliedIds = useMemo(
-    () => applications.map((item) => item.jobId),
-    [applications],
-  );
   const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
   const [visibleCount, setVisibleCount] = useState(pageSize);
   const [isLoading, setIsLoading] = useState(true);
@@ -132,7 +134,6 @@ function JobsPageContent() {
   const [resumeError, setResumeError] = useState("");
 
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
-  const appliedSet = useMemo(() => new Set(appliedIds), [appliedIds]);
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const visibleJobs = useMemo(
     () => jobs.slice(0, visibleCount),
@@ -519,9 +520,26 @@ function JobsPageContent() {
     return filled;
   }
 
+  async function runParseResumeOnce() {
+    if (parseInFlightRef.current) {
+      return null;
+    }
+
+    parseInFlightRef.current = true;
+    try {
+      return await parseResume();
+    } finally {
+      parseInFlightRef.current = false;
+    }
+  }
+
   async function handleAutoFillFromResume() {
     if (!resumeInfo) {
       setResumeError("Upload a resume first, then auto-fill your profile.");
+      return;
+    }
+
+    if (parseInFlightRef.current) {
       return;
     }
 
@@ -529,7 +547,7 @@ function JobsPageContent() {
     setResumeError("");
 
     try {
-      const parsed = await parseResume();
+      const parsed = await runParseResumeOnce();
       if (!parsed) {
         setResumeError("Couldn't read text from this resume — fill the fields manually.");
         return;
@@ -575,12 +593,17 @@ function JobsPageContent() {
   }
 
   async function handleResumeUpload(file: File) {
+    if (uploadInFlightRef.current) {
+      return;
+    }
+
     const validationError = validateResumeFile(file);
     if (validationError) {
       setResumeError(validationError);
       return;
     }
 
+    uploadInFlightRef.current = true;
     setResumeError("");
     setIsUploadingResume(true);
 
@@ -599,22 +622,31 @@ function JobsPageContent() {
         resumeFileName: result.data?.resumeFileName ?? current.resumeFileName,
       }));
 
-      // Best-effort auto-fill: never blocks the upload if parsing fails.
-      try {
-        const parsed = await parseResume();
-        if (parsed) {
-          const filled = applyParsedResume(parsed);
-          if (filled.length > 0) {
-            showToast({
-              title: "Resume uploaded & profile prefilled",
-              description: `Filled ${filled.join(", ")} from your resume — review before saving.`,
-              variant: "success",
-            });
-            return;
+      // Best-effort auto-fill only when at least one profile field is still empty,
+      // and guarded against duplicate concurrent parse requests.
+      const hasEmptyProfileField =
+        !profile.name.trim() ||
+        !profile.email.trim() ||
+        !profile.phone.trim() ||
+        !profile.resume.trim();
+
+      if (hasEmptyProfileField) {
+        try {
+          const parsed = await runParseResumeOnce();
+          if (parsed) {
+            const filled = applyParsedResume(parsed);
+            if (filled.length > 0) {
+              showToast({
+                title: "Resume uploaded & profile prefilled",
+                description: `Filled ${filled.join(", ")} from your resume — review before saving.`,
+                variant: "success",
+              });
+              return;
+            }
           }
+        } catch {
+          // Parsing is optional; continue with a plain upload toast.
         }
-      } catch {
-        // Parsing is optional; continue with a plain upload toast.
       }
 
       showToast({
@@ -627,6 +659,7 @@ function JobsPageContent() {
         uploadError instanceof Error ? uploadError.message : "Unable to upload resume.";
       setResumeError(message);
     } finally {
+      uploadInFlightRef.current = false;
       setIsUploadingResume(false);
     }
   }

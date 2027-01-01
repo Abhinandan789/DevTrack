@@ -61,7 +61,8 @@ public class NotificationsController : ApiControllerBase
 
             if (!delivered)
             {
-                return BadRequestResponse("Email provider is not configured. Set Resend:ApiKey (or RESEND_API_KEY) and restart the API.");
+                _logger.LogWarning("Test email was not sent because the email provider is not configured (set Resend:ApiKey or RESEND_API_KEY).");
+                return BadRequestResponse("Email reminders aren't enabled yet.");
             }
 
             return SuccessWithoutData("Test email sent successfully");

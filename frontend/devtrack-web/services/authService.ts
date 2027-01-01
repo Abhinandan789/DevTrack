@@ -18,10 +18,14 @@ export type CurrentUser = {
 };
 
 export async function login(email: string, password: string) {
-  const response = await apiClient.post<ApiResponse<AuthResponse>>("/auth/login", {
-    email,
-    password,
-  });
+  const response = await apiClient.post<ApiResponse<AuthResponse>>(
+    "/auth/login",
+    {
+      email,
+      password,
+    },
+    { skipAuthRedirect: true },
+  );
 
   if (!response.success || !response.data) {
     throw new Error(response.message || "Invalid credentials.");

@@ -17,6 +17,8 @@ import { getApplications, type Application } from "@/services/applicationService
 
 type ApplicationsContextValue = {
   applications: Application[];
+  appliedJobIds: Set<string>;
+  applicationsByJobId: Map<string, Application>;
   setApplications: Dispatch<SetStateAction<Application[]>>;
   isLoading: boolean;
   error: string;
@@ -127,15 +129,35 @@ export function ApplicationsProvider({ children }: { children: ReactNode }) {
     });
   }, [refreshApplications]);
 
+  const applicationsByJobId = useMemo(
+    () => new Map(applications.map((item) => [item.jobId, item])),
+    [applications],
+  );
+
+  const appliedJobIds = useMemo(
+    () => new Set(applicationsByJobId.keys()),
+    [applicationsByJobId],
+  );
+
   const value = useMemo(
     () => ({
       applications,
+      appliedJobIds,
+      applicationsByJobId,
       setApplications,
       isLoading,
       error,
       refreshApplications,
     }),
-    [applications, error, isLoading, refreshApplications, setApplications],
+    [
+      applications,
+      applicationsByJobId,
+      appliedJobIds,
+      error,
+      isLoading,
+      refreshApplications,
+      setApplications,
+    ],
   );
 
   return (
