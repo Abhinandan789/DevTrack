@@ -14,9 +14,10 @@ public static class InboundEmailServiceCollectionExtensions
 {
     public static IServiceCollection AddInboundEmailImports(this IServiceCollection services, IConfiguration configuration)
     {
-        var inboundDomain = configuration["Resend:InboundDomain"]
-            ?? Environment.GetEnvironmentVariable("RESEND_INBOUND_DOMAIN")
-            ?? string.Empty;
+        var configuredDomain = configuration["Resend:InboundDomain"];
+        var inboundDomain = !string.IsNullOrWhiteSpace(configuredDomain)
+            ? configuredDomain
+            : Environment.GetEnvironmentVariable("RESEND_INBOUND_DOMAIN") ?? string.Empty;
 
         services.AddSingleton(new InboundEmailOptions
         {

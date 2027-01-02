@@ -24,8 +24,10 @@ public class ResendInboundClient : IResendInboundClient
     {
         _httpClient = httpClient;
         _logger = logger;
-        _apiKey = configuration["Resend:ApiKey"]
-            ?? Environment.GetEnvironmentVariable("RESEND_API_KEY");
+        var configuredKey = configuration["Resend:ApiKey"];
+        _apiKey = !string.IsNullOrWhiteSpace(configuredKey)
+            ? configuredKey
+            : Environment.GetEnvironmentVariable("RESEND_API_KEY");
     }
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_apiKey);

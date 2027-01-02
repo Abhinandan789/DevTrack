@@ -16,8 +16,10 @@ public class SvixWebhookVerifier : IWebhookSignatureVerifier
 
     public SvixWebhookVerifier(IConfiguration configuration)
     {
-        var rawSecret = configuration["Resend:WebhookSecret"]
-            ?? Environment.GetEnvironmentVariable("RESEND_WEBHOOK_SECRET");
+        var configuredSecret = configuration["Resend:WebhookSecret"];
+        var rawSecret = !string.IsNullOrWhiteSpace(configuredSecret)
+            ? configuredSecret
+            : Environment.GetEnvironmentVariable("RESEND_WEBHOOK_SECRET");
 
         if (string.IsNullOrWhiteSpace(rawSecret))
         {
