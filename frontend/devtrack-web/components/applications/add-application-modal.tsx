@@ -20,6 +20,14 @@ type AddApplicationModalProps = {
   onError: (message: string) => void;
 };
 
+function getLocalTodayInput() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export function AddApplicationModal({
   isOpen,
   onClose,
@@ -31,9 +39,7 @@ export function AddApplicationModal({
   const [platform, setPlatform] = useState<string>("Manual");
   const [status, setStatus] = useState<ApplicationStatus>(0);
   const [location, setLocation] = useState("Remote");
-  const [appliedAt, setAppliedAt] = useState(() =>
-    new Date().toISOString().slice(0, 10),
-  );
+  const [appliedAt, setAppliedAt] = useState(getLocalTodayInput);
   const [interviewDate, setInterviewDate] = useState("");
   const [url, setUrl] = useState("");
   const [notes, setNotes] = useState("");
@@ -43,6 +49,8 @@ export function AddApplicationModal({
     if (!isOpen) {
       return;
     }
+
+    setAppliedAt(getLocalTodayInput());
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -91,6 +99,7 @@ export function AddApplicationModal({
       setPlatform("Manual");
       setStatus(0);
       setLocation("Remote");
+      setAppliedAt(getLocalTodayInput());
       setInterviewDate("");
       setUrl("");
       setNotes("");
