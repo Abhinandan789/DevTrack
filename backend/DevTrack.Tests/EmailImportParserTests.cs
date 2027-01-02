@@ -645,4 +645,109 @@ public class EmailImportParserTests
                 h.Note.Contains("manual override")),
             It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Fact]
+    public async Task PreviewEmailImportAsync_PreservesIdentityQueryParamsInUrlMatching()
+    {
+        var userId = Guid.NewGuid();
+        var existing = new ApplicationEntity
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            JobId = Guid.NewGuid(),
+            Status = ApplicationStatus.Applied,
+            AppliedAt = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc),
+            Job = new Job
+            {
+                Id = Guid.NewGuid(),
+                Company = "Acme",
+                Title = "Software Engineer",
+                Url = "https://www.linkedin.com/jobs/view/?currentJobId=111111"
+            }
+        };
+
+        _applicationRepository
+            .Setup(repo => repo.GetByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([existing]);
+
+        var distinctRoleEml = """
+            From: LinkedIn <jobs-noreply@linkedin.com>
+            Subject: Your application was sent to Globex
+            Date: Fri, 04 Dec 2026 09:00:00 +0000
+            Content-Type: text/plain; charset=utf-8
+
+            Your application was sent to Globex
+            Platform Engineer
+            Remote
+            https://www.linkedin.com/jobs/view/?currentJobId=222222&trk=email
+            """;
+
+        var preview = await CreateService().PreviewEmailImportAsync(userId, [("globex.eml", distinctRoleEml)], CancellationToken.None);
+
+        Assert.Equal(1, preview.ValidNewRows);
+        Assert.Equal(0, preview.DuplicateRows);
+        Assert.Equal("Create", preview.Rows[0].Action);
+    }
+
+    [Fact]
+    public async Task PreviewAndImportEmails_MergesSameRoleFollowUpWithinBatch()
+    {
+        var userId = Guid.NewGuid();
+        _applicationRepository
+            .Setup(repo => repo.GetByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+        _applicationRepository
+            .Setup(repo => repo.CreateAsync(It.IsAny<ApplicationEntity>(), It.IsAny<CancellationToken>()))
+            .Returns((ApplicationEntity entity, CancellationToken _) => Task.FromResult(entity));
+        _applicationRepository
+            .Setup(repo => repo.UpdateAsync(It.IsAny<ApplicationEntity>(), It.IsAny<CancellationToken>()))
+            .Returns((ApplicationEntity entity, CancellationToken _) => Task.FromResult(entity));
+
+        var appliedEml = """
+            From: Wellfound <team@hi.wellfound.com>
+            Subject: Application to Contoso successfully submitted
+            Date: Sun, 06 Dec 2026 10:00:00 +0000
+            Content-Type: text/plain; charset=utf-8
+
+            Your application has been submitted!
+            * Full Stack Engineer
+            <https://wellfound.com/jobs/777777-full-stack-engineer>
+            """;
+
+        var rejectedEml = """
+            From: Wellfound <team@hi.wellfound.com>
+            Subject: An update from Contoso
+            Date: Thu, 31 Dec 2026 16:00:00 +0000
+            Content-Type: text/plain; charset=utf-8
+
+            Your applications to the following companies have expired.
+            Full Stack Engineer
+            <https://wellfound.com/jobs/777777-full-stack-engineer>
+            Contoso · Remote
+            """;
+
+        var service = CreateService();
+        // Deliberately pass rejected first to confirm chronological sorting merges properly.
+        var preview = await service.PreviewEmailImportAsync(
+            userId,
+            [("rejected.eml", rejectedEml), ("applied.eml", appliedEml)],
+            CancellationToken.None);
+
+        Assert.Equal(1, preview.ValidNewRows);
+        Assert.Equal(1, preview.UpdateRows);
+        Assert.Equal("Create", preview.Rows[0].Action);
+        Assert.Equal(ApplicationStatus.Applied, preview.Rows[0].Status);
+        Assert.Equal("Update", preview.Rows[1].Action);
+        Assert.Equal(ApplicationStatus.Rejected, preview.Rows[1].Status);
+
+        var result = await service.ImportEmailsAsync(
+            userId,
+            new EmailImportConfirmRequest { Rows = preview.Rows },
+            CancellationToken.None);
+
+        Assert.Equal(1, result.ImportedCount);
+        Assert.Equal(0, result.FailedCount);
+        Assert.Single(result.ImportedApplications);
+        Assert.Equal(ApplicationStatus.Rejected, result.ImportedApplications[0].Status);
+    }
 }

@@ -274,7 +274,7 @@ export function EmlImportModal({
                   : "Drag & drop .eml email files"}
               </p>
               <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                Gmail: open email → ⋮ → Download message · Up to 20 files, 5 MB each
+                Gmail: open email → ⋮ → Download message · Up to 20 files, 5 MB each (25 MB total)
               </p>
             </div>
             <label

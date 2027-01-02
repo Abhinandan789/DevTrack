@@ -4,13 +4,15 @@ import {
 } from "@/services/applicationService";
 import { toDateOnlyInput } from "@/utils/date";
 
-/** Escapes a cell according to RFC 4180 CSV rules. */
+/** Escapes a cell according to RFC 4180 CSV rules and neutralizes formula injection. */
 export function escapeCsvCell(value: string | null | undefined): string {
   const raw = value ?? "";
-  if (/[",\r\n]/.test(raw)) {
-    return `"${raw.replace(/"/g, '""')}"`;
+  // Prefix leading spreadsheet formula characters so Excel/Sheets treat them as text.
+  const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  if (/[",\r\n]/.test(neutralized)) {
+    return `"${neutralized.replace(/"/g, '""')}"`;
   }
-  return raw;
+  return neutralized;
 }
 
 export function buildApplicationsCsv(applications: Application[]): string {

@@ -280,7 +280,7 @@ public class ApplicationsController : ApiControllerBase
     }
 
     [HttpPost("import/eml/preview")]
-    [RequestSizeLimit(15 * 1024 * 1024)]
+    [RequestSizeLimit(25 * 1024 * 1024)]
     public async Task<IActionResult> PreviewEmailImport([FromForm] List<IFormFile> files, CancellationToken cancellationToken)
     {
         if (files is null || files.Count == 0)
@@ -294,6 +294,8 @@ public class ApplicationsController : ApiControllerBase
         }
 
         const long maxFileBytes = 5 * 1024 * 1024;
+        const long maxTotalBytes = 25 * 1024 * 1024;
+        long totalBytes = 0;
         var payload = new List<(string FileName, string Content)>(files.Count);
 
         foreach (var file in files)
@@ -305,7 +307,13 @@ public class ApplicationsController : ApiControllerBase
 
             if (file.Length > maxFileBytes)
             {
-                return BadRequestResponse($"File '{file.FileName}' exceeds the 5 MB limit.");
+                return BadRequestResponse($"File '{file.FileName}' exceeds the 5 MB per-file limit.");
+            }
+
+            totalBytes += file.Length;
+            if (totalBytes > maxTotalBytes)
+            {
+                return BadRequestResponse("Total .eml batch size must be 25 MB or smaller.");
             }
 
             var extension = Path.GetExtension(file.FileName);

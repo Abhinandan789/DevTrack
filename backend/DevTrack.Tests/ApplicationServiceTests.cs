@@ -187,7 +187,7 @@ public class ApplicationServiceTests
         Assert.Equal("Stripe", response.Company);
         Assert.NotEqual(Guid.Empty, response.JobId);
 
-        _userRepository.Verify(repo => repo.UpsertJobAsync(It.Is<Job>(j => j.Company == "Stripe" && j.Source == "Naukri"), It.IsAny<CancellationToken>()), Times.Once);
+        _userRepository.Verify(repo => repo.CreateJobAsync(It.Is<Job>(j => j.Company == "Stripe" && j.Source == "Naukri"), It.IsAny<CancellationToken>()), Times.Once);
         _applicationRepository.Verify(repo => repo.AddHistoryAsync(
             It.Is<ApplicationStatusHistory>(h => h.FromStatus == null && h.ToStatus == ApplicationStatus.Assessment && h.ChangeSource == "Naukri"),
             It.IsAny<CancellationToken>()), Times.Once);
@@ -271,5 +271,50 @@ public class ApplicationServiceTests
         Assert.Equal(1, preview.InvalidRows);
         Assert.Equal(ApplicationStatus.Assessment, preview.Rows[1].Status);
         Assert.Equal("Take-home, due Friday", preview.Rows[1].Notes);
+    }
+
+    [Fact]
+    public void CsvApplicationParser_FlagsInvalidDatesAndMatchesOaAsStandaloneToken()
+    {
+        const string csv = """
+            Company,Role,Status,Applied Date
+            Acme,Engineer,Onboarding,2027-01-02
+            Contoso,Developer,OA round,2027-01-02
+            Northstar,SRE,Applied,not-a-date
+            """;
+
+        var rows = CsvApplicationParser.Parse(csv);
+
+        Assert.Equal(3, rows.Count);
+        Assert.Equal(ApplicationStatus.Applied, rows[0].Status); // "Onboarding" must NOT match "oa"
+        Assert.Equal(ApplicationStatus.Assessment, rows[1].Status); // standalone "OA" matches
+        Assert.NotNull(rows[2].Error);
+        Assert.Contains("Invalid Applied Date", rows[2].Error);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_LongSourcePlatform_ClampsHistoryChangeSourceTo40Chars()
+    {
+        var userId = Guid.NewGuid();
+        var longSource = new string('S', 55);
+        _applicationRepository
+            .Setup(repo => repo.GetByUserIdAndJobIdAsync(userId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ApplicationEntity?)null);
+        _applicationRepository
+            .Setup(repo => repo.CreateAsync(It.IsAny<ApplicationEntity>(), It.IsAny<CancellationToken>()))
+            .Returns((ApplicationEntity application, CancellationToken _) => Task.FromResult(application));
+
+        var response = await CreateService().ApplyAsync(userId, new CreateApplicationRequest
+        {
+            JobId = Guid.Empty,
+            Title = "Backend Engineer",
+            Company = "Acme",
+            Source = longSource
+        }, CancellationToken.None);
+
+        Assert.Equal(55, response.SourcePlatform.Length);
+        _applicationRepository.Verify(repo => repo.AddHistoryAsync(
+            It.Is<ApplicationStatusHistory>(h => h.ChangeSource.Length == 40),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 }

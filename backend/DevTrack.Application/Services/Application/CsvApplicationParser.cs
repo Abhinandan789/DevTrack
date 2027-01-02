@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using DevTrack.Application.DTOs.Applications;
 using DevTrack.Domain.Enums;
 
@@ -46,6 +47,9 @@ public static class CsvApplicationParser
             var interviewDateRaw = GetField(fields, headerMap, "interviewdate");
             var notes = GetField(fields, headerMap, "notes");
 
+            var appliedAt = ParseDate(appliedAtRaw);
+            var interviewDate = ParseDate(interviewDateRaw);
+
             var row = new CsvApplicationRow
             {
                 RowNumber = i + 1,
@@ -55,14 +59,22 @@ public static class CsvApplicationParser
                 SourcePlatform = string.IsNullOrWhiteSpace(source) ? "CSV" : source,
                 Url = url,
                 Status = ParseStatus(statusRaw),
-                AppliedAt = ParseDate(appliedAtRaw),
-                InterviewDate = ParseDate(interviewDateRaw),
+                AppliedAt = appliedAt,
+                InterviewDate = interviewDate,
                 Notes = string.IsNullOrWhiteSpace(notes) ? null : notes
             };
 
             if (string.IsNullOrWhiteSpace(row.Company) || string.IsNullOrWhiteSpace(row.Title))
             {
                 row.Error = "Company and Role/Title are required.";
+            }
+            else if (!string.IsNullOrWhiteSpace(appliedAtRaw) && !appliedAt.HasValue)
+            {
+                row.Error = $"Invalid Applied Date '{appliedAtRaw}'. Use YYYY-MM-DD format.";
+            }
+            else if (!string.IsNullOrWhiteSpace(interviewDateRaw) && !interviewDate.HasValue)
+            {
+                row.Error = $"Invalid Interview Date '{interviewDateRaw}'. Use YYYY-MM-DD format.";
             }
 
             rows.Add(row);
@@ -123,7 +135,7 @@ public static class CsvApplicationParser
         {
             return ApplicationStatus.Rejected;
         }
-        if (normalized.Contains("assess") || normalized.Contains("test") || normalized.Contains("challenge") || normalized.Contains("take-home") || normalized.Contains("oa"))
+        if (normalized.Contains("assess") || normalized.Contains("test") || normalized.Contains("challenge") || normalized.Contains("take-home") || Regex.IsMatch(normalized, @"\boa\b"))
         {
             return ApplicationStatus.Assessment;
         }

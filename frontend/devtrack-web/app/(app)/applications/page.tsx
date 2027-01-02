@@ -52,10 +52,11 @@ const followUpAfterDays = 7;
 const boardColumns: ApplicationStatus[] = [0, 4, 1, 3, 2];
 
 function formatAppliedAt(appliedAt: string) {
-  return new Intl.DateTimeFormat("en", {
+  return formatDateOnly(appliedAt) || new Intl.DateTimeFormat("en", {
     month: "short",
     day: "numeric",
     year: "numeric",
+    timeZone: "UTC",
   }).format(new Date(appliedAt));
 }
 
