@@ -401,4 +401,98 @@ public class EmailImportParserTests
         Assert.Equal("Low", row.ConfidenceLevel);
         Assert.Contains(row.MatchedSignals, s => s.Contains("Warning", StringComparison.OrdinalIgnoreCase));
     }
+
+    [Fact]
+    public void JobEmailParser_AmbitionBoxNaukriConfirmation_MapsPlatformToNaukri()
+    {
+        var eml = """
+            From: AmbitionBox <reviews@ambitionbox.com>
+            Subject: =?UTF-8?Q?=E2=AD=90_You_applied_to_CGI_Inc_-_see_what_employees_have_to_say!?=
+            Date: Fri, 04 Dec 2026 08:57:10 +0530
+            Content-Type: text/html; charset=utf-8
+
+            <html><body><div>Hi Candidate, You've applied for a job at CGI Inc on Naukri.</div></body></html>
+            """;
+
+        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "ambitionbox-cgi.eml");
+
+        Assert.Equal("Naukri", row.SourcePlatform);
+        Assert.Equal("CGI Inc", row.Company);
+        Assert.Equal(ApplicationStatus.Applied, row.Status);
+        Assert.Contains(row.MatchedSignals, s => s.Contains("AmbitionBox confirmation for Naukri", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task PreviewAndImportEmails_MatchesOlderApplicationByUrlAndUpdatesStageWithHistory()
+    {
+        var userId = Guid.NewGuid();
+        var existingId = Guid.NewGuid();
+        var existing = new ApplicationEntity
+        {
+            Id = existingId,
+            UserId = userId,
+            JobId = Guid.NewGuid(),
+            SourcePlatform = "Wellfound",
+            Status = ApplicationStatus.Applied,
+            AppliedAt = new DateTime(2026, 12, 6, 13, 12, 39, DateTimeKind.Utc),
+            Notes = "Initial application",
+            Job = new Job
+            {
+                Id = Guid.NewGuid(),
+                Company = "Taskade",
+                Title = "Full Stack Engineer",
+                Url = "https://wellfound.com/jobs/5184606-full-stack-engineer"
+            }
+        };
+
+        _applicationRepository
+            .Setup(repo => repo.GetByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([existing]);
+        _applicationRepository
+            .Setup(repo => repo.UpdateAsync(It.IsAny<ApplicationEntity>(), It.IsAny<CancellationToken>()))
+            .Returns((ApplicationEntity entity, CancellationToken _) => Task.FromResult(entity));
+
+        var updateEml = """
+            From: Wellfound <team@hi.wellfound.com>
+            Subject: An update from Taskade
+            Date: Thu, 31 Dec 2026 16:29:00 +0000
+            Content-Type: text/plain; charset=utf-8
+
+            An update about your application
+            Your applications to the following companies have expired.
+
+            Full Stack Engineer
+            <https://wellfound.com/jobs/5184606-full-stack-engineer?utm_source=test>
+            Taskade · San Francisco · Singapore · Remote
+            Expired, Applied 25 days ago
+            """;
+
+        var service = CreateService();
+        var preview = await service.PreviewEmailImportAsync(userId, [("update.eml", updateEml)], CancellationToken.None);
+
+        Assert.Equal(1, preview.UpdateRows);
+        Assert.Equal(0, preview.ValidNewRows);
+        Assert.Equal(0, preview.DuplicateRows);
+        Assert.Equal("Update", preview.Rows[0].Action);
+        Assert.Equal(existingId, preview.Rows[0].MatchedApplicationId);
+        Assert.Equal(ApplicationStatus.Applied, preview.Rows[0].ExistingStatus);
+        Assert.Equal(ApplicationStatus.Rejected, preview.Rows[0].Status);
+
+        var result = await service.ImportEmailsAsync(
+            userId,
+            new EmailImportConfirmRequest { Rows = preview.Rows },
+            CancellationToken.None);
+
+        Assert.Equal(1, result.UpdatedCount);
+        Assert.Equal(0, result.ImportedCount);
+        Assert.Equal(ApplicationStatus.Rejected, existing.Status);
+        Assert.Equal(new DateTime(2026, 12, 6, 13, 12, 39, DateTimeKind.Utc), existing.AppliedAt);
+        _applicationRepository.Verify(repo => repo.AddHistoryAsync(
+            It.Is<ApplicationStatusHistory>(h =>
+                h.ApplicationId == existingId &&
+                h.FromStatus == ApplicationStatus.Applied &&
+                h.ToStatus == ApplicationStatus.Rejected &&
+                h.ChangedAt.Date == new DateTime(2026, 12, 31)),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
 }

@@ -37,8 +37,8 @@ public static partial class JobEmailParser
     [
         new(
             "Naukri",
-            ["naukri.com", "infoedge.com"],
-            ["naukri.com", "naukri"],
+            ["naukri.com", "infoedge.com", "ambitionbox.com"],
+            ["naukri.com", "naukri", "on naukri"],
             ExtractNaukri),
         new(
             "Wellfound",
@@ -258,7 +258,11 @@ public static partial class JobEmailParser
             // "Acme Corp has shortlisted your profile for Backend Developer"
             @"^(?<company>.+?)\s+has\s+(?:shortlisted|viewed|invited).*?for\s+(?<title>.+?)(?:$|[.!\n|])",
             // "Thanks for applying to Walled AI" / "Thank you for applying to Acme Corp"
-            @"thank(?:s| you)\s+for\s+applying\s+to\s+(?<company>[^.,!|\n]+?)(?:$|[.!\n|])"
+            @"thank(?:s| you)\s+for\s+applying\s+to\s+(?<company>[^.,!|\n]+?)(?:$|[.!\n|])",
+            // AmbitionBox confirmation sent for Naukri applications:
+            // "You applied to CGI Inc - see what employees have to say!"
+            // "You've applied for a job at CGI Inc on Naukri."
+            @"you(?:'ve|\s+have)?\s+applied\s+(?:for\s+a\s+job\s+at|to)\s+(?<company>[^.,!|\n\-–—]+?)(?:\s+on\s+naukri|\s*[\-–—|]|$)"
         };
 
         foreach (var pattern in patterns)
@@ -279,7 +283,10 @@ public static partial class JobEmailParser
                         location = ExtractLabeledValue(body, "Location");
                     }
                 }
-                signals.Add("Matched Naukri application format");
+                var isAmbitionBox = message.FromAddress.Contains("ambitionbox", StringComparison.OrdinalIgnoreCase);
+                signals.Add(isAmbitionBox
+                    ? "AmbitionBox confirmation for Naukri application"
+                    : "Matched Naukri application format");
                 return (
                     match.Groups["company"].Value,
                     match.Groups["title"].Value,
@@ -610,7 +617,7 @@ public static partial class JobEmailParser
             (ApplicationStatus.Rejected, "Rejected", ["not moving forward", "will not be proceeding", "move forward with other candidates", "regret to inform", "unfortunately", "position has been filled", "application was not selected", "unable to offer", "decided not to proceed", "have expired", "has expired", "expired, applied"]),
             (ApplicationStatus.Assessment, "Assessment", ["coding challenge", "online assessment", "technical assessment", "assessment submission", "hackerrank", "codility", "codesignal", "take-home", "take home assignment", "practical assignment", "assignment link", "complete the assignment", "resubmit the assignment", "aptitude test", "complete the assessment", "online test"]),
             (ApplicationStatus.Interview, "Interview", ["invite you to interview", "interview invitation", "schedule an interview", "schedule a call", "phone screen", "technical round", "hiring manager call", "next round", "calendly.com", "zoom.us/j/", "meet.google.com/", "teams.microsoft.com"]),
-            (ApplicationStatus.Applied, "Applied", ["thank you for applying", "thanks for applying", "application received", "application submitted", "successfully submitted", "application has been submitted", "successfully applied", "we received your application", "application was sent", "confirming your application", "thank you for your interest"])
+            (ApplicationStatus.Applied, "Applied", ["thank you for applying", "thanks for applying", "you applied to", "applied for a job at", "application received", "application submitted", "successfully submitted", "application has been submitted", "successfully applied", "we received your application", "application was sent", "confirming your application", "thank you for your interest"])
         };
 
         // Prefer subject matches over body matches.
@@ -714,7 +721,13 @@ public static partial class JobEmailParser
                lower.Contains("your daily update: jobs found") ||
                lower.Contains("ready to ace your interview") ||
                lower.Contains("naukri minis") ||
-               lower.Contains("email verification");
+               lower.Contains("email verification") ||
+               lower.Contains("rate ") && lower.Contains("anonymously") ||
+               lower.Contains("reviews of ") ||
+               lower.Contains("reviews & salaries") ||
+               lower.Contains("salary & interview insights") ||
+               lower.Contains("take action: your") ||
+               lower.Contains("reminder: complete your");
     }
 
     private static Match? MatchFirst(string pattern, string subject, string body)

@@ -20,6 +20,7 @@ describe("email import service", () => {
         rows: [],
         totalFiles: 2,
         validNewRows: 2,
+        updateRows: 0,
         duplicateRows: 0,
         lowConfidenceRows: 0,
         invalidRows: 0,
@@ -51,10 +52,12 @@ describe("email import service", () => {
       message: "ok",
       data: {
         importedCount: 1,
+        updatedCount: 0,
         skippedDuplicateCount: 0,
         failedCount: 0,
         errors: [],
         importedApplications: [],
+        updatedApplications: [],
       },
     });
 
@@ -74,6 +77,7 @@ describe("email import service", () => {
         confidenceLevel: "High",
         matchedSignals: [],
         isDuplicate: false,
+        action: "Create",
       },
     ];
 

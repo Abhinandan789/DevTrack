@@ -78,6 +78,10 @@ export type EmailApplicationRow = {
   isDuplicate: boolean;
   duplicateApplicationId?: string | null;
   duplicateReason?: string | null;
+  action: "Create" | "Update" | "Skip";
+  matchedApplicationId?: string | null;
+  existingStatus?: ApplicationStatus | null;
+  matchReason?: string | null;
   error?: string | null;
 };
 
@@ -85,6 +89,7 @@ export type EmailImportPreviewResponse = {
   rows: EmailApplicationRow[];
   totalFiles: number;
   validNewRows: number;
+  updateRows: number;
   duplicateRows: number;
   lowConfidenceRows: number;
   invalidRows: number;
@@ -92,10 +97,12 @@ export type EmailImportPreviewResponse = {
 
 export type EmailImportResultResponse = {
   importedCount: number;
+  updatedCount: number;
   skippedDuplicateCount: number;
   failedCount: number;
   errors: string[];
   importedApplications: Application[];
+  updatedApplications: Application[];
 };
 
 export const applicationPlatformOptions = [

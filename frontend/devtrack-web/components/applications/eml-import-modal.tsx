@@ -110,12 +110,13 @@ export function EmlImportModal({
       const nextPreview = await previewEmailImport(validFiles);
       setPreview(nextPreview);
       setRows(nextPreview.rows);
-      // Pre-select ready, non-duplicate, Medium/High confidence rows.
+      // Pre-select ready, non-duplicate, Medium/High confidence rows (including stage updates!).
       const defaultSelected = new Set(
         nextPreview.rows
           .filter(
             (row) =>
               isRowReady(row) &&
+              row.action !== "Skip" &&
               !row.isDuplicate &&
               row.confidenceLevel !== "Low",
           )
@@ -197,8 +198,15 @@ export function EmlImportModal({
     }
   }
 
-  const readySelectedCount = rows.filter(
+  const readySelectedRows = rows.filter(
     (row) => selectedRows.has(row.rowNumber) && isRowReady(row),
+  );
+  const readySelectedCount = readySelectedRows.length;
+  const selectedUpdateCount = readySelectedRows.filter(
+    (row) => row.action === "Update",
+  ).length;
+  const selectedCreateCount = readySelectedRows.filter(
+    (row) => row.action !== "Update",
   ).length;
 
   return (
@@ -300,6 +308,11 @@ export function EmlImportModal({
                 <span className="rounded-full border border-[var(--emerald-border)] bg-[var(--emerald-soft)] px-2.5 py-1 text-[var(--emerald)]">
                   {preview.validNewRows} new
                 </span>
+                {preview.updateRows > 0 ? (
+                  <span className="rounded-full border border-[var(--blue-border)] bg-[var(--blue-soft)] px-2.5 py-1 text-[var(--blue)]">
+                    {preview.updateRows} update{preview.updateRows === 1 ? "" : "s"}
+                  </span>
+                ) : null}
                 <span className="rounded-full border border-[var(--amber-border)] bg-[var(--amber-soft)] px-2.5 py-1 text-[var(--amber)]">
                   {preview.duplicateRows} duplicate{preview.duplicateRows === 1 ? "" : "s"}
                 </span>
@@ -376,6 +389,15 @@ export function EmlImportModal({
                               >
                                 {statusMeta.label}
                               </span>
+                              {row.action === "Update" &&
+                              row.existingStatus !== null &&
+                              row.existingStatus !== undefined ? (
+                                <span className="rounded-full border border-[var(--blue-border)] bg-[var(--blue-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--blue)]">
+                                  Update:{" "}
+                                  {getApplicationStatusMeta(row.existingStatus).label}{" "}
+                                  → {statusMeta.label}
+                                </span>
+                              ) : null}
                               {row.isDuplicate ? (
                                 <span className="rounded-full border border-[var(--amber-border)] bg-[var(--amber-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--amber)]">
                                   Duplicate
@@ -383,6 +405,30 @@ export function EmlImportModal({
                               ) : null}
                             </div>
                           </div>
+
+                          {row.matchReason ? (
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--blue-border)] bg-[var(--blue-soft)] px-2.5 py-1.5 text-[11px] text-[var(--blue)]">
+                              <span>{row.matchReason}</span>
+                              {row.matchedApplicationId ? (
+                                <select
+                                  aria-label={`Action for ${row.fileName}`}
+                                  value={row.action}
+                                  onChange={(event) =>
+                                    updateRow(row.rowNumber, {
+                                      action: event.target.value as
+                                        | "Create"
+                                        | "Update"
+                                        | "Skip",
+                                    })
+                                  }
+                                  className="rounded border border-[var(--blue-border)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-primary)] outline-none"
+                                >
+                                  <option value="Update">Update existing</option>
+                                  <option value="Create">Create as new</option>
+                                </select>
+                              ) : null}
+                            </div>
+                          ) : null}
 
                           {row.duplicateReason ? (
                             <p className="rounded-lg border border-[var(--amber-border)] bg-[var(--amber-soft)] px-2.5 py-1.5 text-[11px] text-[var(--amber)]">
@@ -533,8 +579,12 @@ export function EmlImportModal({
               onClick={() => void handleConfirmImport()}
             >
               {isImporting
-                ? "Importing..."
-                : `Import ${readySelectedCount || ""}`.trim()}
+                ? "Applying..."
+                : selectedUpdateCount > 0 && selectedCreateCount === 0
+                  ? `Update ${selectedUpdateCount}`
+                  : selectedUpdateCount > 0
+                    ? `Apply ${readySelectedCount}`
+                    : `Import ${readySelectedCount || ""}`.trim()}
             </Button>
           </div>
         </div>

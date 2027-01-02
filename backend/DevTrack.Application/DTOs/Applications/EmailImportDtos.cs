@@ -45,6 +45,10 @@ public class EmailApplicationRow
     public bool IsDuplicate { get; set; }
     public Guid? DuplicateApplicationId { get; set; }
     public string? DuplicateReason { get; set; }
+    public string Action { get; set; } = "Create";
+    public Guid? MatchedApplicationId { get; set; }
+    public ApplicationStatus? ExistingStatus { get; set; }
+    public string? MatchReason { get; set; }
     public string? Error { get; set; }
 }
 
@@ -56,6 +60,7 @@ public class EmailImportPreviewResponse
     public List<EmailApplicationRow> Rows { get; set; } = new();
     public int TotalFiles { get; set; }
     public int ValidNewRows { get; set; }
+    public int UpdateRows { get; set; }
     public int DuplicateRows { get; set; }
     public int LowConfidenceRows { get; set; }
     public int InvalidRows { get; set; }
@@ -75,8 +80,10 @@ public class EmailImportConfirmRequest
 public class EmailImportResultResponse
 {
     public int ImportedCount { get; set; }
+    public int UpdatedCount { get; set; }
     public int SkippedDuplicateCount { get; set; }
     public int FailedCount { get; set; }
     public List<string> Errors { get; set; } = new();
     public List<ApplicationResponse> ImportedApplications { get; set; } = new();
+    public List<ApplicationResponse> UpdatedApplications { get; set; } = new();
 }

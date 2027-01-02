@@ -12,6 +12,7 @@ namespace DevTrack.Application.Services.Application;
 public class ApplicationService : IApplicationService
 {
     private const int DuplicateWindowDays = 14;
+    private const int EmailMatchWindowDays = 180;
 
     private readonly IApplicationRepository _applicationRepository;
     private readonly IUserRepository _userRepository;
@@ -424,12 +425,14 @@ public class ApplicationService : IApplicationService
                 Id: app.Id,
                 CompanyRaw: app.Job?.Company ?? string.Empty,
                 TitleRaw: app.Job?.Title ?? string.Empty,
+                UrlKey: NormalizeUrlKey(app.Job?.Url),
                 Company: CsvApplicationParser.NormalizeCompany(app.Job?.Company),
                 Title: CsvApplicationParser.NormalizeTitle(app.Job?.Title),
+                Status: app.Status,
                 Date: app.AppliedAt.Date))
             .ToList();
 
-        var seenInBatch = new List<(string FileName, string Company, string Title, DateTime Date)>();
+        var seenInBatch = new List<(string FileName, string Company, string Title, string UrlKey, ApplicationStatus Status, DateTime Date)>();
         var rows = new List<EmailApplicationRow>(files.Count);
 
         for (var i = 0; i < files.Count; i++)
@@ -437,39 +440,71 @@ public class ApplicationService : IApplicationService
             var (fileName, content) = files[i];
             var message = EmlMessageParser.Parse(content);
             var row = JobEmailParser.Parse(message, fileName, rowNumber: i + 1);
+            row.Action = "Create";
 
             if (!string.IsNullOrWhiteSpace(row.Company) && !string.IsNullOrWhiteSpace(row.Title))
             {
                 var companyKey = CsvApplicationParser.NormalizeCompany(row.Company);
                 var titleKey = CsvApplicationParser.NormalizeTitle(row.Title);
+                var urlKey = NormalizeUrlKey(row.Url);
                 var date = (row.AppliedAt ?? DateTime.UtcNow).Date;
 
-                var existingMatch = existingKeys.FirstOrDefault(existing =>
-                    existing.Company == companyKey &&
-                    existing.Title == titleKey &&
-                    Math.Abs((existing.Date - date).TotalDays) <= DuplicateWindowDays);
+                // Prefer exact job URL match (e.g. wellfound.com/jobs/5184606-full-stack-engineer),
+                // otherwise match normalized Company + Title within 180 days (full hiring cycle).
+                var existingMatch = !string.IsNullOrEmpty(urlKey)
+                    ? existingKeys.FirstOrDefault(existing => existing.UrlKey == urlKey)
+                    : default;
+
+                var matchedBy = "same job URL";
+                if (existingMatch.Id == Guid.Empty)
+                {
+                    existingMatch = existingKeys
+                        .Where(existing =>
+                            existing.Company == companyKey &&
+                            existing.Title == titleKey &&
+                            Math.Abs((existing.Date - date).TotalDays) <= EmailMatchWindowDays)
+                        .OrderByDescending(existing => existing.Date)
+                        .FirstOrDefault();
+                    matchedBy = "same company & role";
+                }
 
                 if (existingMatch.Id != Guid.Empty)
                 {
-                    row.IsDuplicate = true;
-                    row.DuplicateApplicationId = existingMatch.Id;
-                    row.DuplicateReason = $"Matches existing: {existingMatch.CompanyRaw} · {existingMatch.TitleRaw} ({existingMatch.Date:yyyy-MM-dd})";
+                    row.MatchedApplicationId = existingMatch.Id;
+                    row.ExistingStatus = existingMatch.Status;
+
+                    if (existingMatch.Status != row.Status)
+                    {
+                        row.Action = "Update";
+                        row.IsDuplicate = false;
+                        row.MatchReason = $"Matches {existingMatch.CompanyRaw} · {existingMatch.TitleRaw} ({matchedBy}) — updates {existingMatch.Status} → {row.Status}";
+                    }
+                    else
+                    {
+                        row.Action = "Skip";
+                        row.IsDuplicate = true;
+                        row.DuplicateApplicationId = existingMatch.Id;
+                        row.DuplicateReason = $"Already tracked as {existingMatch.Status}: {existingMatch.CompanyRaw} · {existingMatch.TitleRaw} ({existingMatch.Date:yyyy-MM-dd})";
+                    }
                 }
                 else
                 {
                     var batchMatch = seenInBatch.FirstOrDefault(seen =>
-                        seen.Company == companyKey &&
-                        seen.Title == titleKey &&
-                        Math.Abs((seen.Date - date).TotalDays) <= DuplicateWindowDays);
+                        (!string.IsNullOrEmpty(urlKey) && seen.UrlKey == urlKey) ||
+                        (seen.Company == companyKey &&
+                         seen.Title == titleKey &&
+                         Math.Abs((seen.Date - date).TotalDays) <= DuplicateWindowDays &&
+                         seen.Status == row.Status));
 
                     if (!string.IsNullOrEmpty(batchMatch.FileName))
                     {
+                        row.Action = "Skip";
                         row.IsDuplicate = true;
                         row.DuplicateReason = $"Duplicate of {batchMatch.FileName} in this batch";
                     }
                     else
                     {
-                        seenInBatch.Add((fileName, companyKey, titleKey, date));
+                        seenInBatch.Add((fileName, companyKey, titleKey, urlKey, row.Status, date));
                     }
                 }
             }
@@ -481,7 +516,8 @@ public class ApplicationService : IApplicationService
         {
             Rows = rows,
             TotalFiles = rows.Count,
-            ValidNewRows = rows.Count(r => string.IsNullOrWhiteSpace(r.Error) && !r.IsDuplicate),
+            ValidNewRows = rows.Count(r => string.IsNullOrWhiteSpace(r.Error) && r.Action == "Create" && !r.IsDuplicate),
+            UpdateRows = rows.Count(r => string.IsNullOrWhiteSpace(r.Error) && r.Action == "Update"),
             DuplicateRows = rows.Count(r => string.IsNullOrWhiteSpace(r.Error) && r.IsDuplicate),
             LowConfidenceRows = rows.Count(r => string.IsNullOrWhiteSpace(r.Error) && r.ConfidenceLevel == "Low"),
             InvalidRows = rows.Count(r => !string.IsNullOrWhiteSpace(r.Error))
@@ -502,15 +538,25 @@ public class ApplicationService : IApplicationService
 
         var result = new EmailImportResultResponse();
         var existingApplications = await _applicationRepository.GetByUserIdAsync(userId, cancellationToken);
+        var existingById = existingApplications.ToDictionary(app => app.Id);
         var existingKeys = existingApplications
             .Select(app => (
+                Id: app.Id,
+                UrlKey: NormalizeUrlKey(app.Job?.Url),
                 Company: CsvApplicationParser.NormalizeCompany(app.Job?.Company),
                 Title: CsvApplicationParser.NormalizeTitle(app.Job?.Title),
+                Status: app.Status,
                 Date: app.AppliedAt.Date))
             .ToList();
 
         foreach (var row in request.Rows)
         {
+            if (string.Equals(row.Action, "Skip", StringComparison.OrdinalIgnoreCase))
+            {
+                result.SkippedDuplicateCount++;
+                continue;
+            }
+
             if (string.IsNullOrWhiteSpace(row.Company) || string.IsNullOrWhiteSpace(row.Title))
             {
                 result.FailedCount++;
@@ -518,14 +564,75 @@ public class ApplicationService : IApplicationService
                 continue;
             }
 
+            // Stage-update path for follow-up emails (e.g. Applied → Assessment / Interview / Rejected / Offer).
+            if (string.Equals(row.Action, "Update", StringComparison.OrdinalIgnoreCase) &&
+                row.MatchedApplicationId.HasValue &&
+                existingById.TryGetValue(row.MatchedApplicationId.Value, out var existingApp))
+            {
+                try
+                {
+                    var previousStatus = existingApp.Status;
+                    var emailTimestamp = NormalizeUtc(row.AppliedAt) ?? DateTime.UtcNow;
+                    var nextInterviewDate = row.Status == ApplicationStatus.Interview
+                        ? NormalizeInterviewDate(row.InterviewDate) ?? existingApp.InterviewDate
+                        : null;
+
+                    if (nextInterviewDate != existingApp.InterviewDate)
+                    {
+                        existingApp.LastInterviewReminderSentAt = null;
+                    }
+
+                    existingApp.Status = row.Status;
+                    existingApp.InterviewDate = nextInterviewDate;
+                    existingApp.UpdatedAt = DateTime.UtcNow;
+
+                    if (!string.IsNullOrWhiteSpace(row.Notes) &&
+                        (string.IsNullOrWhiteSpace(existingApp.Notes) ||
+                         !existingApp.Notes.Contains(row.Notes, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        existingApp.Notes = string.IsNullOrWhiteSpace(existingApp.Notes)
+                            ? row.Notes
+                            : $"{existingApp.Notes}\n\n[{emailTimestamp:yyyy-MM-dd}] {row.Notes}";
+                    }
+
+                    var updated = await _applicationRepository.UpdateAsync(existingApp, cancellationToken);
+
+                    if (previousStatus != row.Status)
+                    {
+                        await _applicationRepository.AddHistoryAsync(new ApplicationStatusHistory
+                        {
+                            Id = Guid.NewGuid(),
+                            ApplicationId = existingApp.Id,
+                            FromStatus = previousStatus,
+                            ToStatus = row.Status,
+                            ChangeSource = string.IsNullOrWhiteSpace(row.SourcePlatform) ? "Email" : row.SourcePlatform.Trim(),
+                            Note = row.Notes,
+                            ChangedAt = emailTimestamp
+                        }, cancellationToken);
+                    }
+
+                    result.UpdatedApplications.Add(MapResponse(updated));
+                    result.UpdatedCount++;
+                }
+                catch (Exception ex)
+                {
+                    result.FailedCount++;
+                    result.Errors.Add($"{row.FileName} (update {row.Company} — {row.Title}): {ex.Message}");
+                }
+                continue;
+            }
+
             var companyKey = CsvApplicationParser.NormalizeCompany(row.Company);
             var titleKey = CsvApplicationParser.NormalizeTitle(row.Title);
+            var urlKey = NormalizeUrlKey(row.Url);
             var appliedDate = (row.AppliedAt ?? DateTime.UtcNow).Date;
 
             if (existingKeys.Any(existing =>
-                existing.Company == companyKey &&
-                existing.Title == titleKey &&
-                Math.Abs((existing.Date - appliedDate).TotalDays) <= DuplicateWindowDays))
+                ((!string.IsNullOrEmpty(urlKey) && existing.UrlKey == urlKey) ||
+                 (existing.Company == companyKey &&
+                  existing.Title == titleKey &&
+                  Math.Abs((existing.Date - appliedDate).TotalDays) <= DuplicateWindowDays)) &&
+                existing.Status == row.Status))
             {
                 result.SkippedDuplicateCount++;
                 continue;
@@ -547,7 +654,7 @@ public class ApplicationService : IApplicationService
                     Notes = row.Notes
                 }, cancellationToken);
 
-                existingKeys.Add((companyKey, titleKey, appliedDate));
+                existingKeys.Add((created.Id, urlKey, companyKey, titleKey, row.Status, appliedDate));
                 result.ImportedApplications.Add(created);
                 result.ImportedCount++;
             }
@@ -559,6 +666,18 @@ public class ApplicationService : IApplicationService
         }
 
         return result;
+    }
+
+    private static string NormalizeUrlKey(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return string.Empty;
+        }
+
+        return Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
+            ? $"{uri.Scheme}://{uri.Host}{uri.AbsolutePath}".TrimEnd('/').ToLowerInvariant()
+            : url.Trim().TrimEnd('/').ToLowerInvariant();
     }
 
     private static ApplicationResponse MapResponse(DevTrack.Domain.Entities.Application application)

@@ -111,6 +111,7 @@ export default function ApplicationsPage() {
   const [isEmlOpen, setIsEmlOpen] = useState(false);
   const [historyEntries, setHistoryEntries] = useState<ApplicationHistoryEntry[]>([]);
   const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
 
   const selectedApplication = useMemo(
     () => applications.find((item) => item.id === selectedId) ?? null,
@@ -149,7 +150,7 @@ export default function ApplicationsPage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedApplication]);
+  }, [selectedApplication, historyRefreshKey]);
 
   // Pre-select first application on desktop table load if none selected.
   useEffect(() => {
@@ -242,6 +243,7 @@ export default function ApplicationsPage() {
       setApplications((current) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
       );
+      setHistoryRefreshKey((k) => k + 1);
       showToast({
         title: "Application updated",
         description: `${application.company} moved to ${getApplicationStatusMeta(nextStatus).label}.`,
@@ -1148,16 +1150,44 @@ export default function ApplicationsPage() {
         isOpen={isEmlOpen}
         onClose={() => setIsEmlOpen(false)}
         onImported={(result) => {
-          if (result.importedApplications.length > 0) {
+          if (
+            result.importedApplications.length > 0 ||
+            result.updatedApplications.length > 0
+          ) {
+            const updatedMap = new Map(
+              result.updatedApplications.map((item) => [item.id, item]),
+            );
             setApplications((current) => [
               ...result.importedApplications,
-              ...current,
+              ...current.map((item) => updatedMap.get(item.id) ?? item),
             ]);
+            if (result.updatedApplications.length > 0) {
+              setHistoryRefreshKey((k) => k + 1);
+            }
+          }
+          const summaryParts: string[] = [];
+          if (result.importedCount > 0) {
+            summaryParts.push(`added ${result.importedCount}`);
+          }
+          if (result.updatedCount > 0) {
+            summaryParts.push(`updated ${result.updatedCount}`);
+          }
+          if (result.skippedDuplicateCount > 0) {
+            summaryParts.push(`skipped ${result.skippedDuplicateCount} duplicate(s)`);
+          }
+          if (result.failedCount > 0) {
+            summaryParts.push(`${result.failedCount} failed`);
           }
           showToast({
             title: ".eml import complete",
-            description: `Imported ${result.importedCount}, skipped ${result.skippedDuplicateCount} duplicate(s)${result.failedCount > 0 ? `, ${result.failedCount} failed` : ""}.`,
-            variant: result.importedCount > 0 ? "success" : "info",
+            description:
+              summaryParts.length > 0
+                ? summaryParts.join(", ")
+                : "No changes applied.",
+            variant:
+              result.importedCount > 0 || result.updatedCount > 0
+                ? "success"
+                : "info",
           });
         }}
         onError={(message) =>
