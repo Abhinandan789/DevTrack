@@ -1,0 +1,261 @@
+using System.Text;
+using DevTrack.Application.DTOs.Applications;
+using DevTrack.Application.Interfaces;
+using DevTrack.Application.Services.Application;
+using DevTrack.Domain.Entities;
+using DevTrack.Domain.Enums;
+using Moq;
+using Xunit;
+using ApplicationEntity = DevTrack.Domain.Entities.Application;
+
+namespace DevTrack.Tests;
+
+public class EmailImportParserTests
+{
+    private readonly Mock<IApplicationRepository> _applicationRepository = new();
+    private readonly Mock<IUserRepository> _userRepository = new();
+
+    private ApplicationService CreateService() =>
+        new(_applicationRepository.Object, _userRepository.Object);
+
+    [Fact]
+    public void EmlMessageParser_DecodesMultipartQuotedPrintableBase64AndEncodedSubject()
+    {
+        var html = """
+            <html>
+              <head><style>.x { color: red; }</style></head>
+              <body>
+                <p>Thank you for applying to <b>Acme Corp</b> for the <em>Staff Engineer</em> role.</p>
+                <a href="https://acme.greenhouse.io/jobs/42">View Job</a>
+                <a href="https://acme.greenhouse.io/unsubscribe">Unsubscribe</a>
+              </body>
+            </html>
+            """;
+        var htmlBase64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(html));
+        var subjectEncoded = "=?UTF-8?B?" + Convert.ToBase64String(Encoding.UTF8.GetBytes("Application Received — Staff Engineer")) + "?=";
+
+        var rawEml = $"""
+            From: "Acme Recruiting" <no-reply@us.greenhouse-mail.io>
+            To: dev@example.com
+            Subject: {subjectEncoded}
+            Date: Fri, 02 Jan 2027 10:15:00 +0530
+            MIME-Version: 1.0
+            Content-Type: multipart/alternative; boundary="b123"
+
+            --b123
+            Content-Type: text/plain; charset="UTF-8"
+            Content-Transfer-Encoding: quoted-printable
+
+            Thank you for applying for the Staff Engineer position at=
+             Acme Corp.
+            View details at https://acme.greenhouse.io/jobs/42
+
+            --b123
+            Content-Type: text/html; charset="UTF-8"
+            Content-Transfer-Encoding: base64
+
+            {htmlBase64}
+
+            --b123--
+            """;
+
+        var parsed = EmlMessageParser.Parse(rawEml);
+
+        Assert.Equal("Application Received — Staff Engineer", parsed.Subject);
+        Assert.Equal("Acme Recruiting", parsed.FromName);
+        Assert.Equal("no-reply@us.greenhouse-mail.io", parsed.FromAddress);
+        Assert.NotNull(parsed.Date);
+        Assert.Contains("Staff Engineer position at Acme Corp", parsed.PlainText);
+        Assert.Contains("https://acme.greenhouse.io/jobs/42", parsed.ExtractedLinks);
+    }
+
+    [Fact]
+    public void JobEmailParser_NaukriConfirmation_ParsesCompanyRolePlatformAndHighConfidence()
+    {
+        var eml = """
+            From: Naukri Alerts <noreply@naukri.com>
+            Subject: You have successfully applied to Senior Backend Engineer at Swiggy | Naukri.com
+            Date: Thu, 01 Jan 2027 09:00:00 +0000
+            Content-Type: text/plain; charset=utf-8
+
+            Hi Abhinandan,
+            You have successfully applied to Senior Backend Engineer at Swiggy in Bengaluru.
+            Track your application: https://www.naukri.com/job-listings-123456
+            """;
+
+        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "naukri-swiggy.eml");
+
+        Assert.Equal("Naukri", row.SourcePlatform);
+        Assert.Equal("Swiggy", row.Company);
+        Assert.Equal("Senior Backend Engineer", row.Title);
+        Assert.Equal("Bengaluru", row.Location);
+        Assert.Equal(ApplicationStatus.Applied, row.Status);
+        Assert.Equal("High", row.ConfidenceLevel);
+        Assert.True(row.ConfidenceScore >= 75);
+        Assert.Equal("https://www.naukri.com/job-listings-123456", row.Url);
+        Assert.Null(row.Error);
+    }
+
+    [Fact]
+    public void JobEmailParser_WellfoundAssessment_DetectsAssessmentStage()
+    {
+        var eml = """
+            From: Wellfound <notifications@wellfound.com>
+            Subject: Your application for Full Stack Engineer at Linear
+            Date: Fri, 02 Jan 2027 08:30:00 +0000
+            Content-Type: text/plain; charset=utf-8
+
+            Hi there,
+            Linear has invited you to complete a coding challenge on HackerRank.
+            Please submit the take-home assignment within 48 hours.
+            https://wellfound.com/jobs/987654
+            """;
+
+        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "wellfound-linear.eml");
+
+        Assert.Equal("Wellfound", row.SourcePlatform);
+        Assert.Equal("Linear", row.Company);
+        Assert.Equal("Full Stack Engineer", row.Title);
+        Assert.Equal(ApplicationStatus.Assessment, row.Status);
+        Assert.Equal("High", row.ConfidenceLevel);
+        Assert.Null(row.Error);
+    }
+
+    [Fact]
+    public void JobEmailParser_LinkedInConfirmation_ExtractsRoleFromBodyLine()
+    {
+        var eml = """
+            From: LinkedIn <jobs-noreply@linkedin.com>
+            Subject: Your application was sent to Stripe
+            Date: Fri, 02 Jan 2027 07:00:00 +0000
+            Content-Type: text/plain; charset=utf-8
+
+            Your application was sent to Stripe
+            Staff Software Engineer
+            Bengaluru, India
+            View job: https://www.linkedin.com/jobs/view/4012345678
+            """;
+
+        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "linkedin-stripe.eml");
+
+        Assert.Equal("LinkedIn", row.SourcePlatform);
+        Assert.Equal("Stripe", row.Company);
+        Assert.Equal("Staff Software Engineer", row.Title);
+        Assert.Equal(ApplicationStatus.Applied, row.Status);
+        Assert.Contains("linkedin.com/jobs/view/4012345678", row.Url);
+    }
+
+    [Fact]
+    public void JobEmailParser_RejectionPrecedesAppliedPhrase()
+    {
+        var eml = """
+            From: Talent Team <no-reply@us.greenhouse-mail.io>
+            Subject: Update on your application for Backend Engineer at Datadog
+            Date: Fri, 02 Jan 2027 12:00:00 +0000
+            Content-Type: text/plain; charset=utf-8
+
+            Thank you for applying for the Backend Engineer position at Datadog.
+            Unfortunately, we will not be proceeding with your application at this time and have decided to move forward with other candidates.
+            """;
+
+        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "datadog-reject.eml");
+
+        Assert.Equal("Greenhouse", row.SourcePlatform);
+        Assert.Equal(ApplicationStatus.Rejected, row.Status);
+        Assert.Equal("Datadog", row.Company);
+        Assert.Equal("Backend Engineer", row.Title);
+    }
+
+    [Fact]
+    public void JobEmailParser_InterviewEmail_ExtractsInterviewDate()
+    {
+        var eml = """
+            From: Recruiting <no-reply@ashbyhq.com>
+            Subject: Interview invitation for Platform Engineer at Vercel
+            Date: Fri, 02 Jan 2027 11:00:00 +0000
+            Content-Type: text/plain; charset=utf-8
+
+            We would love to invite you to interview for the Platform Engineer role at Vercel.
+            Your phone screen is scheduled for January 15, 2027 via Google Meet: https://meet.google.com/abc-defg-hij
+            """;
+
+        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "vercel-interview.eml");
+
+        Assert.Equal("Ashby", row.SourcePlatform);
+        Assert.Equal(ApplicationStatus.Interview, row.Status);
+        Assert.NotNull(row.InterviewDate);
+        Assert.Equal(new DateTime(2027, 1, 15), row.InterviewDate!.Value.Date);
+    }
+
+    [Fact]
+    public void JobEmailParser_JobAlertDigest_PenalizesConfidence()
+    {
+        var eml = """
+            From: LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>
+            Subject: Daily job alert: 15 new jobs posted today
+            Date: Fri, 02 Jan 2027 06:00:00 +0000
+            Content-Type: text/plain; charset=utf-8
+
+            Here are recommended jobs for you and jobs matching your search.
+            """;
+
+        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "alert.eml");
+
+        Assert.Equal("Low", row.ConfidenceLevel);
+        Assert.Contains(row.MatchedSignals, s => s.Contains("Warning", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task PreviewEmailImportAsync_DetectsExistingAndBatchDuplicates()
+    {
+        var userId = Guid.NewGuid();
+        var existing = new ApplicationEntity
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            JobId = Guid.NewGuid(),
+            Status = ApplicationStatus.Applied,
+            AppliedAt = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            Job = new Job { Id = Guid.NewGuid(), Company = "Swiggy Pvt. Ltd.", Title = "Senior Backend Engineer" }
+        };
+
+        _applicationRepository
+            .Setup(repo => repo.GetByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([existing]);
+
+        var naukriDup = """
+            From: Naukri <noreply@naukri.com>
+            Subject: You have successfully applied to Senior Backend Engineer at Swiggy
+            Date: Fri, 02 Jan 2027 09:00:00 +0000
+            Content-Type: text/plain; charset=utf-8
+
+            Successfully applied.
+            """;
+
+        var newWellfound = """
+            From: Wellfound <notifications@wellfound.com>
+            Subject: Your application for Product Engineer at Linear
+            Date: Fri, 02 Jan 2027 09:00:00 +0000
+            Content-Type: text/plain; charset=utf-8
+
+            Application received.
+            """;
+
+        var preview = await CreateService().PreviewEmailImportAsync(
+            userId,
+            [
+                ("swiggy.eml", naukriDup),
+                ("linear-1.eml", newWellfound),
+                ("linear-2.eml", newWellfound)
+            ],
+            CancellationToken.None);
+
+        Assert.Equal(3, preview.TotalFiles);
+        Assert.Equal(1, preview.ValidNewRows);
+        Assert.Equal(2, preview.DuplicateRows);
+        Assert.True(preview.Rows[0].IsDuplicate);
+        Assert.Equal(existing.Id, preview.Rows[0].DuplicateApplicationId);
+        Assert.False(preview.Rows[1].IsDuplicate);
+        Assert.True(preview.Rows[2].IsDuplicate);
+    }
+}

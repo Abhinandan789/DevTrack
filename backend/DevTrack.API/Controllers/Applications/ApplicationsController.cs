@@ -278,4 +278,87 @@ public class ApplicationsController : ApiControllerBase
             return ErrorResponse(ex);
         }
     }
+
+    [HttpPost("import/eml/preview")]
+    [RequestSizeLimit(15 * 1024 * 1024)]
+    public async Task<IActionResult> PreviewEmailImport([FromForm] List<IFormFile> files, CancellationToken cancellationToken)
+    {
+        if (files is null || files.Count == 0)
+        {
+            return BadRequestResponse("Please upload at least one .eml file.");
+        }
+
+        if (files.Count > 20)
+        {
+            return BadRequestResponse("You can preview up to 20 .eml files at a time.");
+        }
+
+        const long maxFileBytes = 5 * 1024 * 1024;
+        var payload = new List<(string FileName, string Content)>(files.Count);
+
+        foreach (var file in files)
+        {
+            if (file.Length == 0)
+            {
+                return BadRequestResponse($"File '{file.FileName}' is empty.");
+            }
+
+            if (file.Length > maxFileBytes)
+            {
+                return BadRequestResponse($"File '{file.FileName}' exceeds the 5 MB limit.");
+            }
+
+            var extension = Path.GetExtension(file.FileName);
+            if (!string.Equals(extension, ".eml", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(extension, ".txt", StringComparison.OrdinalIgnoreCase))
+            {
+                return BadRequestResponse($"File '{file.FileName}' must be a .eml email file.");
+            }
+
+            using var reader = new StreamReader(file.OpenReadStream());
+            var content = await reader.ReadToEndAsync(cancellationToken);
+            payload.Add((file.FileName, content));
+        }
+
+        try
+        {
+            var userId = GetUserId();
+            var preview = await _applicationService.PreviewEmailImportAsync(userId, payload, cancellationToken);
+            return OkResponse(preview, "Email file(s) parsed successfully");
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequestResponse(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unhandled error previewing .eml import.");
+            return ErrorResponse(ex);
+        }
+    }
+
+    [HttpPost("import/eml")]
+    public async Task<IActionResult> ImportEmails([FromBody] EmailImportConfirmRequest request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            return ValidationFailedResponse();
+        }
+
+        try
+        {
+            var userId = GetUserId();
+            var result = await _applicationService.ImportEmailsAsync(userId, request, cancellationToken);
+            return OkResponse(result, $"Imported {result.ImportedCount} application(s).");
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequestResponse(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unhandled error importing .eml applications.");
+            return ErrorResponse(ex);
+        }
+    }
 }

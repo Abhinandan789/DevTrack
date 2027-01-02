@@ -403,6 +403,164 @@ public class ApplicationService : IApplicationService
         return result;
     }
 
+    public async Task<EmailImportPreviewResponse> PreviewEmailImportAsync(
+        Guid userId,
+        IReadOnlyList<(string FileName, string Content)> files,
+        CancellationToken cancellationToken)
+    {
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException("User ID cannot be empty.", nameof(userId));
+        }
+
+        if (files is null || files.Count == 0)
+        {
+            return new EmailImportPreviewResponse();
+        }
+
+        var existingApplications = await _applicationRepository.GetByUserIdAsync(userId, cancellationToken);
+        var existingKeys = existingApplications
+            .Select(app => (
+                Id: app.Id,
+                CompanyRaw: app.Job?.Company ?? string.Empty,
+                TitleRaw: app.Job?.Title ?? string.Empty,
+                Company: CsvApplicationParser.NormalizeCompany(app.Job?.Company),
+                Title: CsvApplicationParser.NormalizeTitle(app.Job?.Title),
+                Date: app.AppliedAt.Date))
+            .ToList();
+
+        var seenInBatch = new List<(string FileName, string Company, string Title, DateTime Date)>();
+        var rows = new List<EmailApplicationRow>(files.Count);
+
+        for (var i = 0; i < files.Count; i++)
+        {
+            var (fileName, content) = files[i];
+            var message = EmlMessageParser.Parse(content);
+            var row = JobEmailParser.Parse(message, fileName, rowNumber: i + 1);
+
+            if (!string.IsNullOrWhiteSpace(row.Company) && !string.IsNullOrWhiteSpace(row.Title))
+            {
+                var companyKey = CsvApplicationParser.NormalizeCompany(row.Company);
+                var titleKey = CsvApplicationParser.NormalizeTitle(row.Title);
+                var date = (row.AppliedAt ?? DateTime.UtcNow).Date;
+
+                var existingMatch = existingKeys.FirstOrDefault(existing =>
+                    existing.Company == companyKey &&
+                    existing.Title == titleKey &&
+                    Math.Abs((existing.Date - date).TotalDays) <= DuplicateWindowDays);
+
+                if (existingMatch.Id != Guid.Empty)
+                {
+                    row.IsDuplicate = true;
+                    row.DuplicateApplicationId = existingMatch.Id;
+                    row.DuplicateReason = $"Matches existing: {existingMatch.CompanyRaw} · {existingMatch.TitleRaw} ({existingMatch.Date:yyyy-MM-dd})";
+                }
+                else
+                {
+                    var batchMatch = seenInBatch.FirstOrDefault(seen =>
+                        seen.Company == companyKey &&
+                        seen.Title == titleKey &&
+                        Math.Abs((seen.Date - date).TotalDays) <= DuplicateWindowDays);
+
+                    if (!string.IsNullOrEmpty(batchMatch.FileName))
+                    {
+                        row.IsDuplicate = true;
+                        row.DuplicateReason = $"Duplicate of {batchMatch.FileName} in this batch";
+                    }
+                    else
+                    {
+                        seenInBatch.Add((fileName, companyKey, titleKey, date));
+                    }
+                }
+            }
+
+            rows.Add(row);
+        }
+
+        return new EmailImportPreviewResponse
+        {
+            Rows = rows,
+            TotalFiles = rows.Count,
+            ValidNewRows = rows.Count(r => string.IsNullOrWhiteSpace(r.Error) && !r.IsDuplicate),
+            DuplicateRows = rows.Count(r => string.IsNullOrWhiteSpace(r.Error) && r.IsDuplicate),
+            LowConfidenceRows = rows.Count(r => string.IsNullOrWhiteSpace(r.Error) && r.ConfidenceLevel == "Low"),
+            InvalidRows = rows.Count(r => !string.IsNullOrWhiteSpace(r.Error))
+        };
+    }
+
+    public async Task<EmailImportResultResponse> ImportEmailsAsync(
+        Guid userId,
+        EmailImportConfirmRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException("User ID cannot be empty.", nameof(userId));
+        }
+
+        var result = new EmailImportResultResponse();
+        var existingApplications = await _applicationRepository.GetByUserIdAsync(userId, cancellationToken);
+        var existingKeys = existingApplications
+            .Select(app => (
+                Company: CsvApplicationParser.NormalizeCompany(app.Job?.Company),
+                Title: CsvApplicationParser.NormalizeTitle(app.Job?.Title),
+                Date: app.AppliedAt.Date))
+            .ToList();
+
+        foreach (var row in request.Rows)
+        {
+            if (string.IsNullOrWhiteSpace(row.Company) || string.IsNullOrWhiteSpace(row.Title))
+            {
+                result.FailedCount++;
+                result.Errors.Add($"{row.FileName}: Company and Role/Title are required.");
+                continue;
+            }
+
+            var companyKey = CsvApplicationParser.NormalizeCompany(row.Company);
+            var titleKey = CsvApplicationParser.NormalizeTitle(row.Title);
+            var appliedDate = (row.AppliedAt ?? DateTime.UtcNow).Date;
+
+            if (existingKeys.Any(existing =>
+                existing.Company == companyKey &&
+                existing.Title == titleKey &&
+                Math.Abs((existing.Date - appliedDate).TotalDays) <= DuplicateWindowDays))
+            {
+                result.SkippedDuplicateCount++;
+                continue;
+            }
+
+            try
+            {
+                var created = await ApplyAsync(userId, new CreateApplicationRequest
+                {
+                    JobId = Guid.Empty,
+                    Company = row.Company.Trim(),
+                    Title = row.Title.Trim(),
+                    Location = string.IsNullOrWhiteSpace(row.Location) ? "Not specified" : row.Location.Trim(),
+                    Url = row.Url?.Trim() ?? string.Empty,
+                    Source = string.IsNullOrWhiteSpace(row.SourcePlatform) ? "Email" : row.SourcePlatform.Trim(),
+                    Status = row.Status,
+                    AppliedAt = row.AppliedAt ?? DateTime.UtcNow,
+                    InterviewDate = row.InterviewDate,
+                    Notes = row.Notes
+                }, cancellationToken);
+
+                existingKeys.Add((companyKey, titleKey, appliedDate));
+                result.ImportedApplications.Add(created);
+                result.ImportedCount++;
+            }
+            catch (Exception ex)
+            {
+                result.FailedCount++;
+                result.Errors.Add($"{row.FileName} ({row.Company} — {row.Title}): {ex.Message}");
+            }
+        }
+
+        return result;
+    }
+
     private static ApplicationResponse MapResponse(DevTrack.Domain.Entities.Application application)
     {
         return new ApplicationResponse

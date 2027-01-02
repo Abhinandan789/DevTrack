@@ -58,16 +58,61 @@ export type CsvImportResultResponse = {
   importedApplications: Application[];
 };
 
+export type EmailApplicationRow = {
+  rowNumber: number;
+  fileName: string;
+  sender: string;
+  subject: string;
+  company: string;
+  title: string;
+  location: string;
+  sourcePlatform: string;
+  url: string;
+  status: ApplicationStatus;
+  appliedAt?: string | null;
+  interviewDate?: string | null;
+  notes?: string | null;
+  confidenceScore: number;
+  confidenceLevel: "High" | "Medium" | "Low";
+  matchedSignals: string[];
+  isDuplicate: boolean;
+  duplicateApplicationId?: string | null;
+  duplicateReason?: string | null;
+  error?: string | null;
+};
+
+export type EmailImportPreviewResponse = {
+  rows: EmailApplicationRow[];
+  totalFiles: number;
+  validNewRows: number;
+  duplicateRows: number;
+  lowConfidenceRows: number;
+  invalidRows: number;
+};
+
+export type EmailImportResultResponse = {
+  importedCount: number;
+  skippedDuplicateCount: number;
+  failedCount: number;
+  errors: string[];
+  importedApplications: Application[];
+};
+
 export const applicationPlatformOptions = [
   "Manual",
   "Naukri",
   "Wellfound",
   "LinkedIn",
+  "Greenhouse",
+  "Lever",
+  "Workday",
+  "Ashby",
   "Remote OK",
   "Remotive",
   "Arbeitnow",
   "Adzuna",
   "CSV",
+  "Email",
   "Other",
 ] as const;
 
@@ -234,6 +279,37 @@ export async function importCsvApplications(rows: CsvApplicationRow[]) {
 
   if (!response.success || !response.data) {
     throw new Error(response.message || "Unable to import applications.");
+  }
+
+  return response.data;
+}
+
+export async function previewEmailImport(files: File[]) {
+  const formData = new FormData();
+  for (const file of files) {
+    formData.append("files", file);
+  }
+
+  const response = await apiClient.post<ApiResponse<EmailImportPreviewResponse>>(
+    "/applications/import/eml/preview",
+    formData,
+  );
+
+  if (!response.success || !response.data) {
+    throw new Error(response.message || "Unable to parse .eml file(s).");
+  }
+
+  return response.data;
+}
+
+export async function importEmailApplications(rows: EmailApplicationRow[]) {
+  const response = await apiClient.post<ApiResponse<EmailImportResultResponse>>(
+    "/applications/import/eml",
+    { rows },
+  );
+
+  if (!response.success || !response.data) {
+    throw new Error(response.message || "Unable to import parsed emails.");
   }
 
   return response.data;

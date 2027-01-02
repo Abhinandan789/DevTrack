@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApplications } from "@/components/applications-provider";
 import { AddApplicationModal } from "@/components/applications/add-application-modal";
 import { CsvImportModal } from "@/components/applications/csv-import-modal";
+import { EmlImportModal } from "@/components/applications/eml-import-modal";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -107,6 +108,7 @@ export default function ApplicationsPage() {
   const [profile, setProfile] = useState<JobSeekerProfile>(() => loadProfile(user?.id));
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isCsvOpen, setIsCsvOpen] = useState(false);
+  const [isEmlOpen, setIsEmlOpen] = useState(false);
   const [historyEntries, setHistoryEntries] = useState<ApplicationHistoryEntry[]>([]);
   const [isHistoryLoading, setIsHistoryLoading] = useState(false);
 
@@ -646,6 +648,15 @@ export default function ApplicationsPage() {
           <Button
             variant="secondary"
             size="sm"
+            onClick={() => setIsEmlOpen(true)}
+          >
+            <MailIcon className="h-3.5 w-3.5" />
+            Import .eml
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => setIsCsvOpen(true)}
           >
             <UploadIcon className="h-3.5 w-3.5" />
@@ -1127,6 +1138,31 @@ export default function ApplicationsPage() {
         onError={(message) =>
           showToast({
             title: "CSV import failed",
+            description: message,
+            variant: "error",
+          })
+        }
+      />
+
+      <EmlImportModal
+        isOpen={isEmlOpen}
+        onClose={() => setIsEmlOpen(false)}
+        onImported={(result) => {
+          if (result.importedApplications.length > 0) {
+            setApplications((current) => [
+              ...result.importedApplications,
+              ...current,
+            ]);
+          }
+          showToast({
+            title: ".eml import complete",
+            description: `Imported ${result.importedCount}, skipped ${result.skippedDuplicateCount} duplicate(s)${result.failedCount > 0 ? `, ${result.failedCount} failed` : ""}.`,
+            variant: result.importedCount > 0 ? "success" : "info",
+          });
+        }}
+        onError={(message) =>
+          showToast({
+            title: ".eml import failed",
             description: message,
             variant: "error",
           })
