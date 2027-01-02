@@ -23,9 +23,14 @@ public class ResendEmailService : IEmailService
     {
         _httpClient = httpClient;
         _logger = logger;
-        _apiKey = configuration["Resend:ApiKey"]
-            ?? Environment.GetEnvironmentVariable("RESEND_API_KEY");
-        _fromEmail = configuration["Resend:FromEmail"] ?? "DevTrack <onboarding@resend.dev>";
+        var configuredKey = configuration["Resend:ApiKey"];
+        _apiKey = !string.IsNullOrWhiteSpace(configuredKey)
+            ? configuredKey
+            : Environment.GetEnvironmentVariable("RESEND_API_KEY");
+        var configuredFrom = configuration["Resend:FromEmail"];
+        _fromEmail = !string.IsNullOrWhiteSpace(configuredFrom)
+            ? configuredFrom
+            : "DevTrack <onboarding@resend.dev>";
     }
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_apiKey);

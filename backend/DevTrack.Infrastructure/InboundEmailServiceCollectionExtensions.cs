@@ -33,6 +33,15 @@ public static class InboundEmailServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(20);
         });
 
+        // Override the separate AddScoped<IEmailService, ResendEmailService> registration
+        // in DependencyInjection.cs so outbound reminders also receive the typed HttpClient
+        // configured with https://api.resend.com/ BaseAddress.
+        services.AddHttpClient<IEmailService, ResendEmailService>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.resend.com/");
+            client.Timeout = TimeSpan.FromSeconds(45);
+        });
+
         return services;
     }
 }
