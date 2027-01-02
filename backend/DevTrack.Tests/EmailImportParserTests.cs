@@ -258,4 +258,35 @@ public class EmailImportParserTests
         Assert.False(preview.Rows[1].IsDuplicate);
         Assert.True(preview.Rows[2].IsDuplicate);
     }
+
+    [Fact]
+    public void JobEmailParser_RealWellfoundConfirmationFormat_ParsesCompanyRoleLocationCleanUrlAndHighConfidence()
+    {
+        var eml = """
+            From: "Wellfound" <team@hi.wellfound.com>
+            Subject: Application to AveFold successfully submitted
+            Date: Sun, 13 Dec 2026 07:37:38 +0000
+            MIME-Version: 1.0
+            Content-Type: text/plain; charset="UTF-8"
+            Content-Transfer-Encoding: quoted-printable
+
+            Your application has been submitted! =0A=0A=
+            * Software Engineer =0A<https://wellfound.com/jobs/5243205-software-engineer=3Femail_uid=3D&utm_campaign=3D&utm_content=3Dsoftware-engineer&utm_medium=3D&utm_source=3D&utm_term=3D>=0A=
+            * AveFold =C2=B7 San Francisco =C2=B7 Bengaluru =C2=B7 Cape Town =C2=B7 Remote =0A=
+            * =E2=82=B960-80K =0A=0A=
+            Location =0A San Francisco, Bengaluru =0A
+            """;
+
+        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "Application_to_AveFold_successfully_submitted.eml");
+
+        Assert.Equal("Wellfound", row.SourcePlatform);
+        Assert.Equal("AveFold", row.Company);
+        Assert.Equal("Software Engineer", row.Title);
+        Assert.Equal("San Francisco, Bengaluru", row.Location);
+        Assert.Equal(ApplicationStatus.Applied, row.Status);
+        Assert.Equal("High", row.ConfidenceLevel);
+        Assert.Equal(100, row.ConfidenceScore);
+        Assert.Equal("https://wellfound.com/jobs/5243205-software-engineer", row.Url);
+        Assert.Null(row.Error);
+    }
 }

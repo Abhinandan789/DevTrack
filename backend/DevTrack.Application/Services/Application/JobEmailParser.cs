@@ -297,13 +297,23 @@ public static partial class JobEmailParser
         {
             // "Your application for Full Stack Engineer at Linear"
             @"(?:application|applied)\s+(?:for|to)\s+(?<title>.+?)\s+(?:at|with)\s+(?<company>.+?)(?:$|[.!\n|])",
-            // "Application to Linear submitted"
-            @"application\s+to\s+(?<company>.+?)\s+(?:submitted|received|sent)",
+            // "Application to AveFold successfully submitted" / "Application to Linear submitted"
+            @"application\s+to\s+(?<company>.+?)\s+(?:successfully\s+)?(?:submitted|received|sent)",
             // "Alex at Linear sent you a message"
             @"\bat\s+(?<company>[A-Z][A-Za-z0-9&.,' \-]{1,40})\s+(?:sent you|wants to|invited you|replied)",
             // "You applied to Linear for Software Engineer"
             @"applied to\s+(?<company>.+?)\s+for\s+(?<title>.+?)(?:$|[.!\n|])"
         };
+
+        var location = ExtractLabeledValue(body, "Location");
+        if (string.IsNullOrWhiteSpace(location))
+        {
+            var nextLineLoc = Regex.Match(body, @"(?:^|\n)\s*Location\s*\n\s*(?<loc>[^\n]{2,80})", RegexOptions.IgnoreCase);
+            if (nextLineLoc.Success)
+            {
+                location = nextLineLoc.Groups["loc"].Value.Trim();
+            }
+        }
 
         foreach (var pattern in patterns)
         {
@@ -312,16 +322,72 @@ public static partial class JobEmailParser
             {
                 var company = match.Groups["company"].Value;
                 var title = match.Groups["title"].Value;
+
+                // Real Wellfound confirmation body format:
+                // * Software Engineer
+                // <https://wellfound.com/jobs/5243205-software-engineer?...>
+                // * AveFold · San Francisco · Bengaluru · Remote
+                if (string.IsNullOrWhiteSpace(title))
+                {
+                    var cardMatch = Regex.Match(
+                        body,
+                        @"\*\s*(?<title>[^\n<*]{2,80}?)\s*\n\s*<?https?://(?:www\.)?wellfound\.com/jobs/\d+[^>\n]*>?",
+                        RegexOptions.IgnoreCase);
+                    if (cardMatch.Success)
+                    {
+                        title = cardMatch.Groups["title"].Value.Trim();
+                    }
+                }
+
                 if (string.IsNullOrWhiteSpace(title))
                 {
                     title = ExtractLabeledValue(body, "Role", "Job", "Position");
                 }
+
+                if (string.IsNullOrWhiteSpace(title))
+                {
+                    title = ExtractTitleFromWellfoundUrl(message.ExtractedLinks);
+                }
+
+                if (string.IsNullOrWhiteSpace(location) && !string.IsNullOrWhiteSpace(company))
+                {
+                    var metaMatch = Regex.Match(
+                        body,
+                        $@"\*\s*{Regex.Escape(company.Trim())}\s*[·•]\s*(?<loc>[^\n]{{2,100}})",
+                        RegexOptions.IgnoreCase);
+                    if (metaMatch.Success)
+                    {
+                        location = string.Join(", ", metaMatch.Groups["loc"].Value
+                            .Split(['·', '•'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                    }
+                }
+
                 signals.Add("Matched Wellfound application format");
-                return (company, title, ExtractLabeledValue(body, "Location"));
+                return (company, title, location);
             }
         }
 
-        return (ExtractLabeledValue(body, "Company", "Startup"), ExtractLabeledValue(body, "Role", "Position", "Job"), ExtractLabeledValue(body, "Location"));
+        return (ExtractLabeledValue(body, "Company", "Startup"), ExtractLabeledValue(body, "Role", "Position", "Job"), location);
+    }
+
+    private static string ExtractTitleFromWellfoundUrl(List<string> links)
+    {
+        foreach (var link in links)
+        {
+            var match = Regex.Match(link, @"wellfound\.com/jobs/\d+-(?<slug>[a-z0-9-]+)", RegexOptions.IgnoreCase);
+            if (!match.Success)
+            {
+                continue;
+            }
+
+            var words = match.Groups["slug"].Value.Replace('-', ' ').Trim();
+            if (words.Length >= 3)
+            {
+                return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(words);
+            }
+        }
+
+        return string.Empty;
     }
 
     private static (string Company, string Title, string Location) ExtractLinkedIn(ParsedEmailMessage message, List<string> signals)
@@ -515,7 +581,7 @@ public static partial class JobEmailParser
             (ApplicationStatus.Rejected, "Rejected", ["not moving forward", "will not be proceeding", "move forward with other candidates", "regret to inform", "unfortunately", "position has been filled", "application was not selected", "unable to offer", "decided not to proceed"]),
             (ApplicationStatus.Assessment, "Assessment", ["coding challenge", "online assessment", "technical assessment", "hackerrank", "codility", "codesignal", "take-home", "take home assignment", "aptitude test", "complete the assessment", "online test"]),
             (ApplicationStatus.Interview, "Interview", ["invite you to interview", "interview invitation", "schedule an interview", "schedule a call", "phone screen", "technical round", "hiring manager call", "next round", "calendly.com", "zoom.us/j/", "meet.google.com/", "teams.microsoft.com"]),
-            (ApplicationStatus.Applied, "Applied", ["thank you for applying", "application received", "application submitted", "successfully applied", "we received your application", "application was sent", "confirming your application", "thank you for your interest"])
+            (ApplicationStatus.Applied, "Applied", ["thank you for applying", "application received", "application submitted", "successfully submitted", "application has been submitted", "successfully applied", "we received your application", "application was sent", "confirming your application", "thank you for your interest"])
         };
 
         // Prefer subject matches over body matches.
@@ -576,7 +642,32 @@ public static partial class JobEmailParser
         var preferred = candidates.FirstOrDefault(url =>
             PreferredJobUrlTokens.Any(token => url.Contains(token, StringComparison.OrdinalIgnoreCase)));
 
-        return preferred ?? string.Empty;
+        return string.IsNullOrWhiteSpace(preferred) ? string.Empty : StripTrackingParams(preferred);
+    }
+
+    private static string StripTrackingParams(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || string.IsNullOrWhiteSpace(uri.Query))
+        {
+            return url;
+        }
+
+        var kept = uri.Query.TrimStart('?')
+            .Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Where(pair =>
+            {
+                var eq = pair.IndexOf('=');
+                var key = (eq >= 0 ? pair[..eq] : pair).ToLowerInvariant();
+                return !key.StartsWith("utm_", StringComparison.Ordinal) &&
+                       key is not ("email_uid" or "mc_cid" or "mc_eid" or "trk" or "trackingid" or "refid");
+            })
+            .ToList();
+
+        var builder = new UriBuilder(uri)
+        {
+            Query = string.Join('&', kept)
+        };
+        return builder.Uri.ToString();
     }
 
     private static bool IsLikelyJobAlertDigest(string text)

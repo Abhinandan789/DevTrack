@@ -396,7 +396,7 @@ export function EmlImportModal({
                             </p>
                           ) : null}
 
-                          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                          <div className="grid gap-2 sm:grid-cols-2">
                             <label className="space-y-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
                               Company
                               <input
@@ -425,6 +425,8 @@ export function EmlImportModal({
                                 className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2.5 py-1.5 text-xs font-medium normal-case tracking-normal text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
                               />
                             </label>
+                          </div>
+                          <div className="grid gap-2 sm:grid-cols-3">
                             <label className="space-y-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
                               Stage
                               <select
