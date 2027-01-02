@@ -11,6 +11,10 @@ public class Application
     public Guid UserId { get; set; }
     public Guid JobId { get; set; }
     public ApplicationStatus Status { get; set; }
+
+    /// <summary>Platform where the application originated (e.g. Manual, CSV, Naukri, Wellfound, Remote OK).</summary>
+    public string SourcePlatform { get; set; } = "Manual";
+
     public DateTime AppliedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public DateTime? InterviewDate { get; set; }
@@ -24,4 +28,5 @@ public class Application
 
     public User User { get; set; } = null!;
     public Job Job { get; set; } = null!;
+    public ICollection<ApplicationStatusHistory> StatusHistory { get; set; } = new List<ApplicationStatusHistory>();
 }

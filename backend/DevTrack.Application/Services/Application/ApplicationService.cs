@@ -6,10 +6,13 @@ using DevTrack.Domain.Enums;
 namespace DevTrack.Application.Services.Application;
 
 /// <summary>
-/// Manages creating, retrieving, updating, and deleting job applications.
+/// Manages creating, retrieving, updating, importing, and deleting job applications
+/// along with their status history timeline.
 /// </summary>
 public class ApplicationService : IApplicationService
 {
+    private const int DuplicateWindowDays = 14;
+
     private readonly IApplicationRepository _applicationRepository;
     private readonly IUserRepository _userRepository;
 
@@ -33,12 +36,19 @@ public class ApplicationService : IApplicationService
             throw new ArgumentException("User ID cannot be empty.", nameof(userId));
         }
 
-        if (request.JobId == Guid.Empty)
+        var isManualCreate = request.JobId == Guid.Empty;
+        if (isManualCreate && (string.IsNullOrWhiteSpace(request.Title) || string.IsNullOrWhiteSpace(request.Company)))
         {
-            throw new ArgumentException("Job ID cannot be empty.", nameof(request.JobId));
+            throw new ArgumentException("Job ID or both Title and Company are required.", nameof(request.JobId));
         }
 
-        var jobId = await EnsureJobExistsAsync(request, cancellationToken);
+        var sourcePlatform = string.IsNullOrWhiteSpace(request.Source)
+            ? (isManualCreate ? "Manual" : "Unknown")
+            : request.Source.Trim();
+
+        var jobId = isManualCreate
+            ? await CreateManualJobAsync(request, sourcePlatform, cancellationToken)
+            : await EnsureJobExistsAsync(request, sourcePlatform, cancellationToken);
 
         var existingApplication = await _applicationRepository.GetByUserIdAndJobIdAsync(
             userId,
@@ -51,18 +61,37 @@ public class ApplicationService : IApplicationService
         }
 
         var now = DateTime.UtcNow;
+        var appliedAt = NormalizeUtc(request.AppliedAt) ?? now;
+        var initialStatus = request.Status ?? ApplicationStatus.Applied;
+        var interviewDate = initialStatus == ApplicationStatus.Interview
+            ? NormalizeInterviewDate(request.InterviewDate)
+            : null;
+
         var applicationEntity = new DevTrack.Domain.Entities.Application
         {
             Id = Guid.NewGuid(),
             UserId = userId,
             JobId = jobId,
+            SourcePlatform = sourcePlatform,
             Notes = request.Notes,
-            AppliedAt = now,
+            AppliedAt = appliedAt,
             UpdatedAt = now,
-            Status = ApplicationStatus.Applied
+            InterviewDate = interviewDate,
+            Status = initialStatus
         };
 
         var application = await _applicationRepository.CreateAsync(applicationEntity, cancellationToken);
+
+        await _applicationRepository.AddHistoryAsync(new ApplicationStatusHistory
+        {
+            Id = Guid.NewGuid(),
+            ApplicationId = application.Id,
+            FromStatus = null,
+            ToStatus = initialStatus,
+            ChangeSource = isManualCreate ? sourcePlatform : "Jobs",
+            Note = $"Added via {sourcePlatform}",
+            ChangedAt = appliedAt
+        }, cancellationToken);
 
         return new ApplicationResponse
         {
@@ -70,6 +99,9 @@ public class ApplicationService : IApplicationService
             JobId = application.JobId,
             Title = application.Job?.Title ?? request.Title ?? string.Empty,
             Company = application.Job?.Company ?? request.Company ?? string.Empty,
+            Location = application.Job?.Location ?? request.Location ?? string.Empty,
+            Url = application.Job?.Url ?? request.Url ?? string.Empty,
+            SourcePlatform = application.SourcePlatform,
             Status = application.Status,
             AppliedAt = application.AppliedAt,
             UpdatedAt = application.UpdatedAt,
@@ -137,6 +169,40 @@ public class ApplicationService : IApplicationService
         return MapResponse(application);
     }
 
+    public async Task<List<ApplicationHistoryResponse>> GetHistoryAsync(
+        Guid userId,
+        Guid applicationId,
+        CancellationToken cancellationToken)
+    {
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException("User ID cannot be empty.", nameof(userId));
+        }
+
+        if (applicationId == Guid.Empty)
+        {
+            throw new ArgumentException("Application ID cannot be empty.", nameof(applicationId));
+        }
+
+        var application = await _applicationRepository.GetByIdAsync(applicationId, cancellationToken);
+        if (application is null || application.UserId != userId)
+        {
+            throw new InvalidOperationException("Application not found or you do not have access to it.");
+        }
+
+        var entries = await _applicationRepository.GetHistoryAsync(applicationId, cancellationToken);
+        return entries.Select(entry => new ApplicationHistoryResponse
+        {
+            Id = entry.Id,
+            ApplicationId = entry.ApplicationId,
+            FromStatus = entry.FromStatus,
+            ToStatus = entry.ToStatus,
+            ChangeSource = entry.ChangeSource,
+            Note = entry.Note,
+            ChangedAt = entry.ChangedAt
+        }).ToList();
+    }
+
     public async Task<ApplicationResponse> UpdateStatusAsync(
         Guid userId,
         Guid applicationId,
@@ -165,6 +231,7 @@ public class ApplicationService : IApplicationService
             throw new UnauthorizedAccessException("You do not own this application.");
         }
 
+        var previousStatus = existingApplication.Status;
         var nextInterviewDate = request.Status == ApplicationStatus.Interview
             ? NormalizeInterviewDate(request.InterviewDate)
             : null;
@@ -174,14 +241,166 @@ public class ApplicationService : IApplicationService
             existingApplication.LastInterviewReminderSentAt = null;
         }
 
+        var now = DateTime.UtcNow;
         existingApplication.Status = request.Status;
         existingApplication.InterviewDate = nextInterviewDate;
         existingApplication.Notes = request.Notes;
-        existingApplication.UpdatedAt = DateTime.UtcNow;
+        existingApplication.UpdatedAt = now;
 
         var updated = await _applicationRepository.UpdateAsync(existingApplication, cancellationToken);
 
+        if (previousStatus != request.Status)
+        {
+            await _applicationRepository.AddHistoryAsync(new ApplicationStatusHistory
+            {
+                Id = Guid.NewGuid(),
+                ApplicationId = existingApplication.Id,
+                FromStatus = previousStatus,
+                ToStatus = request.Status,
+                ChangeSource = "Manual",
+                Note = request.Status == ApplicationStatus.Interview && nextInterviewDate.HasValue
+                    ? $"Interview scheduled for {nextInterviewDate.Value:yyyy-MM-dd}"
+                    : null,
+                ChangedAt = now
+            }, cancellationToken);
+        }
+
         return MapResponse(updated);
+    }
+
+    public async Task<CsvImportPreviewResponse> PreviewCsvImportAsync(
+        Guid userId,
+        string csvContent,
+        CancellationToken cancellationToken)
+    {
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException("User ID cannot be empty.", nameof(userId));
+        }
+
+        var parsedRows = CsvApplicationParser.Parse(csvContent);
+        var existingApplications = await _applicationRepository.GetByUserIdAsync(userId, cancellationToken);
+        var existingKeys = existingApplications
+            .Select(app => (
+                Company: CsvApplicationParser.NormalizeCompany(app.Job?.Company),
+                Title: CsvApplicationParser.NormalizeTitle(app.Job?.Title),
+                Date: app.AppliedAt.Date))
+            .ToList();
+
+        var seenInFile = new List<(string Company, string Title, DateTime Date)>();
+
+        foreach (var row in parsedRows)
+        {
+            if (!string.IsNullOrWhiteSpace(row.Error))
+            {
+                continue;
+            }
+
+            var companyKey = CsvApplicationParser.NormalizeCompany(row.Company);
+            var titleKey = CsvApplicationParser.NormalizeTitle(row.Title);
+            var date = (row.AppliedAt ?? DateTime.UtcNow).Date;
+
+            var matchesExisting = existingKeys.Any(existing =>
+                existing.Company == companyKey &&
+                existing.Title == titleKey &&
+                Math.Abs((existing.Date - date).TotalDays) <= DuplicateWindowDays);
+
+            var matchesFile = seenInFile.Any(seen =>
+                seen.Company == companyKey &&
+                seen.Title == titleKey &&
+                Math.Abs((seen.Date - date).TotalDays) <= DuplicateWindowDays);
+
+            if (matchesExisting || matchesFile)
+            {
+                row.IsDuplicate = true;
+            }
+            else
+            {
+                seenInFile.Add((companyKey, titleKey, date));
+            }
+        }
+
+        return new CsvImportPreviewResponse
+        {
+            Rows = parsedRows,
+            TotalRows = parsedRows.Count,
+            ValidNewRows = parsedRows.Count(r => string.IsNullOrWhiteSpace(r.Error) && !r.IsDuplicate),
+            DuplicateRows = parsedRows.Count(r => string.IsNullOrWhiteSpace(r.Error) && r.IsDuplicate),
+            InvalidRows = parsedRows.Count(r => !string.IsNullOrWhiteSpace(r.Error))
+        };
+    }
+
+    public async Task<CsvImportResultResponse> ImportCsvAsync(
+        Guid userId,
+        CsvImportConfirmRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException("User ID cannot be empty.", nameof(userId));
+        }
+
+        var result = new CsvImportResultResponse();
+        var existingApplications = await _applicationRepository.GetByUserIdAsync(userId, cancellationToken);
+        var existingKeys = existingApplications
+            .Select(app => (
+                Company: CsvApplicationParser.NormalizeCompany(app.Job?.Company),
+                Title: CsvApplicationParser.NormalizeTitle(app.Job?.Title),
+                Date: app.AppliedAt.Date))
+            .ToList();
+
+        foreach (var row in request.Rows)
+        {
+            if (string.IsNullOrWhiteSpace(row.Company) || string.IsNullOrWhiteSpace(row.Title))
+            {
+                result.FailedCount++;
+                result.Errors.Add($"Row {row.RowNumber}: Company and Title are required.");
+                continue;
+            }
+
+            var companyKey = CsvApplicationParser.NormalizeCompany(row.Company);
+            var titleKey = CsvApplicationParser.NormalizeTitle(row.Title);
+            var appliedDate = (row.AppliedAt ?? DateTime.UtcNow).Date;
+
+            if (existingKeys.Any(existing =>
+                existing.Company == companyKey &&
+                existing.Title == titleKey &&
+                Math.Abs((existing.Date - appliedDate).TotalDays) <= DuplicateWindowDays))
+            {
+                result.SkippedDuplicateCount++;
+                continue;
+            }
+
+            try
+            {
+                var created = await ApplyAsync(userId, new CreateApplicationRequest
+                {
+                    JobId = Guid.Empty,
+                    Company = row.Company.Trim(),
+                    Title = row.Title.Trim(),
+                    Location = string.IsNullOrWhiteSpace(row.Location) ? "Not specified" : row.Location.Trim(),
+                    Url = row.Url.Trim(),
+                    Source = string.IsNullOrWhiteSpace(row.SourcePlatform) ? "CSV" : row.SourcePlatform.Trim(),
+                    Status = row.Status,
+                    AppliedAt = row.AppliedAt ?? DateTime.UtcNow,
+                    InterviewDate = row.InterviewDate,
+                    Notes = row.Notes
+                }, cancellationToken);
+
+                existingKeys.Add((companyKey, titleKey, appliedDate));
+                result.ImportedApplications.Add(created);
+                result.ImportedCount++;
+            }
+            catch (Exception ex)
+            {
+                result.FailedCount++;
+                result.Errors.Add($"Row {row.RowNumber} ({row.Company} — {row.Title}): {ex.Message}");
+            }
+        }
+
+        return result;
     }
 
     private static ApplicationResponse MapResponse(DevTrack.Domain.Entities.Application application)
@@ -192,6 +411,11 @@ public class ApplicationService : IApplicationService
             JobId = application.JobId,
             Title = application.Job?.Title ?? string.Empty,
             Company = application.Job?.Company ?? string.Empty,
+            Location = application.Job?.Location ?? string.Empty,
+            Url = application.Job?.Url ?? string.Empty,
+            SourcePlatform = string.IsNullOrWhiteSpace(application.SourcePlatform)
+                ? (application.Job?.Source ?? "Manual")
+                : application.SourcePlatform,
             Status = application.Status,
             AppliedAt = application.AppliedAt,
             UpdatedAt = application.UpdatedAt,
@@ -200,7 +424,32 @@ public class ApplicationService : IApplicationService
         };
     }
 
-    private async Task<Guid> EnsureJobExistsAsync(CreateApplicationRequest request, CancellationToken cancellationToken)
+    private async Task<Guid> CreateManualJobAsync(
+        CreateApplicationRequest request,
+        string sourcePlatform,
+        CancellationToken cancellationToken)
+    {
+        var jobId = Guid.NewGuid();
+        var job = new Job
+        {
+            Id = jobId,
+            ExternalId = jobId.ToString(),
+            Source = sourcePlatform,
+            Title = request.Title!.Trim(),
+            Company = request.Company!.Trim(),
+            Location = string.IsNullOrWhiteSpace(request.Location) ? "Not specified" : request.Location.Trim(),
+            Url = request.Url?.Trim() ?? string.Empty,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await _userRepository.UpsertJobAsync(job, cancellationToken);
+        return job.Id;
+    }
+
+    private async Task<Guid> EnsureJobExistsAsync(
+        CreateApplicationRequest request,
+        string sourcePlatform,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Title) ||
             string.IsNullOrWhiteSpace(request.Company) ||
@@ -214,7 +463,7 @@ public class ApplicationService : IApplicationService
         {
             Id = request.JobId,
             ExternalId = request.JobId.ToString(),
-            Source = string.IsNullOrWhiteSpace(request.Source) ? "Unknown" : request.Source,
+            Source = sourcePlatform,
             Title = request.Title,
             Company = request.Company,
             Location = request.Location,
@@ -226,20 +475,24 @@ public class ApplicationService : IApplicationService
         return job.Id;
     }
 
-    private static DateTime? NormalizeInterviewDate(DateTime? interviewDate)
+    private static DateTime? NormalizeUtc(DateTime? value)
     {
-        if (!interviewDate.HasValue)
+        if (!value.HasValue)
         {
             return null;
         }
 
-        var value = interviewDate.Value;
-
-        return value.Kind switch
+        var dt = value.Value;
+        return dt.Kind switch
         {
-            DateTimeKind.Utc => value,
-            DateTimeKind.Local => value.ToUniversalTime(),
-            _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+            DateTimeKind.Utc => dt,
+            DateTimeKind.Local => dt.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(dt, DateTimeKind.Utc)
         };
+    }
+
+    private static DateTime? NormalizeInterviewDate(DateTime? interviewDate)
+    {
+        return NormalizeUtc(interviewDate);
     }
 }

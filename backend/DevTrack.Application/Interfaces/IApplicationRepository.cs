@@ -1,9 +1,10 @@
+using DevTrack.Domain.Entities;
 using ApplicationEntity = DevTrack.Domain.Entities.Application;
 
 namespace DevTrack.Application.Interfaces;
 
 /// <summary>
-/// Persistence contract for job applications and reminder queries.
+/// Persistence contract for job applications, status history, and reminder queries.
 /// </summary>
 public interface IApplicationRepository
 {
@@ -13,6 +14,9 @@ public interface IApplicationRepository
     Task<ApplicationEntity?> GetByUserIdAndJobIdAsync(Guid userId, Guid jobId, CancellationToken cancellationToken);
     Task<ApplicationEntity> UpdateAsync(ApplicationEntity application, CancellationToken cancellationToken);
     Task DeleteAsync(ApplicationEntity application, CancellationToken cancellationToken);
+
+    Task AddHistoryAsync(ApplicationStatusHistory entry, CancellationToken cancellationToken);
+    Task<List<ApplicationStatusHistory>> GetHistoryAsync(Guid applicationId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Applications in the Interview stage whose interview falls within the given

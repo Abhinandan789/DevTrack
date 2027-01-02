@@ -1,12 +1,15 @@
 import { apiClient, type ApiResponse } from "@/utils/apiClient";
 
-export type ApplicationStatus = 0 | 1 | 2 | 3;
+export type ApplicationStatus = 0 | 1 | 2 | 3 | 4;
 
 export type Application = {
   id: string;
   jobId: string;
   title: string;
   company: string;
+  location?: string;
+  url?: string;
+  sourcePlatform?: string;
   status: ApplicationStatus;
   appliedAt: string;
   updatedAt?: string;
@@ -14,13 +17,70 @@ export type Application = {
   notes?: string | null;
 };
 
+export type ApplicationHistoryEntry = {
+  id: string;
+  applicationId: string;
+  fromStatus?: ApplicationStatus | null;
+  toStatus: ApplicationStatus;
+  changeSource: string;
+  note?: string | null;
+  changedAt: string;
+};
+
+export type CsvApplicationRow = {
+  rowNumber: number;
+  company: string;
+  title: string;
+  location: string;
+  sourcePlatform: string;
+  url: string;
+  status: ApplicationStatus;
+  appliedAt?: string | null;
+  interviewDate?: string | null;
+  notes?: string | null;
+  isDuplicate: boolean;
+  error?: string | null;
+};
+
+export type CsvImportPreviewResponse = {
+  rows: CsvApplicationRow[];
+  totalRows: number;
+  validNewRows: number;
+  duplicateRows: number;
+  invalidRows: number;
+};
+
+export type CsvImportResultResponse = {
+  importedCount: number;
+  skippedDuplicateCount: number;
+  failedCount: number;
+  errors: string[];
+  importedApplications: Application[];
+};
+
+export const applicationPlatformOptions = [
+  "Manual",
+  "Naukri",
+  "Wellfound",
+  "LinkedIn",
+  "Remote OK",
+  "Remotive",
+  "Arbeitnow",
+  "Adzuna",
+  "CSV",
+  "Other",
+] as const;
+
 type JobApplicationPayload = {
-  jobId: string;
+  jobId?: string;
   title: string;
   company: string;
-  location: string;
-  url: string;
+  location?: string;
+  url?: string;
   source?: string;
+  status?: ApplicationStatus;
+  appliedAt?: string | null;
+  interviewDate?: string | null;
   notes?: string;
 };
 
@@ -40,6 +100,14 @@ export const applicationStatusOptions: Array<{
     dotColor: "bg-[var(--blue)]",
   },
   {
+    value: 4,
+    label: "Assessment",
+    badgeClassName:
+      "border border-[var(--violet-border)] bg-[var(--violet-soft)] text-[var(--violet)]",
+    barColor: "bg-[var(--violet-solid)]",
+    dotColor: "bg-[var(--violet-solid)]",
+  },
+  {
     value: 1,
     label: "Interview",
     badgeClassName:
@@ -48,20 +116,20 @@ export const applicationStatusOptions: Array<{
     dotColor: "bg-[var(--amber-solid)]",
   },
   {
-    value: 2,
-    label: "Rejected",
-    badgeClassName:
-      "border border-[var(--rose-border)] bg-[var(--rose-soft)] text-[var(--rose)]",
-    barColor: "bg-[var(--rose-solid)]",
-    dotColor: "bg-[var(--rose-solid)]",
-  },
-  {
     value: 3,
     label: "Offer",
     badgeClassName:
       "border border-[var(--emerald-border)] bg-[var(--emerald-soft)] text-[var(--emerald)]",
     barColor: "bg-[var(--emerald-solid)]",
     dotColor: "bg-[var(--emerald-solid)]",
+  },
+  {
+    value: 2,
+    label: "Rejected",
+    badgeClassName:
+      "border border-[var(--rose-border)] bg-[var(--rose-soft)] text-[var(--rose)]",
+    barColor: "bg-[var(--rose-solid)]",
+    dotColor: "bg-[var(--rose-solid)]",
   },
 ];
 
@@ -83,7 +151,18 @@ export async function getApplications() {
 }
 
 export async function createApplication(payload: JobApplicationPayload) {
-  const response = await apiClient.post<ApiResponse<Application>>("/applications/apply", payload);
+  const response = await apiClient.post<ApiResponse<Application>>("/applications/apply", {
+    jobId: payload.jobId ?? "00000000-0000-0000-0000-000000000000",
+    title: payload.title,
+    company: payload.company,
+    location: payload.location ?? "Not specified",
+    url: payload.url ?? "",
+    source: payload.source ?? "Manual",
+    status: payload.status,
+    appliedAt: payload.appliedAt || undefined,
+    interviewDate: payload.interviewDate || undefined,
+    notes: payload.notes,
+  });
 
   if (!response.success || !response.data) {
     throw new Error(response.message || "Unable to create application.");
@@ -117,4 +196,45 @@ export async function deleteApplication(id: string) {
   if (!response.success) {
     throw new Error(response.message || "Unable to delete application.");
   }
+}
+
+export async function getApplicationHistory(id: string) {
+  const response = await apiClient.get<ApiResponse<ApplicationHistoryEntry[]>>(
+    `/applications/${id}/history`,
+  );
+
+  if (!response.success) {
+    throw new Error(response.message || "Unable to load application history.");
+  }
+
+  return response.data ?? [];
+}
+
+export async function previewCsvImport(file: File) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await apiClient.post<ApiResponse<CsvImportPreviewResponse>>(
+    "/applications/import/csv/preview",
+    formData,
+  );
+
+  if (!response.success || !response.data) {
+    throw new Error(response.message || "Unable to parse CSV file.");
+  }
+
+  return response.data;
+}
+
+export async function importCsvApplications(rows: CsvApplicationRow[]) {
+  const response = await apiClient.post<ApiResponse<CsvImportResultResponse>>(
+    "/applications/import/csv",
+    { rows },
+  );
+
+  if (!response.success || !response.data) {
+    throw new Error(response.message || "Unable to import applications.");
+  }
+
+  return response.data;
 }

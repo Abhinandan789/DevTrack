@@ -158,6 +158,7 @@ export default function DashboardPage() {
 
     return [
       { status: 0 as const, count: applications.filter((item) => item.status === 0).length },
+      { status: 4 as const, count: applications.filter((item) => item.status === 4).length },
       { status: 1 as const, count: applications.filter((item) => item.status === 1).length },
       { status: 3 as const, count: applications.filter((item) => item.status === 3).length },
       { status: 2 as const, count: applications.filter((item) => item.status === 2).length },

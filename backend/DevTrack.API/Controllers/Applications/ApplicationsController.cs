@@ -192,4 +192,90 @@ public class ApplicationsController : ApiControllerBase
             return ErrorResponse(ex);
         }
     }
+
+    [HttpGet("{id}/history")]
+    public async Task<IActionResult> GetApplicationHistory([FromRoute] Guid id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var userId = GetUserId();
+            var history = await _applicationService.GetHistoryAsync(userId, id, cancellationToken);
+            return OkResponse(history, "Application history retrieved successfully");
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequestResponse(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return NotFoundResponse(ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return ForbiddenResponse(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unhandled error retrieving application history.");
+            return ErrorResponse(ex);
+        }
+    }
+
+    [HttpPost("import/csv/preview")]
+    [RequestSizeLimit(2 * 1024 * 1024)]
+    public async Task<IActionResult> PreviewCsvImport(IFormFile file, CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+        {
+            return BadRequestResponse("Please upload a non-empty CSV file.");
+        }
+
+        if (file.Length > 2 * 1024 * 1024)
+        {
+            return BadRequestResponse("CSV file must be 2 MB or smaller.");
+        }
+
+        try
+        {
+            using var reader = new StreamReader(file.OpenReadStream());
+            var content = await reader.ReadToEndAsync(cancellationToken);
+            var userId = GetUserId();
+            var preview = await _applicationService.PreviewCsvImportAsync(userId, content, cancellationToken);
+            return OkResponse(preview, "CSV parsed successfully");
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequestResponse(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unhandled error previewing CSV import.");
+            return ErrorResponse(ex);
+        }
+    }
+
+    [HttpPost("import/csv")]
+    public async Task<IActionResult> ImportCsv([FromBody] CsvImportConfirmRequest request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            return ValidationFailedResponse();
+        }
+
+        try
+        {
+            var userId = GetUserId();
+            var result = await _applicationService.ImportCsvAsync(userId, request, cancellationToken);
+            return OkResponse(result, $"Imported {result.ImportedCount} application(s).");
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequestResponse(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unhandled error importing CSV applications.");
+            return ErrorResponse(ex);
+        }
+    }
 }

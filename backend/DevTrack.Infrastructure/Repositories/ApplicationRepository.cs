@@ -1,4 +1,5 @@
 using DevTrack.Application.Interfaces;
+using DevTrack.Domain.Entities;
 using DevTrack.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -67,6 +68,20 @@ public class ApplicationRepository : IApplicationRepository
     {
         _context.Applications.Remove(application);
         await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task AddHistoryAsync(ApplicationStatusHistory entry, CancellationToken cancellationToken)
+    {
+        await _context.ApplicationStatusHistories.AddAsync(entry, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<List<ApplicationStatusHistory>> GetHistoryAsync(Guid applicationId, CancellationToken cancellationToken)
+    {
+        return await _context.ApplicationStatusHistories
+            .Where(history => history.ApplicationId == applicationId)
+            .OrderByDescending(history => history.ChangedAt)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<List<ApplicationEntity>> GetInterviewRemindersDueAsync(DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken)

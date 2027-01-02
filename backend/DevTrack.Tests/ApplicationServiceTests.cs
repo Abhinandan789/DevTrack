@@ -78,9 +78,9 @@ public class ApplicationServiceTests
     }
 
     [Fact]
-    public async Task ApplyAsync_EmptyJobId_Throws()
+    public async Task ApplyAsync_EmptyJobIdWithoutTitleOrCompany_Throws()
     {
-        var request = new CreateApplicationRequest { JobId = Guid.Empty, Title = "Engineer", Company = "Acme" };
+        var request = new CreateApplicationRequest { JobId = Guid.Empty, Title = "", Company = "" };
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             CreateService().ApplyAsync(Guid.NewGuid(), request, CancellationToken.None));
@@ -157,5 +157,119 @@ public class ApplicationServiceTests
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             CreateService().DeleteApplicationAsync(Guid.NewGuid(), application.Id, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ApplyAsync_ManualEntryWithoutJobId_CreatesJobApplicationAndInitialHistory()
+    {
+        var userId = Guid.NewGuid();
+        _applicationRepository
+            .Setup(repository => repository.GetByUserIdAndJobIdAsync(userId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ApplicationEntity?)null);
+        _applicationRepository
+            .Setup(repository => repository.CreateAsync(It.IsAny<ApplicationEntity>(), It.IsAny<CancellationToken>()))
+            .Returns((ApplicationEntity application, CancellationToken _) => Task.FromResult(application));
+
+        var request = new CreateApplicationRequest
+        {
+            JobId = Guid.Empty,
+            Title = "Backend Engineer",
+            Company = "Stripe",
+            Source = "Naukri",
+            Status = ApplicationStatus.Assessment,
+            Notes = "OA link received"
+        };
+
+        var response = await CreateService().ApplyAsync(userId, request, CancellationToken.None);
+
+        Assert.Equal(ApplicationStatus.Assessment, response.Status);
+        Assert.Equal("Naukri", response.SourcePlatform);
+        Assert.Equal("Stripe", response.Company);
+        Assert.NotEqual(Guid.Empty, response.JobId);
+
+        _userRepository.Verify(repo => repo.UpsertJobAsync(It.Is<Job>(j => j.Company == "Stripe" && j.Source == "Naukri"), It.IsAny<CancellationToken>()), Times.Once);
+        _applicationRepository.Verify(repo => repo.AddHistoryAsync(
+            It.Is<ApplicationStatusHistory>(h => h.FromStatus == null && h.ToStatus == ApplicationStatus.Assessment && h.ChangeSource == "Naukri"),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdateStatusAsync_StatusChanged_RecordsHistoryEntry()
+    {
+        var userId = Guid.NewGuid();
+        var application = BuildApplication(userId, Guid.NewGuid(), ApplicationStatus.Applied);
+        _applicationRepository
+            .Setup(repository => repository.GetByIdAsync(application.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(application);
+        _applicationRepository
+            .Setup(repository => repository.UpdateAsync(It.IsAny<ApplicationEntity>(), It.IsAny<CancellationToken>()))
+            .Returns((ApplicationEntity entity, CancellationToken _) => Task.FromResult(entity));
+
+        await CreateService().UpdateStatusAsync(
+            userId,
+            application.Id,
+            new UpdateApplicationStatusRequest { Status = ApplicationStatus.Assessment, Notes = "HackerRank" },
+            CancellationToken.None);
+
+        _applicationRepository.Verify(repo => repo.AddHistoryAsync(
+            It.Is<ApplicationStatusHistory>(h =>
+                h.ApplicationId == application.Id &&
+                h.FromStatus == ApplicationStatus.Applied &&
+                h.ToStatus == ApplicationStatus.Assessment),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdateStatusAsync_SameStatusNotesOnly_DoesNotRecordDuplicateHistory()
+    {
+        var userId = Guid.NewGuid();
+        var application = BuildApplication(userId, Guid.NewGuid(), ApplicationStatus.Applied);
+        _applicationRepository
+            .Setup(repository => repository.GetByIdAsync(application.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(application);
+        _applicationRepository
+            .Setup(repository => repository.UpdateAsync(It.IsAny<ApplicationEntity>(), It.IsAny<CancellationToken>()))
+            .Returns((ApplicationEntity entity, CancellationToken _) => Task.FromResult(entity));
+
+        await CreateService().UpdateStatusAsync(
+            userId,
+            application.Id,
+            new UpdateApplicationStatusRequest { Status = ApplicationStatus.Applied, Notes = "Updated note only" },
+            CancellationToken.None);
+
+        _applicationRepository.Verify(repo => repo.AddHistoryAsync(
+            It.IsAny<ApplicationStatusHistory>(),
+            It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task PreviewCsvImportAsync_FlagsDuplicatesAndInvalidRows()
+    {
+        var userId = Guid.NewGuid();
+        var existing = BuildApplication(userId, Guid.NewGuid(), ApplicationStatus.Applied);
+        existing.Job.Company = "Acme Inc.";
+        existing.Job.Title = "Senior Engineer";
+        existing.AppliedAt = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        _applicationRepository
+            .Setup(repo => repo.GetByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([existing]);
+
+        const string csv = """
+            Company,Role,Platform,Status,Applied Date,Notes
+            Acme,Senior Engineer,Naukri,Applied,2027-01-03,"Already tracked"
+            Linear,Product Engineer,Wellfound,Assessment,2027-01-02,"Take-home, due Friday"
+            ,,Manual,Applied,2027-01-02,Missing fields
+            Linear,Product Engineer,Wellfound,Applied,2027-01-04,Duplicate within file
+            """;
+
+        var preview = await CreateService().PreviewCsvImportAsync(userId, csv, CancellationToken.None);
+
+        Assert.Equal(4, preview.TotalRows);
+        Assert.Equal(1, preview.ValidNewRows);
+        Assert.Equal(2, preview.DuplicateRows);
+        Assert.Equal(1, preview.InvalidRows);
+        Assert.Equal(ApplicationStatus.Assessment, preview.Rows[1].Status);
+        Assert.Equal("Take-home, due Friday", preview.Rows[1].Notes);
     }
 }
