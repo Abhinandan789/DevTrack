@@ -179,10 +179,11 @@ public class HeuristicResumeParser : IResumeParser
         foreach (var word in sorted)
         {
             var y = word.BoundingBox.Bottom;
-            var matchIndex = lines.FindIndex(line => Math.Abs(line.Baseline - y) <= lineTolerance);
-            if (matchIndex >= 0)
+            // Words are sorted descending by baseline, so only the most recent line
+            // can fall within lineTolerance — O(1) per word instead of scanning all lines.
+            if (lines.Count > 0 && Math.Abs(lines[^1].Baseline - y) <= lineTolerance)
             {
-                lines[matchIndex].Words.Add(word);
+                lines[^1].Words.Add(word);
             }
             else
             {
