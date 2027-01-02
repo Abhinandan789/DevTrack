@@ -154,7 +154,17 @@ public static class CsvApplicationParser
             return null;
         }
 
-        if (DateTimeOffset.TryParse(raw.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed))
+        var trimmed = raw.Trim();
+        // Date-only values (e.g. "2027-01-02") are anchored at noon UTC so the
+        // calendar date stays intact across time zones (UTC-11 through UTC+11)
+        // for both display and ReminderService 7-day follow-up comparisons.
+        if (Regex.IsMatch(trimmed, @"^\d{4}-\d{2}-\d{2}$") &&
+            DateTime.TryParseExact(trimmed, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateOnly))
+        {
+            return DateTime.SpecifyKind(dateOnly.Date.AddHours(12), DateTimeKind.Utc);
+        }
+
+        if (DateTimeOffset.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed))
         {
             return parsed.UtcDateTime;
         }

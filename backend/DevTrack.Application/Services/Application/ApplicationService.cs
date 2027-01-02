@@ -15,6 +15,7 @@ public class ApplicationService : IApplicationService
     private const int EmailMatchWindowDays = 180;
     private const int MaxSourcePlatformLength = 60;
     private const int MaxChangeSourceLength = 40;
+    private const int MaxHistoryNoteLength = 1000;
 
     private static readonly HashSet<string> IdentityQueryKeys = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -131,7 +132,7 @@ public class ApplicationService : IApplicationService
             FromStatus = null,
             ToStatus = initialStatus,
             ChangeSource = Truncate(isManualCreate ? sourcePlatform : "Jobs", MaxChangeSourceLength),
-            Note = $"Added via {sourcePlatform}",
+            Note = Truncate($"Added via {sourcePlatform}", MaxHistoryNoteLength),
             ChangedAt = appliedAt
         }, cancellationToken);
 
@@ -706,7 +707,7 @@ public class ApplicationService : IApplicationService
 
                     if (previousStatus != row.Status)
                     {
-                        var historyNote = isOverride
+                        var rawHistoryNote = isOverride
                             ? $"{row.Notes} (manual override)"
                             : row.Notes;
 
@@ -717,7 +718,7 @@ public class ApplicationService : IApplicationService
                             FromStatus = previousStatus,
                             ToStatus = row.Status,
                             ChangeSource = Truncate(string.IsNullOrWhiteSpace(row.SourcePlatform) ? "Email" : row.SourcePlatform.Trim(), MaxChangeSourceLength),
-                            Note = historyNote,
+                            Note = string.IsNullOrWhiteSpace(rawHistoryNote) ? null : Truncate(rawHistoryNote, MaxHistoryNoteLength),
                             ChangedAt = emailTimestamp
                         }, cancellationToken);
                     }

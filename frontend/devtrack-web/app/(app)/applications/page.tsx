@@ -13,7 +13,6 @@ import {
   CalendarIcon,
   CloseIcon,
   DownloadIcon,
-  FileTextIcon,
   KanbanIcon,
   LayersIcon,
   MailIcon,
@@ -40,11 +39,6 @@ import {
   loadProfile,
   type JobSeekerProfile,
 } from "@/services/profileService";
-import {
-  downloadResume,
-  getResumeInfo,
-  type ResumeInfo,
-} from "@/services/resumeService";
 import { downloadApplicationsCsv } from "@/utils/csv";
 import { formatDateOnly, toDateOnlyInput } from "@/utils/date";
 
@@ -105,7 +99,6 @@ export default function ApplicationsPage() {
   const [draftInterviewDate, setDraftInterviewDate] = useState("");
   const [draftNotes, setDraftNotes] = useState("");
   const [isSendingTest, setIsSendingTest] = useState(false);
-  const [resumeInfo, setResumeInfo] = useState<ResumeInfo | null>(null);
   const [profile, setProfile] = useState<JobSeekerProfile>(() => loadProfile(user?.id));
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isCsvOpen, setIsCsvOpen] = useState(false);
@@ -163,11 +156,6 @@ export default function ApplicationsPage() {
   }, [applications, selectedId, viewMode]);
 
   useEffect(() => {
-    void getResumeInfo()
-      .then(setResumeInfo)
-      .catch(() => {
-        // Optional metadata.
-      });
     void fetchProfile(user?.id)
       .then(setProfile)
       .catch(() => {
@@ -214,8 +202,7 @@ export default function ApplicationsPage() {
   async function handleRetry() {
     setError("");
     try {
-      const [, resume] = await Promise.all([refreshApplications(), getResumeInfo()]);
-      setResumeInfo(resume);
+      await refreshApplications();
     } catch (loadError) {
       setError(
         loadError instanceof Error
@@ -519,49 +506,6 @@ export default function ApplicationsPage() {
               </p>
             )}
           </div>
-
-          {/* Resume download pill */}
-          {resumeInfo ? (
-            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
-                Resume on file
-              </p>
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="flex min-w-0 items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
-                  <FileTextIcon className="h-3.5 w-3.5 text-[var(--emerald)]" />
-                  <span className="truncate">{resumeInfo.resumeFileName}</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void downloadResume(resumeInfo.resumeFileName)
-                      .then(() =>
-                        showToast({
-                          title: "Download started",
-                          description: `${resumeInfo.resumeFileName} is downloading.`,
-                          variant: "success",
-                        }),
-                      )
-                      .catch((downloadError: unknown) => {
-                        const message =
-                          downloadError instanceof Error
-                            ? downloadError.message
-                            : "Unable to download resume.";
-                        showToast({
-                          title: "Download failed",
-                          description: message,
-                          variant: "error",
-                        });
-                      });
-                  }}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-                >
-                  <DownloadIcon className="h-3 w-3" />
-                  Download
-                </button>
-              </div>
-            </div>
-          ) : null}
         </div>
 
         <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-3.5">
@@ -627,7 +571,10 @@ export default function ApplicationsPage() {
             </button>
             <button
               type="button"
-              onClick={() => setViewMode("board")}
+              onClick={() => {
+                setSelectedId(null);
+                setViewMode("board");
+              }}
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 viewMode === "board"
                   ? "bg-[var(--cta-bg)] text-[var(--cta-fg)] shadow-sm"

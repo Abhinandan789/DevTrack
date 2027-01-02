@@ -317,4 +317,62 @@ public class ApplicationServiceTests
             It.Is<ApplicationStatusHistory>(h => h.ChangeSource.Length == 40),
             It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Fact]
+    public void CsvApplicationParser_DateOnlyAppliedDate_AnchoredAtNoonUtc()
+    {
+        const string csv = """
+            Company,Role,Status,Applied Date
+            Acme,Backend Engineer,Applied,2027-01-02
+            """;
+
+        var rows = CsvApplicationParser.Parse(csv);
+
+        Assert.Single(rows);
+        Assert.Equal(new DateTime(2027, 1, 2, 12, 0, 0, DateTimeKind.Utc), rows[0].AppliedAt);
+    }
+
+    [Fact]
+    public async Task ImportEmailsAsync_LongHistoryNote_ClampsTo1000Chars()
+    {
+        var userId = Guid.NewGuid();
+        var existingId = Guid.NewGuid();
+        var existing = BuildApplication(userId, Guid.NewGuid(), ApplicationStatus.Applied);
+        existing.Id = existingId;
+        existing.Job.Company = "Acme";
+        existing.Job.Title = "Engineer";
+
+        _applicationRepository
+            .Setup(repo => repo.GetByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([existing]);
+        _applicationRepository
+            .Setup(repo => repo.UpdateAsync(It.IsAny<ApplicationEntity>(), It.IsAny<CancellationToken>()))
+            .Returns((ApplicationEntity entity, CancellationToken _) => Task.FromResult(entity));
+
+        var result = await CreateService().ImportEmailsAsync(
+            userId,
+            new EmailImportConfirmRequest
+            {
+                Rows =
+                [
+                    new EmailApplicationRow
+                    {
+                        FileName = "long.eml",
+                        Company = "Acme",
+                        Title = "Engineer",
+                        SourcePlatform = "Email",
+                        Status = ApplicationStatus.Assessment,
+                        Notes = new string('N', 1500),
+                        Action = "Update",
+                        MatchedApplicationId = existingId
+                    }
+                ]
+            },
+            CancellationToken.None);
+
+        Assert.Equal(1, result.UpdatedCount);
+        _applicationRepository.Verify(repo => repo.AddHistoryAsync(
+            It.Is<ApplicationStatusHistory>(h => h.Note != null && h.Note.Length == 1000),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
 }

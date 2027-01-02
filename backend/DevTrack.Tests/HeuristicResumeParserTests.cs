@@ -130,6 +130,41 @@ public class HeuristicResumeParserTests
     }
 
     [Fact]
+    public async Task Parse_PdfWithXmpContentCredentialsAndTimestamp_IgnoresMetadata()
+    {
+        var xmpMetadata = "<x:xmpmeta><rdf:Description>Content Credentials 260422155105</rdf:Description></x:xmpmeta>";
+        var pageText = "BT /F1 12 Tf (Alex Mercer) Tj ET\nBT (+91-9876543210 | alex.mercer@example.com | Bengaluru) Tj ET\nBT (Backend Software Engineer with 2 years of experience) Tj ET\nBT (C#, ASP.NET Core, Entity Framework Core, PostgreSQL, Azure Functions) Tj ET";
+
+        var pdf = new StringBuilder();
+        pdf.AppendLine("%PDF-1.4");
+        pdf.AppendLine("1 0 obj");
+        pdf.AppendLine("<< /Length 200 >>");
+        pdf.AppendLine("stream");
+        pdf.AppendLine(xmpMetadata);
+        pdf.AppendLine("endstream");
+        pdf.AppendLine("endobj");
+        pdf.AppendLine("2 0 obj");
+        pdf.AppendLine("<< /Length 200 >>");
+        pdf.AppendLine("stream");
+        pdf.Append(Encoding.Latin1.GetString(ZlibCompress(pageText)));
+        pdf.AppendLine();
+        pdf.AppendLine("endstream");
+        pdf.AppendLine("endobj");
+        pdf.AppendLine("%%EOF");
+
+        var result = await Parser.ParseAsync("Alex_Mercer_Resume.pdf", "application/pdf", Encoding.Latin1.GetBytes(pdf.ToString()));
+
+        Assert.Equal("Alex Mercer", result.Name);
+        Assert.Equal("alex.mercer@example.com", result.Email);
+        Assert.Equal("+91-9876543210", result.Phone);
+        Assert.Equal(2, result.YearsOfExperience);
+        Assert.DoesNotContain("Content Credentials", result.Name);
+        Assert.Contains("c#", result.Skills, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("asp.net core", result.Skills, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("postgresql", result.Skills, StringComparer.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task Parse_Docx_ExtractsText()
     {
         var docx = BuildMinimalDocx("Alex Kim\nalex.kim@mail.com\n4 years of experience\nSkills: Go, Kubernetes");
