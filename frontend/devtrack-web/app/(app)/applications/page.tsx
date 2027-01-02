@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { useApplications } from "@/components/applications-provider";
+import { AddApplicationModal } from "@/components/applications/add-application-modal";
+import { CsvImportModal } from "@/components/applications/csv-import-modal";
+import { EmlImportModal } from "@/components/applications/eml-import-modal";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -14,16 +17,20 @@ import {
   KanbanIcon,
   LayersIcon,
   MailIcon,
+  PlusIcon,
   TableIcon,
   TrashIcon,
+  UploadIcon,
 } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast-provider";
 import { useAuth } from "@/hooks/useAuth";
 import {
   applicationStatusOptions,
   deleteApplication,
+  getApplicationHistory,
   getApplicationStatusMeta,
   type Application,
+  type ApplicationHistoryEntry,
   type ApplicationStatus,
   updateStatus,
 } from "@/services/applicationService";
@@ -38,16 +45,18 @@ import {
   getResumeInfo,
   type ResumeInfo,
 } from "@/services/resumeService";
+import { downloadApplicationsCsv } from "@/utils/csv";
 import { formatDateOnly, toDateOnlyInput } from "@/utils/date";
 
 const followUpAfterDays = 7;
-const boardColumns: ApplicationStatus[] = [0, 1, 3, 2];
+const boardColumns: ApplicationStatus[] = [0, 4, 1, 3, 2];
 
 function formatAppliedAt(appliedAt: string) {
-  return new Intl.DateTimeFormat("en", {
+  return formatDateOnly(appliedAt) || new Intl.DateTimeFormat("en", {
     month: "short",
     day: "numeric",
     year: "numeric",
+    timeZone: "UTC",
   }).format(new Date(appliedAt));
 }
 
@@ -98,21 +107,51 @@ export default function ApplicationsPage() {
   const [isSendingTest, setIsSendingTest] = useState(false);
   const [resumeInfo, setResumeInfo] = useState<ResumeInfo | null>(null);
   const [profile, setProfile] = useState<JobSeekerProfile>(() => loadProfile(user?.id));
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isCsvOpen, setIsCsvOpen] = useState(false);
+  const [isEmlOpen, setIsEmlOpen] = useState(false);
+  const [historyEntries, setHistoryEntries] = useState<ApplicationHistoryEntry[]>([]);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
 
   const selectedApplication = useMemo(
     () => applications.find((item) => item.id === selectedId) ?? null,
     [applications, selectedId],
   );
 
-  // Sync draft drawer inputs when selected application changes.
+  // Sync draft drawer inputs and load status history timeline when selection changes.
   useEffect(() => {
     if (!selectedApplication) {
+      setHistoryEntries([]);
       return;
     }
     setDraftStatus(selectedApplication.status);
     setDraftInterviewDate(toDateOnlyInput(selectedApplication.interviewDate));
     setDraftNotes(selectedApplication.notes ?? "");
-  }, [selectedApplication]);
+
+    let cancelled = false;
+    setIsHistoryLoading(true);
+    void getApplicationHistory(selectedApplication.id)
+      .then((entries) => {
+        if (!cancelled) {
+          setHistoryEntries(entries);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setHistoryEntries([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsHistoryLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedApplication, historyRefreshKey]);
 
   // Pre-select first application on desktop table load if none selected.
   useEffect(() => {
@@ -205,6 +244,7 @@ export default function ApplicationsPage() {
       setApplications((current) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
       );
+      setHistoryRefreshKey((k) => k + 1);
       showToast({
         title: "Application updated",
         description: `${application.company} moved to ${getApplicationStatusMeta(nextStatus).label}.`,
@@ -434,6 +474,52 @@ export default function ApplicationsPage() {
             />
           </div>
 
+          {/* Status history timeline */}
+          <div>
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
+              Status timeline
+            </p>
+            {isHistoryLoading ? (
+              <div className="space-y-2">
+                <div className="h-8 animate-pulse rounded-lg bg-[var(--bg-surface-2)]" />
+                <div className="h-8 animate-pulse rounded-lg bg-[var(--bg-surface-2)]" />
+              </div>
+            ) : historyEntries.length > 0 ? (
+              <ol className="space-y-2.5 border-l-2 border-[var(--border-subtle)] pl-3">
+                {historyEntries.map((entry) => {
+                  const toMeta = getApplicationStatusMeta(entry.toStatus);
+                  const fromLabel =
+                    entry.fromStatus !== null && entry.fromStatus !== undefined
+                      ? getApplicationStatusMeta(entry.fromStatus).label
+                      : null;
+
+                  return (
+                    <li key={entry.id} className="relative text-xs">
+                      <span
+                        className={`absolute -left-[18px] top-1 h-2.5 w-2.5 rounded-full border-2 border-[var(--bg-surface-elevated)] ${toMeta.dotColor}`}
+                      />
+                      <p className="font-semibold text-[var(--text-primary)]">
+                        {fromLabel ? `${fromLabel} → ${toMeta.label}` : toMeta.label}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                        {formatAppliedAt(entry.changedAt)} · {entry.changeSource}
+                      </p>
+                      {entry.note ? (
+                        <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                          {entry.note}
+                        </p>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : (
+              <p className="text-[11px] text-[var(--text-muted)]">
+                No history entries yet. Changes will appear here automatically.
+              </p>
+            )}
+          </div>
+
           {/* Resume download pill */}
           {resumeInfo ? (
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-3">
@@ -552,6 +638,43 @@ export default function ApplicationsPage() {
               Board
             </button>
           </div>
+
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setIsAddOpen(true)}
+          >
+            <PlusIcon className="h-3.5 w-3.5" />
+            Add application
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setIsEmlOpen(true)}
+          >
+            <MailIcon className="h-3.5 w-3.5" />
+            Import .eml
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setIsCsvOpen(true)}
+          >
+            <UploadIcon className="h-3.5 w-3.5" />
+            Import CSV
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => downloadApplicationsCsv(applications)}
+            disabled={isLoading || applications.length === 0}
+          >
+            <DownloadIcon className="h-3.5 w-3.5" />
+            Export CSV
+          </Button>
 
           <Button
             variant="secondary"
@@ -828,7 +951,7 @@ export default function ApplicationsPage() {
 
       {/* KANBAN BOARD VIEW */}
       {!isLoading && applications.length > 0 && viewMode === "board" ? (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
           {boardColumns.map((status) => {
             const meta = getApplicationStatusMeta(status);
             const columnApps = applications.filter((item) => item.status === status);
@@ -978,6 +1101,104 @@ export default function ApplicationsPage() {
           </aside>
         </div>
       ) : null}
+      <AddApplicationModal
+        isOpen={isAddOpen}
+        onClose={() => setIsAddOpen(false)}
+        onCreated={(created) => {
+          setApplications((current) => [created, ...current]);
+          setSelectedId(created.id);
+          showToast({
+            title: "Application added",
+            description: `${created.company} — ${created.title} is now tracked.`,
+            variant: "success",
+          });
+        }}
+        onError={(message) =>
+          showToast({
+            title: "Unable to add application",
+            description: message,
+            variant: "error",
+          })
+        }
+      />
+
+      <CsvImportModal
+        isOpen={isCsvOpen}
+        onClose={() => setIsCsvOpen(false)}
+        onImported={(result) => {
+          if (result.importedApplications.length > 0) {
+            setApplications((current) => [
+              ...result.importedApplications,
+              ...current,
+            ]);
+          }
+          showToast({
+            title: "CSV import complete",
+            description: `Imported ${result.importedCount}, skipped ${result.skippedDuplicateCount} duplicate(s)${result.failedCount > 0 ? `, ${result.failedCount} failed` : ""}.`,
+            variant: result.importedCount > 0 ? "success" : "info",
+          });
+        }}
+        onError={(message) =>
+          showToast({
+            title: "CSV import failed",
+            description: message,
+            variant: "error",
+          })
+        }
+      />
+
+      <EmlImportModal
+        isOpen={isEmlOpen}
+        onClose={() => setIsEmlOpen(false)}
+        onImported={(result) => {
+          if (
+            result.importedApplications.length > 0 ||
+            result.updatedApplications.length > 0
+          ) {
+            const updatedMap = new Map(
+              result.updatedApplications.map((item) => [item.id, item]),
+            );
+            setApplications((current) => [
+              ...result.importedApplications,
+              ...current.map((item) => updatedMap.get(item.id) ?? item),
+            ]);
+            if (result.updatedApplications.length > 0) {
+              setHistoryRefreshKey((k) => k + 1);
+            }
+          }
+          const summaryParts: string[] = [];
+          if (result.importedCount > 0) {
+            summaryParts.push(`added ${result.importedCount}`);
+          }
+          if (result.updatedCount > 0) {
+            summaryParts.push(`updated ${result.updatedCount}`);
+          }
+          if (result.skippedDuplicateCount > 0) {
+            summaryParts.push(`skipped ${result.skippedDuplicateCount} duplicate(s)`);
+          }
+          if (result.failedCount > 0) {
+            summaryParts.push(`${result.failedCount} failed`);
+          }
+          showToast({
+            title: ".eml import complete",
+            description:
+              summaryParts.length > 0
+                ? summaryParts.join(", ")
+                : "No changes applied.",
+            variant:
+              result.importedCount > 0 || result.updatedCount > 0
+                ? "success"
+                : "info",
+          });
+        }}
+        onError={(message) =>
+          showToast({
+            title: ".eml import failed",
+            description: message,
+            variant: "error",
+          })
+        }
+      />
     </div>
   );
 }

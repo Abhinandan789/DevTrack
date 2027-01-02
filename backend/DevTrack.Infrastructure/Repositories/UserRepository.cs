@@ -84,6 +84,13 @@ public class UserRepository : IUserRepository
         await _context.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task CreateJobAsync(Job job, CancellationToken cancellationToken)
+    {
+        // Insert a dedicated job record without matching/overwriting shared rows by URL.
+        await _context.Jobs.AddAsync(job, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<List<SavedSearch>> GetSavedSearchesAsync(Guid userId, CancellationToken cancellationToken)
     {
         return await _context.SavedSearches
