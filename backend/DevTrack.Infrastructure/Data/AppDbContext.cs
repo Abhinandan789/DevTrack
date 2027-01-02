@@ -19,6 +19,7 @@ public class AppDbContext : DbContext
     public DbSet<SavedSearch> SavedSearches => Set<SavedSearch>();
     public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
     public DbSet<ApplicationEntity> Applications => Set<ApplicationEntity>();
+    public DbSet<ApplicationStatusHistory> ApplicationStatusHistories => Set<ApplicationStatusHistory>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -98,6 +99,7 @@ public class AppDbContext : DbContext
         {
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Status).HasConversion<string>().IsRequired();
+            entity.Property(x => x.SourcePlatform).HasMaxLength(60).HasDefaultValue("Manual").IsRequired();
             entity.Property(x => x.AppliedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(x => x.UpdatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.HasIndex(x => new { x.UserId, x.JobId }).IsUnique();
@@ -110,6 +112,22 @@ public class AppDbContext : DbContext
             entity.HasOne(x => x.Job)
                 .WithMany(x => x.Applications)
                 .HasForeignKey(x => x.JobId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ApplicationStatusHistory>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.FromStatus).HasConversion<string>();
+            entity.Property(x => x.ToStatus).HasConversion<string>().IsRequired();
+            entity.Property(x => x.ChangeSource).HasMaxLength(40).HasDefaultValue("Manual").IsRequired();
+            entity.Property(x => x.Note).HasMaxLength(1000);
+            entity.Property(x => x.ChangedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasIndex(x => new { x.ApplicationId, x.ChangedAt });
+
+            entity.HasOne(x => x.Application)
+                .WithMany(x => x.StatusHistory)
+                .HasForeignKey(x => x.ApplicationId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

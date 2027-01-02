@@ -13,6 +13,7 @@ public interface IUserRepository
     Task AddAsync(User user, CancellationToken cancellationToken);
 
     Task UpsertJobAsync(Job job, CancellationToken cancellationToken);
+    Task CreateJobAsync(Job job, CancellationToken cancellationToken);
     Task SaveJobAsync(Guid userId, SavedJob job, CancellationToken cancellationToken);
     Task<List<SavedJob>> GetSavedJobsAsync(Guid userId, CancellationToken cancellationToken);
     Task<bool> RemoveSavedJobAsync(Guid userId, Guid jobId, CancellationToken cancellationToken);
