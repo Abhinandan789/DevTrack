@@ -16,6 +16,7 @@ import {
   FileTextIcon,
   HomeIcon,
   LayersIcon,
+  MailIcon,
   SearchIcon,
 } from "@/components/ui/icons";
 import { useAuth } from "@/hooks/useAuth";
@@ -32,6 +33,7 @@ const navItems = [
   { href: "/jobs", label: "Discover Jobs", icon: BriefcaseIcon },
   { href: "/saved", label: "Saved Jobs", icon: BookmarkIcon },
   { href: "/applications", label: "Applications", icon: LayersIcon },
+  { href: "/imports", label: "Imports", icon: MailIcon },
   { href: "/calendar", label: "Calendar", icon: CalendarIcon },
 ];
 
