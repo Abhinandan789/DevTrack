@@ -13,6 +13,7 @@ import {
   EditIcon,
   HomeIcon,
   LayersIcon,
+  MailIcon,
   MoonIcon,
   SearchIcon,
   SunIcon,
@@ -101,6 +102,14 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
         group: "Navigate",
         icon: LayersIcon,
         onSelect: () => router.push("/applications"),
+      },
+      {
+        id: "nav-imports",
+        label: "Inbound Imports",
+        hint: "Email queue",
+        group: "Navigate",
+        icon: MailIcon,
+        onSelect: () => router.push("/imports"),
       },
       {
         id: "nav-calendar",

@@ -20,6 +20,7 @@ public class AppDbContext : DbContext
     public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
     public DbSet<ApplicationEntity> Applications => Set<ApplicationEntity>();
     public DbSet<ApplicationStatusHistory> ApplicationStatusHistories => Set<ApplicationStatusHistory>();
+    public DbSet<InboundEmailImport> InboundEmailImports => Set<InboundEmailImport>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -31,6 +32,8 @@ public class AppDbContext : DbContext
             entity.Property(x => x.Email).IsRequired();
             entity.HasIndex(x => x.Email).IsUnique();
             entity.Property(x => x.PasswordHash).IsRequired();
+            entity.Property(x => x.InboundEmailToken).HasMaxLength(32).HasDefaultValue(string.Empty).IsRequired();
+            entity.HasIndex(x => x.InboundEmailToken).IsUnique().HasFilter("\"InboundEmailToken\" <> ''");
             entity.Property(x => x.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
         });
 
@@ -128,6 +131,33 @@ public class AppDbContext : DbContext
             entity.HasOne(x => x.Application)
                 .WithMany(x => x.StatusHistory)
                 .HasForeignKey(x => x.ApplicationId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<InboundEmailImport>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ResendEmailId).HasMaxLength(120);
+            entity.Property(x => x.MessageId).HasMaxLength(255);
+            entity.Property(x => x.Sender).HasMaxLength(320).IsRequired();
+            entity.Property(x => x.Subject).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.Company).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Location).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.SourcePlatform).HasMaxLength(60).HasDefaultValue("Email").IsRequired();
+            entity.Property(x => x.Url).HasMaxLength(1000).IsRequired();
+            entity.Property(x => x.Status).HasConversion<string>().IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(2000);
+            entity.Property(x => x.ConfidenceLevel).HasMaxLength(20).HasDefaultValue("Low").IsRequired();
+            entity.Property(x => x.MatchedSignalsJson).HasDefaultValue("[]").IsRequired();
+            entity.Property(x => x.ReviewState).HasMaxLength(20).HasDefaultValue("Pending").IsRequired();
+            entity.Property(x => x.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasIndex(x => new { x.UserId, x.ReviewState, x.EmailDate });
+            entity.HasIndex(x => new { x.UserId, x.MessageId }).IsUnique().HasFilter("\"MessageId\" IS NOT NULL");
+
+            entity.HasOne(x => x.User)
+                .WithMany(x => x.InboundEmailImports)
+                .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

@@ -358,3 +358,12 @@ export function TrendingUpIcon(props: IconProps) {
     </BaseIcon>
   );
 }
+
+export function RefreshCwIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+      <path d="M21 3v5h-5" />
+    </BaseIcon>
+  );
+}
