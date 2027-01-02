@@ -289,4 +289,116 @@ public class EmailImportParserTests
         Assert.Equal("https://wellfound.com/jobs/5243205-software-engineer", row.Url);
         Assert.Null(row.Error);
     }
+
+    [Fact]
+    public void JobEmailParser_WellfoundExpiredUpdate_MapsToRejectedWithRoleAndCompany()
+    {
+        var eml = """
+            From: Wellfound <team@hi.wellfound.com>
+            Subject: An update from Taskade
+            Date: Thu, 31 Dec 2026 16:29:00 +0000
+            Content-Type: text/plain; charset=utf-8
+
+            An update about your application
+            Your applications to the following companies have expired.
+
+            Full Stack Engineer
+            <https://wellfound.com/jobs/5184606-full-stack-engineer?email_uid=&utm_source=>
+            Taskade · San Francisco · Singapore · Remote
+            Expired, Applied 25 days ago
+            """;
+
+        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "taskade-expired.eml");
+
+        Assert.Equal("Wellfound", row.SourcePlatform);
+        Assert.Equal("Taskade", row.Company);
+        Assert.Equal("Full Stack Engineer", row.Title);
+        Assert.Equal("San Francisco, Singapore, Remote", row.Location);
+        Assert.Equal(ApplicationStatus.Rejected, row.Status);
+        Assert.Equal("https://wellfound.com/jobs/5184606-full-stack-engineer", row.Url);
+        Assert.Equal("High", row.ConfidenceLevel);
+    }
+
+    [Fact]
+    public void JobEmailParser_WellfoundMatchRecruiterAssignment_DetectsAssessment()
+    {
+        var eml = """
+            From: Recruiter via Wellfound Match <conversation-123@remail.wellfound.com>
+            Subject: Re: Candidate and Acme
+            Date: Fri, 18 Dec 2026 19:39:06 +0000
+            Content-Type: text/plain; charset=utf-8
+
+            Hi,
+            Thank you for applying for the Software Engineer role at Acme.
+            As the next step, we would like you to complete a short practical assignment.
+            Assignment Link: https://forms.gle/example123
+            """;
+
+        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "acme-assignment.eml");
+
+        Assert.Equal("Wellfound", row.SourcePlatform);
+        Assert.Equal("Acme", row.Company);
+        Assert.Equal("Software Engineer", row.Title);
+        Assert.Equal(ApplicationStatus.Assessment, row.Status);
+        Assert.Equal("High", row.ConfidenceLevel);
+    }
+
+    [Fact]
+    public void JobEmailParser_DirectCompanyAssessmentEmail_ParsesCompanyAndAssessmentStage()
+    {
+        var eml = """
+            From: HR Team <hr@acme.com>
+            Subject: Acme | Assessment Submission – Deadline 29 December
+            Date: Tue, 29 Dec 2026 15:43:49 +0530
+            Content-Type: text/plain; charset=utf-8
+
+            Congratulations on being shortlisted for the role at Acme!
+            Please resubmit the assignment using the link below.
+            Assignment link: https://forms.gle/example456
+            """;
+
+        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "acme-direct-assessment.eml");
+
+        Assert.Equal("Acme", row.Company);
+        Assert.Equal(ApplicationStatus.Assessment, row.Status);
+    }
+
+    [Fact]
+    public void JobEmailParser_NaukriThanksForApplying_ExtractsCompanyAndPlatform()
+    {
+        var eml = """
+            From: Walled AI <naukri@messages.naukri.com>
+            Subject: Thanks for applying to Walled AI
+            Date: Tue, 17 Nov 2026 20:31:18 +0530
+            Content-Type: text/plain; charset=utf-8
+
+            Hi,
+            Thank you for applying to Walled AI. We have received your application.
+            Applies are a click away on the Naukri app.
+            """;
+
+        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "naukri-walled.eml");
+
+        Assert.Equal("Naukri", row.SourcePlatform);
+        Assert.Equal("Walled AI", row.Company);
+        Assert.Equal(ApplicationStatus.Applied, row.Status);
+    }
+
+    [Fact]
+    public void JobEmailParser_NaukriNeoEarlyAlert_IsFlaggedLowConfidence()
+    {
+        var eml = """
+            From: Naukri <donotreply@naukri.com>
+            Subject: Neo Early Alert: Infosys is Hiring for .NET Developer
+            Date: Wed, 30 Dec 2026 20:42:05 +0530
+            Content-Type: text/plain; charset=utf-8
+
+            Infosys is hiring for .NET Developer. Apply now!
+            """;
+
+        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "neo-alert.eml");
+
+        Assert.Equal("Low", row.ConfidenceLevel);
+        Assert.Contains(row.MatchedSignals, s => s.Contains("Warning", StringComparison.OrdinalIgnoreCase));
+    }
 }

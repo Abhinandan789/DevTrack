@@ -256,7 +256,9 @@ public static partial class JobEmailParser
             // "Your application for .NET Developer - Infosys"
             @"(?:application|interview invite|shortlisted)\s+(?:for|to)\s+(?<title>.+?)\s+(?:at|with|-|–)\s+(?<company>.+?)(?:\s+in\s+(?<loc>[^.,|\n]+))?(?:$|[.!\n|])",
             // "Acme Corp has shortlisted your profile for Backend Developer"
-            @"^(?<company>.+?)\s+has\s+(?:shortlisted|viewed|invited).*?for\s+(?<title>.+?)(?:$|[.!\n|])"
+            @"^(?<company>.+?)\s+has\s+(?:shortlisted|viewed|invited).*?for\s+(?<title>.+?)(?:$|[.!\n|])",
+            // "Thanks for applying to Walled AI" / "Thank you for applying to Acme Corp"
+            @"thank(?:s| you)\s+for\s+applying\s+to\s+(?<company>[^.,!|\n]+?)(?:$|[.!\n|])"
         };
 
         foreach (var pattern in patterns)
@@ -299,6 +301,12 @@ public static partial class JobEmailParser
             @"(?:application|applied)\s+(?:for|to)\s+(?<title>.+?)\s+(?:at|with)\s+(?<company>.+?)(?:$|[.!\n|])",
             // "Application to AveFold successfully submitted" / "Application to Linear submitted"
             @"application\s+to\s+(?<company>.+?)\s+(?:successfully\s+)?(?:submitted|received|sent)",
+            // "Your application to AveFold was accepted!"
+            @"application\s+to\s+(?<company>.+?)\s+was\s+(?:accepted|viewed|rejected|archived|expired)",
+            // "An update from Taskade"
+            @"^an\s+update\s+from\s+(?<company>[^.,!|\n]+?)(?:$|[.!\n|])",
+            // "Re: Abhinandan and AveFold" (Wellfound Match conversation thread)
+            @"^(?:re:\s*)?[A-Za-z][A-Za-z .'\-]{1,40}\s+and\s+(?<company>[A-Za-z0-9&.,' \-]{2,50})$",
             // "Alex at Linear sent you a message"
             @"\bat\s+(?<company>[A-Z][A-Za-z0-9&.,' \-]{1,40})\s+(?:sent you|wants to|invited you|replied)",
             // "You applied to Linear for Software Engineer"
@@ -323,19 +331,37 @@ public static partial class JobEmailParser
                 var company = match.Groups["company"].Value;
                 var title = match.Groups["title"].Value;
 
-                // Real Wellfound confirmation body format:
-                // * Software Engineer
+                // Real Wellfound confirmation/expiration body format:
+                // (* )Software Engineer
                 // <https://wellfound.com/jobs/5243205-software-engineer?...>
-                // * AveFold · San Francisco · Bengaluru · Remote
+                // (* )AveFold · San Francisco · Bengaluru · Remote
                 if (string.IsNullOrWhiteSpace(title))
                 {
                     var cardMatch = Regex.Match(
                         body,
-                        @"\*\s*(?<title>[^\n<*]{2,80}?)\s*\n\s*<?https?://(?:www\.)?wellfound\.com/jobs/\d+[^>\n]*>?",
+                        @"(?:^|\n)\s*\*?\s*(?<title>[^\n<*]{2,80}?)\s*\n\s*<?https?://(?:www\.)?wellfound\.com/jobs/\d+[^>\n]*>?",
                         RegexOptions.IgnoreCase);
                     if (cardMatch.Success)
                     {
                         title = cardMatch.Groups["title"].Value.Trim();
+                    }
+                }
+
+                // Body line used by Wellfound Match recruiter messages:
+                // "Thank you for applying for the Software Engineer role at AveFold."
+                if (string.IsNullOrWhiteSpace(title))
+                {
+                    var roleMatch = Regex.Match(
+                        body,
+                        @"applying\s+for\s+the\s+(?<title>[A-Za-z0-9/()&.,+\- ]{2,70}?)\s+(?:role|position|opening)(?:\s+at\s+(?<company>[A-Za-z0-9&.,' \-]{2,50}))?",
+                        RegexOptions.IgnoreCase);
+                    if (roleMatch.Success)
+                    {
+                        title = roleMatch.Groups["title"].Value.Trim();
+                        if (string.IsNullOrWhiteSpace(company) && roleMatch.Groups["company"].Success)
+                        {
+                            company = roleMatch.Groups["company"].Value.Trim();
+                        }
                     }
                 }
 
@@ -353,7 +379,7 @@ public static partial class JobEmailParser
                 {
                     var metaMatch = Regex.Match(
                         body,
-                        $@"\*\s*{Regex.Escape(company.Trim())}\s*[·•]\s*(?<loc>[^\n]{{2,100}})",
+                        $@"(?:^|\n)\s*\*?\s*{Regex.Escape(company.Trim())}\s*[·•]\s*(?<loc>[^\n]{{2,100}})",
                         RegexOptions.IgnoreCase);
                     if (metaMatch.Success)
                     {
@@ -546,6 +572,9 @@ public static partial class JobEmailParser
             @"(?:application|applied|interview|assessment|offer)\s+(?:for|to)\s+(?:the\s+)?(?<title>.+?)\s+(?:at|with)\s+(?<company>[^.,!|\n]{2,50})",
             @"thank you for applying to\s+(?:the\s+)?(?<title>.+?)\s+(?:at|with)\s+(?<company>[^.,!|\n]{2,50})",
             @"thank you for applying to\s+(?<company>[^.,!|\n—\-]{2,50})",
+            @"shortlisted for the role at\s+(?<company>[^.,!|\n—\-]{2,50})",
+            // "Avefold | Assessment Submission – Deadline 29 December"
+            @"^(?<company>[A-Za-z0-9&.,' \-]{2,45})\s*\|\s*(?:assessment|assignment|interview|offer|application|update)",
             @"^(?<title>[A-Za-z0-9/()&.,+\- ]{3,60})\s+at\s+(?<company>[A-Za-z0-9&.,' \-]{2,45})(?:$|[|\-—])"
         };
 
@@ -578,10 +607,10 @@ public static partial class JobEmailParser
         var rules = new (ApplicationStatus Status, string Label, string[] Phrases)[]
         {
             (ApplicationStatus.Offer, "Offer", ["pleased to offer", "offer letter", "extend an offer", "job offer", "formal offer", "congratulations on your offer"]),
-            (ApplicationStatus.Rejected, "Rejected", ["not moving forward", "will not be proceeding", "move forward with other candidates", "regret to inform", "unfortunately", "position has been filled", "application was not selected", "unable to offer", "decided not to proceed"]),
-            (ApplicationStatus.Assessment, "Assessment", ["coding challenge", "online assessment", "technical assessment", "hackerrank", "codility", "codesignal", "take-home", "take home assignment", "aptitude test", "complete the assessment", "online test"]),
+            (ApplicationStatus.Rejected, "Rejected", ["not moving forward", "will not be proceeding", "move forward with other candidates", "regret to inform", "unfortunately", "position has been filled", "application was not selected", "unable to offer", "decided not to proceed", "have expired", "has expired", "expired, applied"]),
+            (ApplicationStatus.Assessment, "Assessment", ["coding challenge", "online assessment", "technical assessment", "assessment submission", "hackerrank", "codility", "codesignal", "take-home", "take home assignment", "practical assignment", "assignment link", "complete the assignment", "resubmit the assignment", "aptitude test", "complete the assessment", "online test"]),
             (ApplicationStatus.Interview, "Interview", ["invite you to interview", "interview invitation", "schedule an interview", "schedule a call", "phone screen", "technical round", "hiring manager call", "next round", "calendly.com", "zoom.us/j/", "meet.google.com/", "teams.microsoft.com"]),
-            (ApplicationStatus.Applied, "Applied", ["thank you for applying", "application received", "application submitted", "successfully submitted", "application has been submitted", "successfully applied", "we received your application", "application was sent", "confirming your application", "thank you for your interest"])
+            (ApplicationStatus.Applied, "Applied", ["thank you for applying", "thanks for applying", "application received", "application submitted", "successfully submitted", "application has been submitted", "successfully applied", "we received your application", "application was sent", "confirming your application", "thank you for your interest"])
         };
 
         // Prefer subject matches over body matches.
@@ -677,7 +706,15 @@ public static partial class JobEmailParser
                lower.Contains("recommended jobs for you") ||
                lower.Contains("new jobs posted today") ||
                lower.Contains("daily job alert") ||
-               lower.Contains("weekly job alert");
+               lower.Contains("weekly job alert") ||
+               lower.Contains("neo early alert") ||
+               lower.Contains("new jobs:") ||
+               lower.Contains("is hiring for") ||
+               lower.Contains("you have a new job in your inbox") ||
+               lower.Contains("your daily update: jobs found") ||
+               lower.Contains("ready to ace your interview") ||
+               lower.Contains("naukri minis") ||
+               lower.Contains("email verification");
     }
 
     private static Match? MatchFirst(string pattern, string subject, string body)
