@@ -27,12 +27,11 @@ public static class InboundEmailServiceCollectionExtensions
         services.AddScoped<IInboundImportRepository, InboundImportRepository>();
         services.AddSingleton<IWebhookSignatureVerifier, SvixWebhookVerifier>();
 
-        services.AddHttpClient<ResendInboundClient>(client =>
+        services.AddHttpClient<IResendInboundClient, ResendInboundClient>(client =>
         {
             client.BaseAddress = new Uri("https://api.resend.com/");
             client.Timeout = TimeSpan.FromSeconds(20);
         });
-        services.AddScoped<IResendInboundClient, ResendInboundClient>();
 
         return services;
     }
