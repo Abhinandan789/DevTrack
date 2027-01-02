@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.RegularExpressions;
 using DevTrack.Application.DTOs.Profile;
 using DevTrack.Application.Interfaces;
+using UglyToad.PdfPig;
+using UglyToad.PdfPig.Content;
 
 namespace DevTrack.Infrastructure.Services.Profile;
 
@@ -26,8 +28,11 @@ public class HeuristicResumeParser : IResumeParser
     private static readonly string[] HeaderNoise =
     [
         "resume", "curriculum vitae", "curriculum", "vitae", "cv", "résumé",
-        "profile", "summary", "objective", "contact", "references",
-        "experience", "education", "skills", "work history", "projects"
+        "profile", "profile summary", "summary", "objective", "contact", "references",
+        "experience", "work experience", "education", "skills", "technical skills",
+        "work history", "projects", "certifications", "languages",
+        "content credentials", "adobe", "canva", "google docs", "microsoft word",
+        "table of contents", "page"
     ];
 
     /// <summary>
@@ -37,16 +42,20 @@ public class HeuristicResumeParser : IResumeParser
     private static readonly string[] SkillKeywords =
     [
         "machine learning", "deep learning", "data science", "artificial intelligence",
+        "entity framework core", "entity framework", "clean architecture",
+        "dependency injection", "azure functions", "microsoft azure", "sql server",
+        "unit testing", "regression testing", "root cause analysis",
         "react native", "next.js", "node.js", "vue.js", "typescript", "javascript",
         "python", "java", "golang", "go ", "c#", "c++", "ruby", "php", "swift",
         "kotlin", "rust", "sql", "postgresql", "postgres", "mysql", "mongodb",
-        "redis", "kafka", "elasticsearch", "graphql", "rest api", "docker",
-        "kubernetes", "aws", "azure", "gcp", "terraform", "jenkins", "ci/cd",
-        "linux", "git", "react", "angular", "vue", "svelte", "redux", "html",
-        "css", "tailwind", "sass", "django", "flask", "fastapi", "spring",
-        "spring boot", "asp.net", ".net", "express", "pandas", "numpy",
-        "pytorch", "tensorflow", "scikit-learn", "selenium", "jest", "cypress",
-        "jira", "agile", "scrum", "microservices", "rabbitmq", "grpc"
+        "redis", "kafka", "elasticsearch", "graphql", "rest apis", "rest api", "docker",
+        "kubernetes", "aws", "azure", "gcp", "terraform", "jenkins", "teamcity",
+        "bitbucket", "ci/cd", "linux", "git", "react", "angular", "vue", "svelte",
+        "redux", "html", "css", "tailwind", "sass", "django", "flask", "fastapi",
+        "spring", "spring boot", "asp.net core", "asp.net", ".net", "express",
+        "pandas", "numpy", "pytorch", "tensorflow", "scikit-learn", "selenium",
+        "nunit", "xunit", "jest", "cypress", "multithreading", "jwt", "jira",
+        "agile", "scrum", "microservices", "rabbitmq", "grpc"
     ];
 
     public Task<ResumeParseResult> ParseAsync(
@@ -127,6 +136,69 @@ public class HeuristicResumeParser : IResumeParser
 
     private static string ExtractPdfText(byte[] data)
     {
+        // Primary path: PdfPig accurately decodes CID fonts, ToUnicode CMaps,
+        // ligatures, and ignores XMP/C2PA ("Content Credentials") metadata streams.
+        try
+        {
+            using var document = PdfDocument.Open(data);
+            var builder = new StringBuilder();
+
+            foreach (var page in document.GetPages())
+            {
+                var lines = GroupWordsIntoLines(page.GetWords());
+                foreach (var line in lines)
+                {
+                    builder.AppendLine(line);
+                }
+            }
+
+            var extracted = builder.ToString().Trim();
+            if (!string.IsNullOrWhiteSpace(extracted))
+            {
+                return extracted;
+            }
+        }
+        catch
+        {
+            // Fall back to lightweight stream extraction for minimal/synthetic PDFs.
+        }
+
+        return ExtractLegacyPdfText(data);
+    }
+
+    private static List<string> GroupWordsIntoLines(IEnumerable<Word> words)
+    {
+        const double lineTolerance = 3.5;
+        var sorted = words
+            .Where(w => !string.IsNullOrWhiteSpace(w.Text))
+            .OrderByDescending(w => w.BoundingBox.Bottom)
+            .ThenBy(w => w.BoundingBox.Left)
+            .ToList();
+
+        var lines = new List<(double Baseline, List<Word> Words)>();
+        foreach (var word in sorted)
+        {
+            var y = word.BoundingBox.Bottom;
+            // Words are sorted descending by baseline, so only the most recent line
+            // can fall within lineTolerance — O(1) per word instead of scanning all lines.
+            if (lines.Count > 0 && Math.Abs(lines[^1].Baseline - y) <= lineTolerance)
+            {
+                lines[^1].Words.Add(word);
+            }
+            else
+            {
+                lines.Add((y, new List<Word> { word }));
+            }
+        }
+
+        return lines
+            .OrderByDescending(line => line.Baseline)
+            .Select(line => string.Join(' ', line.Words.OrderBy(w => w.BoundingBox.Left).Select(w => w.Text)))
+            .ToList();
+    }
+
+    private static string ExtractLegacyPdfText(byte[] data)
+    {
         // Work on a byte-preserving Latin-1 view so binary offsets stay valid.
         var raw = Encoding.Latin1.GetString(data);
         var builder = new StringBuilder();
@@ -137,8 +209,6 @@ public class HeuristicResumeParser : IResumeParser
 
             // FlateDecode streams are zlib-wrapped (2-byte header, commonly
             // 0x78 0x9C) followed by raw deflate and an Adler-32 trailer.
-            // .NET's DeflateStream expects raw deflate, so skip the header
-            // before inflating; the trailer is ignored at the deflate end marker.
             if (content.Length > 2 && content[0] == '\x78')
             {
                 try
@@ -152,9 +222,17 @@ public class HeuristicResumeParser : IResumeParser
                 }
                 catch
                 {
-                    // Skip streams that fail to decompress.
                     continue;
                 }
+            }
+
+            // Skip XML/XMP/C2PA metadata streams so "Content Credentials" never leaks into text.
+            if (content.Contains("<x:xmpmeta", StringComparison.OrdinalIgnoreCase) ||
+                content.Contains("Content Credentials", StringComparison.OrdinalIgnoreCase) ||
+                content.Contains("c2pa", StringComparison.OrdinalIgnoreCase) ||
+                (!content.Contains("BT", StringComparison.Ordinal) && !content.Contains("Tj", StringComparison.Ordinal) && !content.Contains("TJ", StringComparison.Ordinal)))
+            {
+                continue;
             }
 
             builder.Append(ExtractShowTextOperators(content));
@@ -271,18 +349,28 @@ public class HeuristicResumeParser : IResumeParser
 
     private static string ExtractPhone(string text)
     {
-        // Skip email addresses, then look for 7+ digit runs with optional separators.
+        // Skip email addresses and URLs, then prefer formatted phone numbers
+        // (e.g. +91-7717367921, +1 (555) 123-4567, 555-123-4567) so raw PDF
+        // timestamps like "260422155105" are never misread as phone numbers.
         var withoutEmail = EmailRegex.Replace(text, " ");
-        var match = Regex.Match(
-            withoutEmail,
-            @"(?<!\d)(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)|\d{2,4})[\s.-]?\d{3}[\s.-]?\d{3,4}(?!\d)");
+        withoutEmail = Regex.Replace(withoutEmail, @"https?://\S+", " ");
 
-        if (!match.Success)
+        var formattedMatch = Regex.Match(
+            withoutEmail,
+            @"(?<![\dA-Za-z])(?:\+\d{1,3}[\s.-]?(?:\(\d{2,4}\)|\d{2,5})[\s.-]?\d{3,5}[\s.-]?\d{3,5}|\(\d{2,4}\)[\s.-]?\d{3,4}[\s.-]?\d{3,4}|\d{3,5}[\s.-]\d{3,5}[\s.-]\d{3,5}|\d{3}-\d{4})(?![\dA-Za-z])");
+
+        if (formattedMatch.Success)
         {
-            return string.Empty;
+            var digits = Regex.Replace(formattedMatch.Value, @"\D", string.Empty);
+            if (digits.Length is >= 7 and <= 15)
+            {
+                return formattedMatch.Value.Trim();
+            }
         }
 
-        return match.Value.Trim();
+        // Fallback: bare 10-digit phone number (reject 12-digit timestamp IDs).
+        var bareMatch = Regex.Match(withoutEmail, @"(?<!\d)\d{10}(?!\d)");
+        return bareMatch.Success ? bareMatch.Value : string.Empty;
     }
 
     private static int? ExtractYears(string text)
