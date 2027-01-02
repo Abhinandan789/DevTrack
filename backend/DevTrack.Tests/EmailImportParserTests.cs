@@ -78,7 +78,7 @@ public class EmailImportParserTests
             Date: Thu, 01 Jan 2027 09:00:00 +0000
             Content-Type: text/plain; charset=utf-8
 
-            Hi Abhinandan,
+            Hi Candidate,
             You have successfully applied to Senior Backend Engineer at Swiggy in Bengaluru.
             Track your application: https://www.naukri.com/job-listings-123456
             """;
@@ -264,29 +264,29 @@ public class EmailImportParserTests
     {
         var eml = """
             From: "Wellfound" <team@hi.wellfound.com>
-            Subject: Application to AveFold successfully submitted
+            Subject: Application to Northstar Labs successfully submitted
             Date: Sun, 13 Dec 2026 07:37:38 +0000
             MIME-Version: 1.0
             Content-Type: text/plain; charset="UTF-8"
             Content-Transfer-Encoding: quoted-printable
 
             Your application has been submitted! =0A=0A=
-            * Software Engineer =0A<https://wellfound.com/jobs/5243205-software-engineer=3Femail_uid=3D&utm_campaign=3D&utm_content=3Dsoftware-engineer&utm_medium=3D&utm_source=3D&utm_term=3D>=0A=
-            * AveFold =C2=B7 San Francisco =C2=B7 Bengaluru =C2=B7 Cape Town =C2=B7 Remote =0A=
+            * Software Engineer =0A<https://wellfound.com/jobs/100002-software-engineer=3Femail_uid=3D&utm_campaign=3D&utm_content=3Dsoftware-engineer&utm_medium=3D&utm_source=3D&utm_term=3D>=0A=
+            * Northstar Labs =C2=B7 San Francisco =C2=B7 Bengaluru =C2=B7 Cape Town =C2=B7 Remote =0A=
             * =E2=82=B960-80K =0A=0A=
             Location =0A San Francisco, Bengaluru =0A
             """;
 
-        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "Application_to_AveFold_successfully_submitted.eml");
+        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "Application_to_Northstar_successfully_submitted.eml");
 
         Assert.Equal("Wellfound", row.SourcePlatform);
-        Assert.Equal("AveFold", row.Company);
+        Assert.Equal("Northstar Labs", row.Company);
         Assert.Equal("Software Engineer", row.Title);
         Assert.Equal("San Francisco, Bengaluru", row.Location);
         Assert.Equal(ApplicationStatus.Applied, row.Status);
         Assert.Equal("High", row.ConfidenceLevel);
         Assert.Equal(100, row.ConfidenceScore);
-        Assert.Equal("https://wellfound.com/jobs/5243205-software-engineer", row.Url);
+        Assert.Equal("https://wellfound.com/jobs/100002-software-engineer", row.Url);
         Assert.Null(row.Error);
     }
 
@@ -295,7 +295,7 @@ public class EmailImportParserTests
     {
         var eml = """
             From: Wellfound <team@hi.wellfound.com>
-            Subject: An update from Taskade
+            Subject: An update from Contoso
             Date: Thu, 31 Dec 2026 16:29:00 +0000
             Content-Type: text/plain; charset=utf-8
 
@@ -303,19 +303,19 @@ public class EmailImportParserTests
             Your applications to the following companies have expired.
 
             Full Stack Engineer
-            <https://wellfound.com/jobs/5184606-full-stack-engineer?email_uid=&utm_source=>
-            Taskade · San Francisco · Singapore · Remote
+            <https://wellfound.com/jobs/100003-full-stack-engineer?email_uid=&utm_source=>
+            Contoso · San Francisco · Singapore · Remote
             Expired, Applied 25 days ago
             """;
 
-        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "taskade-expired.eml");
+        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "contoso-expired.eml");
 
         Assert.Equal("Wellfound", row.SourcePlatform);
-        Assert.Equal("Taskade", row.Company);
+        Assert.Equal("Contoso", row.Company);
         Assert.Equal("Full Stack Engineer", row.Title);
         Assert.Equal("San Francisco, Singapore, Remote", row.Location);
         Assert.Equal(ApplicationStatus.Rejected, row.Status);
-        Assert.Equal("https://wellfound.com/jobs/5184606-full-stack-engineer", row.Url);
+        Assert.Equal("https://wellfound.com/jobs/100003-full-stack-engineer", row.Url);
         Assert.Equal("High", row.ConfidenceLevel);
     }
 
@@ -367,20 +367,20 @@ public class EmailImportParserTests
     public void JobEmailParser_NaukriThanksForApplying_ExtractsCompanyAndPlatform()
     {
         var eml = """
-            From: Walled AI <naukri@messages.naukri.com>
-            Subject: Thanks for applying to Walled AI
+            From: Example AI <naukri@messages.naukri.com>
+            Subject: Thanks for applying to Example AI
             Date: Tue, 17 Nov 2026 20:31:18 +0530
             Content-Type: text/plain; charset=utf-8
 
             Hi,
-            Thank you for applying to Walled AI. We have received your application.
+            Thank you for applying to Example AI. We have received your application.
             Applies are a click away on the Naukri app.
             """;
 
-        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "naukri-walled.eml");
+        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "naukri-example.eml");
 
         Assert.Equal("Naukri", row.SourcePlatform);
-        Assert.Equal("Walled AI", row.Company);
+        Assert.Equal("Example AI", row.Company);
         Assert.Equal(ApplicationStatus.Applied, row.Status);
     }
 
@@ -389,11 +389,11 @@ public class EmailImportParserTests
     {
         var eml = """
             From: Naukri <donotreply@naukri.com>
-            Subject: Neo Early Alert: Infosys is Hiring for .NET Developer
+            Subject: Neo Early Alert: ExampleCorp is Hiring for .NET Developer
             Date: Wed, 30 Dec 2026 20:42:05 +0530
             Content-Type: text/plain; charset=utf-8
 
-            Infosys is hiring for .NET Developer. Apply now!
+            ExampleCorp is hiring for .NET Developer. Apply now!
             """;
 
         var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "neo-alert.eml");
@@ -407,17 +407,17 @@ public class EmailImportParserTests
     {
         var eml = """
             From: AmbitionBox <reviews@ambitionbox.com>
-            Subject: =?UTF-8?Q?=E2=AD=90_You_applied_to_CGI_Inc_-_see_what_employees_have_to_say!?=
+            Subject: =?UTF-8?Q?=E2=AD=90_You_applied_to_Globex_Inc_-_see_what_employees_have_to_say!?=
             Date: Fri, 04 Dec 2026 08:57:10 +0530
             Content-Type: text/html; charset=utf-8
 
-            <html><body><div>Hi Candidate, You've applied for a job at CGI Inc on Naukri.</div></body></html>
+            <html><body><div>Hi Candidate, You've applied for a job at Globex Inc on Naukri.</div></body></html>
             """;
 
-        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "ambitionbox-cgi.eml");
+        var row = JobEmailParser.Parse(EmlMessageParser.Parse(eml), "ambitionbox-globex.eml");
 
         Assert.Equal("Naukri", row.SourcePlatform);
-        Assert.Equal("CGI Inc", row.Company);
+        Assert.Equal("Globex Inc", row.Company);
         Assert.Equal(ApplicationStatus.Applied, row.Status);
         Assert.Contains(row.MatchedSignals, s => s.Contains("AmbitionBox confirmation for Naukri", StringComparison.OrdinalIgnoreCase));
     }
@@ -439,9 +439,9 @@ public class EmailImportParserTests
             Job = new Job
             {
                 Id = Guid.NewGuid(),
-                Company = "Taskade",
+                Company = "Contoso",
                 Title = "Full Stack Engineer",
-                Url = "https://wellfound.com/jobs/5184606-full-stack-engineer"
+                Url = "https://wellfound.com/jobs/100003-full-stack-engineer"
             }
         };
 
@@ -454,7 +454,7 @@ public class EmailImportParserTests
 
         var updateEml = """
             From: Wellfound <team@hi.wellfound.com>
-            Subject: An update from Taskade
+            Subject: An update from Contoso
             Date: Thu, 31 Dec 2026 16:29:00 +0000
             Content-Type: text/plain; charset=utf-8
 
@@ -462,8 +462,8 @@ public class EmailImportParserTests
             Your applications to the following companies have expired.
 
             Full Stack Engineer
-            <https://wellfound.com/jobs/5184606-full-stack-engineer?utm_source=test>
-            Taskade · San Francisco · Singapore · Remote
+            <https://wellfound.com/jobs/100003-full-stack-engineer?utm_source=test>
+            Contoso · San Francisco · Singapore · Remote
             Expired, Applied 25 days ago
             """;
 
