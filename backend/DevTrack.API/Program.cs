@@ -105,6 +105,7 @@ builder.Services.AddRateLimiter(options =>
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddInboundEmailImports(builder.Configuration);
 
 // Background worker: send email reminders periodically.
 builder.Services.AddHostedService<DevTrack.API.Workers.ReminderWorker>();

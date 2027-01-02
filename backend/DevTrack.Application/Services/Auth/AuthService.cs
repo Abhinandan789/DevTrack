@@ -41,6 +41,7 @@ public class AuthService : IAuthService
             Email = normalizedEmail,
             PasswordHash = hashedPassword,
             Name = string.IsNullOrWhiteSpace(request.Name) ? string.Empty : request.Name.Trim(),
+            InboundEmailToken = DevTrack.Application.Services.Imports.InboundImportService.GenerateInboundToken(),
             CreatedAt = DateTime.UtcNow
         };
 

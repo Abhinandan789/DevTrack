@@ -1,3 +1,4 @@
+using DevTrack.Application.Services.Imports;
 using Microsoft.Extensions.DependencyInjection;
 using DevTrack.Application.Interfaces;
 using DevTrack.Application.Services.Auth;
@@ -22,6 +23,7 @@ public static class DependencyInjection
         services.AddScoped<ISavedSearchService, SavedSearchService>();
         services.AddScoped<IReminderService, ReminderService>();
         services.AddScoped<IProfileService, ProfileService>();
+        services.AddScoped<IInboundImportService, InboundImportService>();
 
         return services;
     }
