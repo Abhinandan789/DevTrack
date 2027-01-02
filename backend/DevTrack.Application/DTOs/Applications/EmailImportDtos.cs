@@ -49,6 +49,9 @@ public class EmailApplicationRow
     public Guid? MatchedApplicationId { get; set; }
     public ApplicationStatus? ExistingStatus { get; set; }
     public string? MatchReason { get; set; }
+    public bool IsConflict { get; set; }
+    public string? ConflictReason { get; set; }
+    public bool AllowDowngrade { get; set; }
     public string? Error { get; set; }
 }
 
@@ -61,6 +64,7 @@ public class EmailImportPreviewResponse
     public int TotalFiles { get; set; }
     public int ValidNewRows { get; set; }
     public int UpdateRows { get; set; }
+    public int ConflictRows { get; set; }
     public int DuplicateRows { get; set; }
     public int LowConfidenceRows { get; set; }
     public int InvalidRows { get; set; }

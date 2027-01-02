@@ -495,4 +495,154 @@ public class EmailImportParserTests
                 h.ChangedAt.Date == new DateTime(2026, 12, 31)),
             It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Theory]
+    [InlineData(ApplicationStatus.Rejected, ApplicationStatus.Applied)]
+    [InlineData(ApplicationStatus.Offer, ApplicationStatus.Assessment)]
+    [InlineData(ApplicationStatus.Offer, ApplicationStatus.Rejected)]
+    [InlineData(ApplicationStatus.Interview, ApplicationStatus.Applied)]
+    [InlineData(ApplicationStatus.Assessment, ApplicationStatus.Applied)]
+    public async Task PreviewEmailImportAsync_ExistingStageAheadOfEmail_FlagsConflictInsteadOfUpdating(
+        ApplicationStatus existingStatus,
+        ApplicationStatus incomingStatus)
+    {
+        var userId = Guid.NewGuid();
+        var existingId = Guid.NewGuid();
+        var existing = new ApplicationEntity
+        {
+            Id = existingId,
+            UserId = userId,
+            JobId = Guid.NewGuid(),
+            SourcePlatform = "Wellfound",
+            Status = existingStatus,
+            AppliedAt = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc),
+            Job = new Job
+            {
+                Id = Guid.NewGuid(),
+                Company = "Acme",
+                Title = "Software Engineer",
+                Url = "https://wellfound.com/jobs/100001-software-engineer"
+            }
+        };
+
+        _applicationRepository
+            .Setup(repo => repo.GetByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([existing]);
+
+        var bodyPhrase = incomingStatus switch
+        {
+            ApplicationStatus.Applied => "Your application has been submitted!",
+            ApplicationStatus.Assessment => "Please complete a coding challenge on HackerRank.",
+            ApplicationStatus.Rejected => "Unfortunately, we will not be proceeding with your application.",
+            _ => "Thank you for applying."
+        };
+
+        var eml = $"""
+            From: Wellfound <team@hi.wellfound.com>
+            Subject: Application to Acme successfully submitted
+            Date: Sun, 06 Dec 2026 10:00:00 +0000
+            Content-Type: text/plain; charset=utf-8
+
+            {bodyPhrase}
+            * Software Engineer
+            <https://wellfound.com/jobs/100001-software-engineer>
+            """;
+
+        var preview = await CreateService().PreviewEmailImportAsync(userId, [("conflict.eml", eml)], CancellationToken.None);
+
+        Assert.Equal(1, preview.ConflictRows);
+        Assert.Equal(0, preview.UpdateRows);
+        Assert.Equal(0, preview.ValidNewRows);
+        Assert.Equal("Conflict", preview.Rows[0].Action);
+        Assert.True(preview.Rows[0].IsConflict);
+        Assert.Equal(existingId, preview.Rows[0].MatchedApplicationId);
+        Assert.Equal(existingStatus, preview.Rows[0].ExistingStatus);
+        Assert.Contains("Conflict:", preview.Rows[0].ConflictReason);
+    }
+
+    [Fact]
+    public async Task ImportEmailsAsync_DowngradeBlockedWithoutOverride_AndAllowedWithExplicitOverride()
+    {
+        var userId = Guid.NewGuid();
+        var existingId = Guid.NewGuid();
+        var existing = new ApplicationEntity
+        {
+            Id = existingId,
+            UserId = userId,
+            JobId = Guid.NewGuid(),
+            SourcePlatform = "Wellfound",
+            Status = ApplicationStatus.Rejected,
+            AppliedAt = new DateTime(2026, 12, 6, 0, 0, 0, DateTimeKind.Utc),
+            Job = new Job { Id = Guid.NewGuid(), Company = "Acme", Title = "Software Engineer" }
+        };
+
+        _applicationRepository
+            .Setup(repo => repo.GetByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([existing]);
+        _applicationRepository
+            .Setup(repo => repo.UpdateAsync(It.IsAny<ApplicationEntity>(), It.IsAny<CancellationToken>()))
+            .Returns((ApplicationEntity entity, CancellationToken _) => Task.FromResult(entity));
+
+        var service = CreateService();
+
+        // Attempt downgrade without AllowDowngrade — must be blocked.
+        var blocked = await service.ImportEmailsAsync(
+            userId,
+            new EmailImportConfirmRequest
+            {
+                Rows =
+                [
+                    new EmailApplicationRow
+                    {
+                        FileName = "older-applied.eml",
+                        Company = "Acme",
+                        Title = "Software Engineer",
+                        SourcePlatform = "Wellfound",
+                        Status = ApplicationStatus.Applied,
+                        Action = "Update",
+                        MatchedApplicationId = existingId,
+                        AllowDowngrade = false
+                    }
+                ]
+            },
+            CancellationToken.None);
+
+        Assert.Equal(0, blocked.UpdatedCount);
+        Assert.Equal(1, blocked.SkippedDuplicateCount);
+        Assert.Equal(ApplicationStatus.Rejected, existing.Status);
+
+        // Now explicitly override — must update and tag history note.
+        var overridden = await service.ImportEmailsAsync(
+            userId,
+            new EmailImportConfirmRequest
+            {
+                Rows =
+                [
+                    new EmailApplicationRow
+                    {
+                        FileName = "older-applied.eml",
+                        Company = "Acme",
+                        Title = "Software Engineer",
+                        SourcePlatform = "Wellfound",
+                        Status = ApplicationStatus.Applied,
+                        Notes = "Reopened manually",
+                        Action = "Update",
+                        MatchedApplicationId = existingId,
+                        AllowDowngrade = true
+                    }
+                ]
+            },
+            CancellationToken.None);
+
+        Assert.Equal(1, overridden.UpdatedCount);
+        Assert.Equal(ApplicationStatus.Applied, existing.Status);
+        _applicationRepository.Verify(repo => repo.AddHistoryAsync(
+            It.Is<ApplicationStatusHistory>(h =>
+                h.ApplicationId == existingId &&
+                h.FromStatus == ApplicationStatus.Rejected &&
+                h.ToStatus == ApplicationStatus.Applied &&
+                h.Note != null &&
+                h.Note.Contains("manual override")),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
 }

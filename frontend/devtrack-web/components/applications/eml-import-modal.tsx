@@ -110,13 +110,15 @@ export function EmlImportModal({
       const nextPreview = await previewEmailImport(validFiles);
       setPreview(nextPreview);
       setRows(nextPreview.rows);
-      // Pre-select ready, non-duplicate, Medium/High confidence rows (including stage updates!).
+      // Pre-select only ready, forward/new, non-conflict, non-duplicate, Medium/High confidence rows.
       const defaultSelected = new Set(
         nextPreview.rows
           .filter(
             (row) =>
               isRowReady(row) &&
               row.action !== "Skip" &&
+              row.action !== "Conflict" &&
+              !row.isConflict &&
               !row.isDuplicate &&
               row.confidenceLevel !== "Low",
           )
@@ -199,7 +201,10 @@ export function EmlImportModal({
   }
 
   const readySelectedRows = rows.filter(
-    (row) => selectedRows.has(row.rowNumber) && isRowReady(row),
+    (row) =>
+      selectedRows.has(row.rowNumber) &&
+      isRowReady(row) &&
+      row.action !== "Conflict",
   );
   const readySelectedCount = readySelectedRows.length;
   const selectedUpdateCount = readySelectedRows.filter(
@@ -313,6 +318,11 @@ export function EmlImportModal({
                     {preview.updateRows} update{preview.updateRows === 1 ? "" : "s"}
                   </span>
                 ) : null}
+                {preview.conflictRows > 0 ? (
+                  <span className="rounded-full border border-[var(--rose-border)] bg-[var(--rose-soft)] px-2.5 py-1 text-[var(--rose)]">
+                    {preview.conflictRows} conflict{preview.conflictRows === 1 ? "" : "s"}
+                  </span>
+                ) : null}
                 <span className="rounded-full border border-[var(--amber-border)] bg-[var(--amber-soft)] px-2.5 py-1 text-[var(--amber)]">
                   {preview.duplicateRows} duplicate{preview.duplicateRows === 1 ? "" : "s"}
                 </span>
@@ -393,9 +403,14 @@ export function EmlImportModal({
                               row.existingStatus !== null &&
                               row.existingStatus !== undefined ? (
                                 <span className="rounded-full border border-[var(--blue-border)] bg-[var(--blue-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--blue)]">
-                                  Update:{" "}
+                                  {row.allowDowngrade ? "Override: " : "Update: "}
                                   {getApplicationStatusMeta(row.existingStatus).label}{" "}
                                   → {statusMeta.label}
+                                </span>
+                              ) : null}
+                              {row.isConflict && row.action === "Conflict" ? (
+                                <span className="rounded-full border border-[var(--rose-border)] bg-[var(--rose-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--rose)]">
+                                  Conflict
                                 </span>
                               ) : null}
                               {row.isDuplicate ? (
@@ -406,7 +421,60 @@ export function EmlImportModal({
                             </div>
                           </div>
 
-                          {row.matchReason ? (
+                          {row.isConflict && row.conflictReason ? (
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--rose-border)] bg-[var(--rose-soft)] px-2.5 py-1.5 text-[11px] text-[var(--rose)]">
+                              <span>{row.conflictReason}</span>
+                              {row.matchedApplicationId ? (
+                                <select
+                                  aria-label={`Resolve conflict for ${row.fileName}`}
+                                  value={
+                                    row.action === "Update" && row.allowDowngrade
+                                      ? "Override"
+                                      : row.action
+                                  }
+                                  onChange={(event) => {
+                                    const choice = event.target.value;
+                                    if (choice === "Override") {
+                                      updateRow(row.rowNumber, {
+                                        action: "Update",
+                                        allowDowngrade: true,
+                                      });
+                                      setSelectedRows((current) => {
+                                        const next = new Set(current);
+                                        next.add(row.rowNumber);
+                                        return next;
+                                      });
+                                    } else if (choice === "Create") {
+                                      updateRow(row.rowNumber, {
+                                        action: "Create",
+                                        allowDowngrade: false,
+                                      });
+                                      setSelectedRows((current) => {
+                                        const next = new Set(current);
+                                        next.add(row.rowNumber);
+                                        return next;
+                                      });
+                                    } else {
+                                      updateRow(row.rowNumber, {
+                                        action: "Conflict",
+                                        allowDowngrade: false,
+                                      });
+                                      setSelectedRows((current) => {
+                                        const next = new Set(current);
+                                        next.delete(row.rowNumber);
+                                        return next;
+                                      });
+                                    }
+                                  }}
+                                  className="rounded border border-[var(--rose-border)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-primary)] outline-none"
+                                >
+                                  <option value="Conflict">Keep existing (skip)</option>
+                                  <option value="Override">Override stage</option>
+                                  <option value="Create">Create as new</option>
+                                </select>
+                              ) : null}
+                            </div>
+                          ) : row.matchReason ? (
                             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--blue-border)] bg-[var(--blue-soft)] px-2.5 py-1.5 text-[11px] text-[var(--blue)]">
                               <span>{row.matchReason}</span>
                               {row.matchedApplicationId ? (

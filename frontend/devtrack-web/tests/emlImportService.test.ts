@@ -21,6 +21,7 @@ describe("email import service", () => {
         totalFiles: 2,
         validNewRows: 2,
         updateRows: 0,
+        conflictRows: 0,
         duplicateRows: 0,
         lowConfidenceRows: 0,
         invalidRows: 0,
@@ -78,6 +79,8 @@ describe("email import service", () => {
         matchedSignals: [],
         isDuplicate: false,
         action: "Create",
+        isConflict: false,
+        allowDowngrade: false,
       },
     ];
 

@@ -14,6 +14,39 @@ public class ApplicationService : IApplicationService
     private const int DuplicateWindowDays = 14;
     private const int EmailMatchWindowDays = 180;
 
+    // Explicit pipeline progression order (enum int values are NOT stage order:
+    // Applied = 0, Interview = 1, Rejected = 2, Offer = 3, Assessment = 4).
+    private static readonly HashSet<ApplicationStatus> TerminalStatuses =
+    [
+        ApplicationStatus.Offer,
+        ApplicationStatus.Rejected
+    ];
+
+    private static int GetStageRank(ApplicationStatus status) => status switch
+    {
+        ApplicationStatus.Applied => 0,
+        ApplicationStatus.Assessment => 1,
+        ApplicationStatus.Interview => 2,
+        ApplicationStatus.Offer => 3,
+        ApplicationStatus.Rejected => 3,
+        _ => 0
+    };
+
+    private static bool IsStageRegression(ApplicationStatus existingStatus, ApplicationStatus incomingStatus)
+    {
+        if (existingStatus == incomingStatus)
+        {
+            return false;
+        }
+
+        if (TerminalStatuses.Contains(existingStatus))
+        {
+            return true;
+        }
+
+        return GetStageRank(incomingStatus) < GetStageRank(existingStatus);
+    }
+
     private readonly IApplicationRepository _applicationRepository;
     private readonly IUserRepository _userRepository;
 
@@ -475,9 +508,22 @@ public class ApplicationService : IApplicationService
 
                     if (existingMatch.Status != row.Status)
                     {
-                        row.Action = "Update";
-                        row.IsDuplicate = false;
-                        row.MatchReason = $"Matches {existingMatch.CompanyRaw} · {existingMatch.TitleRaw} ({matchedBy}) — updates {existingMatch.Status} → {row.Status}";
+                        if (IsStageRegression(existingMatch.Status, row.Status))
+                        {
+                            var terminalTag = TerminalStatuses.Contains(existingMatch.Status) ? " (final stage)" : string.Empty;
+                            row.Action = "Conflict";
+                            row.IsConflict = true;
+                            row.IsDuplicate = false;
+                            row.ConflictReason = $"Conflict: existing card is already {existingMatch.Status}{terminalTag}, email reports {row.Status}. Kept existing stage — override only if intended.";
+                            row.MatchReason = $"Matches {existingMatch.CompanyRaw} · {existingMatch.TitleRaw} ({matchedBy})";
+                        }
+                        else
+                        {
+                            row.Action = "Update";
+                            row.IsConflict = false;
+                            row.IsDuplicate = false;
+                            row.MatchReason = $"Matches {existingMatch.CompanyRaw} · {existingMatch.TitleRaw} ({matchedBy}) — updates {existingMatch.Status} → {row.Status}";
+                        }
                     }
                     else
                     {
@@ -518,6 +564,7 @@ public class ApplicationService : IApplicationService
             TotalFiles = rows.Count,
             ValidNewRows = rows.Count(r => string.IsNullOrWhiteSpace(r.Error) && r.Action == "Create" && !r.IsDuplicate),
             UpdateRows = rows.Count(r => string.IsNullOrWhiteSpace(r.Error) && r.Action == "Update"),
+            ConflictRows = rows.Count(r => string.IsNullOrWhiteSpace(r.Error) && r.IsConflict),
             DuplicateRows = rows.Count(r => string.IsNullOrWhiteSpace(r.Error) && r.IsDuplicate),
             LowConfidenceRows = rows.Count(r => string.IsNullOrWhiteSpace(r.Error) && r.ConfidenceLevel == "Low"),
             InvalidRows = rows.Count(r => !string.IsNullOrWhiteSpace(r.Error))
@@ -551,7 +598,8 @@ public class ApplicationService : IApplicationService
 
         foreach (var row in request.Rows)
         {
-            if (string.Equals(row.Action, "Skip", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(row.Action, "Skip", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(row.Action, "Conflict", StringComparison.OrdinalIgnoreCase))
             {
                 result.SkippedDuplicateCount++;
                 continue;
@@ -569,9 +617,18 @@ public class ApplicationService : IApplicationService
                 row.MatchedApplicationId.HasValue &&
                 existingById.TryGetValue(row.MatchedApplicationId.Value, out var existingApp))
             {
+                // Server-side guard: refuse to downgrade an application unless explicitly overridden.
+                if (IsStageRegression(existingApp.Status, row.Status) && !row.AllowDowngrade)
+                {
+                    result.SkippedDuplicateCount++;
+                    result.Errors.Add($"{row.FileName}: Skipped downgrade from {existingApp.Status} to {row.Status} (override required).");
+                    continue;
+                }
+
                 try
                 {
                     var previousStatus = existingApp.Status;
+                    var isOverride = IsStageRegression(previousStatus, row.Status) && row.AllowDowngrade;
                     var emailTimestamp = NormalizeUtc(row.AppliedAt) ?? DateTime.UtcNow;
                     var nextInterviewDate = row.Status == ApplicationStatus.Interview
                         ? NormalizeInterviewDate(row.InterviewDate) ?? existingApp.InterviewDate
@@ -599,6 +656,10 @@ public class ApplicationService : IApplicationService
 
                     if (previousStatus != row.Status)
                     {
+                        var historyNote = isOverride
+                            ? $"{row.Notes} (manual override)"
+                            : row.Notes;
+
                         await _applicationRepository.AddHistoryAsync(new ApplicationStatusHistory
                         {
                             Id = Guid.NewGuid(),
@@ -606,7 +667,7 @@ public class ApplicationService : IApplicationService
                             FromStatus = previousStatus,
                             ToStatus = row.Status,
                             ChangeSource = string.IsNullOrWhiteSpace(row.SourcePlatform) ? "Email" : row.SourcePlatform.Trim(),
-                            Note = row.Notes,
+                            Note = historyNote,
                             ChangedAt = emailTimestamp
                         }, cancellationToken);
                     }

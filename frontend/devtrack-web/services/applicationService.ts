@@ -78,10 +78,13 @@ export type EmailApplicationRow = {
   isDuplicate: boolean;
   duplicateApplicationId?: string | null;
   duplicateReason?: string | null;
-  action: "Create" | "Update" | "Skip";
+  action: "Create" | "Update" | "Conflict" | "Skip";
   matchedApplicationId?: string | null;
   existingStatus?: ApplicationStatus | null;
   matchReason?: string | null;
+  isConflict: boolean;
+  conflictReason?: string | null;
+  allowDowngrade: boolean;
   error?: string | null;
 };
 
@@ -90,6 +93,7 @@ export type EmailImportPreviewResponse = {
   totalFiles: number;
   validNewRows: number;
   updateRows: number;
+  conflictRows: number;
   duplicateRows: number;
   lowConfidenceRows: number;
   invalidRows: number;
